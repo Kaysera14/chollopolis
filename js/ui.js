@@ -523,18 +523,19 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   const option = (a, id, t, n, on, extra = '') =>
     `<button class="option${on ? ' on' : ''}" aria-pressed="${on}" data-action="${a}" data-id="${id}" ${extra}><span>${t}</span>${n === '' ? '' : `<small>${n}</small>`}</button>`;
   const filterButton = () => `<button class="b ch filterToggle" data-action="filters">${tr('Filters')}</button>`;
-  const sortBox = (id, l) =>
-    `<label class="sortBox">${tr('Sort by')} <select id="${id}">${l.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>`;
+  // Buttons in one block, apart from the filters, so the two are not mistaken for each other
+  const sortBox = id =>
+    `<div class="sortBox" role="group" aria-label="${tr('Sort by')}"><span>${tr('Sort by')}</span><div class="segmented" id="${id}"></div></div>`;
   const NO_FILTERS = { mk: -1, type: 'all', q: '', maxPrice: 0, minRarity: 0, onlyMissing: false };
   const isFiltered = () => Object.keys(NO_FILTERS).some(k => F[k] !== NO_FILTERS[k]);
   function syncFilters() {
-    for (const k of ['q', 'sortBy', 'invSort', 'minRarity']) if ($(k)) $(k).value = F[k];
+    for (const k of ['q', 'minRarity']) if ($(k)) $(k).value = F[k];
     if ($('maxPrice')) $('maxPrice').value = F.maxPrice || '';
     if ($('onlyMissing')) $('onlyMissing').checked = F.onlyMissing;
     if ($('onlyFree')) $('onlyFree').checked = S().onlyFree;
   }
   V.market = {
-    t: `<div class="title"><div><h1 id="mt"></h1><p id="ms"></p></div><div class="rotationInfo"><div id="gt"></div><i class="bar"><b id="gb"></b></i></div><button class="b" data-live data-action="rotateNow" id="rf"></button></div><div class="withFilters"><aside class="filters">${searchBox(tr('Search listings'))}<h3>${tr('Market')}</h3><div id="fm"></div><h3>${tr('Listing type')}</h3><div id="ff"></div><h3>${tr('Card')}</h3><label>${tr('Up to')} <input id="maxPrice" inputmode="numeric" placeholder="${tr('any price')}"></label><label>${tr('Minimum rarity')} <select id="minRarity">${D.RARITIES.map((x, k) => `<option value="${k}">${k ? x.n : tr('Any')}</option>`).join('')}</select></label><label class="check" id="missingBox"><input type="checkbox" id="onlyMissing">${tr('Missing from my album')}</label><div id="fp"></div></aside><div class="results"><div class="listTop">${filterButton()}<span id="clearBox"></span>${sortBox('sortBy', SORTS)}</div><div class="cardGrid" id="feed"></div><div id="fv"></div></div></div>`,
+    t: `<div class="title"><div><h1 id="mt"></h1><p id="ms"></p></div><div class="rotationInfo"><div id="gt"></div><i class="bar"><b id="gb"></b></i></div><button class="b" data-live data-action="rotateNow" id="rf"></button></div><div class="withFilters"><aside class="filters">${searchBox(tr('Search listings'))}<h3>${tr('Market')}</h3><div id="fm"></div><h3>${tr('Listing type')}</h3><div id="ff"></div><h3>${tr('Card')}</h3><label>${tr('Up to')} <input id="maxPrice" inputmode="numeric" placeholder="${tr('any price')}"></label><label>${tr('Minimum rarity')} <select id="minRarity">${D.RARITIES.map((x, k) => `<option value="${k}">${k ? x.n : tr('Any')}</option>`).join('')}</select></label><label class="check" id="missingBox"><input type="checkbox" id="onlyMissing">${tr('Missing from my album')}</label><div id="fp"></div></aside><div class="results"><div class="listTop">${filterButton()}<span id="clearBox"></span>${sortBox('sortBy')}</div><div class="cardGrid" id="feed"></div><div id="fv"></div></div></div>`,
     m: syncFilters,
     p() {
       const s = S(),
@@ -563,6 +564,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
           ).join(''),
       );
       put($('ff'), TYPES.map(([k, t]) => option('filterType', k, t, ofType(k), F.type === k)).join(''));
+      put($('sortBy'), segmented('sortListings', SORTS, F.sortBy));
       $('missingBox').hidden = !M.has('album');
       const lacking = [
         ['filters', tr('filters')],
@@ -827,13 +829,14 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     }`;
   };
   V.inventory = {
-    t: `<div class="title"><div><h1>${tr('Inventory')}</h1><p id="iu"></p></div></div><div class="withFilters"><aside class="filters">${searchBox(tr('Search your cards'))}<h3>${tr('Show')}</h3><div id="i1"></div><label class="check"><input type="checkbox" id="onlyFree">${tr('Only available')}</label><small class="soft">${tr('Hides cards listed for sale, being graded or in the shop window.')}</small><h3>${tr('Your market')}</h3><div id="im"></div></aside><div class="results"><div class="listTop">${filterButton()}<div class="row" id="ia"></div>${sortBox('invSort', INV_SORTS)}</div><div class="inv sameHeight" id="il"></div><div id="iv"></div></div></div>`,
+    t: `<div class="title"><div><h1>${tr('Inventory')}</h1><p id="iu"></p></div></div><div class="withFilters"><aside class="filters">${searchBox(tr('Search your cards'))}<h3>${tr('Show')}</h3><div id="i1"></div><label class="check"><input type="checkbox" id="onlyFree">${tr('Only available')}</label><small class="soft">${tr('Hides cards listed for sale, being graded or in the shop window.')}</small><h3>${tr('Your market')}</h3><div id="im"></div></aside><div class="results"><div class="listTop">${filterButton()}<div class="row" id="ia"></div>${sortBox('invSort')}</div><div class="inv sameHeight" id="il"></div><div id="iv"></div></div></div>`,
     m: syncFilters,
     p() {
       const l = inventoryList(),
         s = S(),
         percent = s.listing.percent;
       put($('iu'), tr("{0} of {1} slots. Showcase and shop don't count.", M.usedSlots(), M.capacity()));
+      put($('invSort'), segmented('sortInventory', INV_SORTS, F.invSort));
       put(
         $('i1'),
         INV_TYPES.map(([k, t]) => option('filterInventory', k, t, ofInventory(k).length, F.inv === k)).join(''),
@@ -2411,7 +2414,6 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       } catch {}
       location.reload();
     } else if (t.id === 'q') S().stats.searches += t.value.trim() ? 1 : 0;
-    else if (['sortBy', 'invSort'].includes(t.id)) F[t.id] = t.value;
     else if (t.id === 'minRarity') F.minRarity = +t.value;
     else if (t.id === 'onlyMissing') F.onlyMissing = t.checked;
     else if (t.id === 'onlyFree') S().onlyFree = t.checked;
