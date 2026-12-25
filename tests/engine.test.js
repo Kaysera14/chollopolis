@@ -279,12 +279,15 @@ test('every text has a Spanish translation', () => {
   require('../lang/es.js');
   const same = new Set(['meta', 'cosmos', 'DracoCon']),
     missing = [];
-  for (const f of ['data', 'engine', 'changelog', 'ui', 'tutorial'])
+  const js = path.join(__dirname, '../js'),
+    files = fs.readdirSync(js, { recursive: true }).filter(f => f.endsWith('.js'));
+  assert.ok(files.length > 12);
+  for (const f of files)
     for (const m of fs
-      .readFileSync(path.join(__dirname, `../js/${f}.js`), 'utf8')
-      .matchAll(/\btr\(\s*(?:[\w.]+ === 1 \? '((?:[^'\\]|\\.)*)' : )?'((?:[^'\\]|\\.)*)'/g))
-      for (const k of [m[1], m[2]]) {
-        const key = k?.replace(/\\'/g, "'");
+      .readFileSync(path.join(js, f), 'utf8')
+      .matchAll(/\btr\(\s*(?:[\w.]+ === 1 \? '((?:[^'\\]|\\.)*)' : )?(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/g))
+      for (const k of m.slice(1)) {
+        const key = k?.replace(/\\(['"])/g, '$1');
         if (key && !(key in globalThis.LANG_ES) && !same.has(key)) missing.push(key);
       }
   assert.deepEqual(missing, []);

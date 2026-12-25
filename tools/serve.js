@@ -17,7 +17,7 @@ http
     const name = decodeURIComponent(q.url.split('?')[0]).slice(1) || 'index.html',
       file = path.join(root, name);
     if (
-      !/^(index\.html|favicon\.svg|sw\.js|manifest\.webmanifest|(js|css|lang|docs)\/[\w-]+\.(js|css|png))$/.test(
+      !/^(index\.html|favicon\.svg|sw\.js|manifest\.webmanifest|(js|js\/ui|css|lang|docs)\/[\w-]+\.(js|css|png))$/.test(
         name,
       ) ||
       !fs.existsSync(file)
