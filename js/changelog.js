@@ -5,6 +5,22 @@
   const { tr } = window.I18n;
   window.CHANGELOG = [
     {
+      v: '1.2.1',
+      date: '2026-12-25',
+      title: tr('Settings, tidied up'),
+      groups: [
+        [
+          tr('Improved'),
+          [
+            tr('New Settings page, with your three games in sight.'),
+            tr('Six new themes: Trainer, Sunset, Forest, Ocean, Retro console and Bubblegum.'),
+            tr('The grading houses sit above the details of each card.'),
+            tr("Your team's strategy and rules can be changed while paused."),
+          ],
+        ],
+      ],
+    },
+    {
       v: '1.2',
       date: '2026-12-25',
       title: tr('The players speak'),

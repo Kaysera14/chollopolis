@@ -93,7 +93,7 @@ A day lasts 8 minutes and moves from morning to the small hours, when buyers thi
 
 ### Saves and language
 
-There are three independent save slots, each with its own business, album and achievements. The one you're playing is saved in your browser every few seconds, and Settings lets you switch, delete or start another. There is also a save code for moving a game to another device, day and night modes, the side the filters sit on, the version history, sound, and the language selector. On the first visit the game uses your system language, and falls back to English.
+There are three independent save slots, each with its own business, album and achievements. The one you're playing is saved in your browser every few seconds, and Settings lets you switch, delete or start another. There is also a save code for moving a game to another device, day and night modes, the side the filters sit on, the version history, six colour themes, sound, and the language selector. On the first visit the game uses your system language, and falls back to English.
 
 ## Run it locally
 

@@ -1060,7 +1060,7 @@
       return true;
     },
   };
-  // While paused nothing can be done. Only the tutorial and the day summary are exempt.
+  // While paused nothing can be bought, sold or started. Planning how the team works is fine.
   const ALWAYS = [
     'tutorialStep',
     'startTutorial',
@@ -1069,6 +1069,8 @@
     'endTutorial',
     'lesson',
     'nextDay',
+    'useStrategy',
+    'useOwnRules',
   ];
   for (const [k, f] of Object.entries(A))
     if (!ALWAYS.includes(k))

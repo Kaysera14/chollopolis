@@ -75,7 +75,7 @@
   }
   // Actions that change the game. The pause blocks all of them.
   const BLOCKED = new Set(
-    'buy buyFromDialog deal makeOffer viewListing sell price postListing all listAllNow unlist withdraw bundleMode sel selectBulk sellSelection sellBulk showcase putOnDisplay displayBest takeOffDisplay premises sendToGrade cancelGrading reveal revealAll crack restoreCard stopNeedle bidOn buyOut jump ceiling hire train rescue dismiss dismissNow pack claim claimAll buyUpgrade level franchise franchiseNow rotateNow useStrategy useStrategyNow useOwnRules'.split(
+    'buy buyFromDialog deal makeOffer viewListing sell price postListing all listAllNow unlist withdraw bundleMode sel selectBulk sellSelection sellBulk showcase putOnDisplay displayBest takeOffDisplay premises sendToGrade cancelGrading reveal revealAll crack restoreCard stopNeedle bidOn buyOut jump ceiling hire train rescue dismiss dismissNow pack claim claimAll buyUpgrade level franchise franchiseNow rotateNow'.split(
       ' ',
     ),
   );
@@ -816,13 +816,13 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       isFree = i.st === 'inv',
       L = M.has('magnifier'),
       percent = S().listing.percent;
-    return `<div class="cardRow">${zoomable(i)}<div class="grow"><h3>${M.name(i)}</h3><small><b>${rarity(i)}</b>, ${i.grade != null ? M.gradeText(i) : conditionOf(i)}<br>${originText(i)}</small>${i.misprint ? `<span class="chipTag" title="${D.MISPRINTS[i.misprint].d}">${D.MISPRINTS[i.misprint].n}</span>` : ''}</div></div><div class="dataRow">${dd(tr('Paid'), E(i.paid || 0))}${dd(tr('Value'), E(v))}${dd(tr('Margin'), sg(g), g >= 0 ? 'good' : 'bad')}${dd(tr('Market'), changeHtml(i.c))}${dd(tr('Centring'), L ? centring(i) : '?')}${dd(tr('Lean'), L ? M.lean(i) : '?')}</div>${
+    return `<div class="cardRow">${zoomable(i)}<div class="grow"><h3>${M.name(i)}</h3><small><b>${rarity(i)}</b>, ${i.grade != null ? M.gradeText(i) : conditionOf(i)}<br>${originText(i)}</small>${i.misprint ? `<span class="chipTag" title="${D.MISPRINTS[i.misprint].d}">${D.MISPRINTS[i.misprint].n}</span>` : ''}</div></div>${isFree && !F.bundle && i.grade == null && !i.known && S().level >= 2 ? houseButtons(i) : ''}<div class="dataRow">${dd(tr('Paid'), E(i.paid || 0))}${dd(tr('Value'), E(v))}${dd(tr('Margin'), sg(g), g >= 0 ? 'good' : 'bad')}${dd(tr('Market'), changeHtml(i.c))}${dd(tr('Centring'), L ? centring(i) : '?')}${dd(tr('Lean'), L ? M.lean(i) : '?')}</div>${
       F.bundle
         ? isFree
           ? `<button class="pickCard" data-live data-action="sel" data-id="${i.id}" aria-pressed="${F.sel.has(i.id)}"><span class="tick">${icon('check')}</span>${F.sel.has(i.id) ? tr('In the bundle') : tr('Add to bundle')}</button>`
           : ''
         : isFree
-          ? `<div class="acc">${button('sell', i.id, percent === 100 ? tr('Sell') : tr('Sell at {0}', pct(percent / 100)), { k: 'ch primary' })}${button('price', i.id, tr('Set price'), { k: 'ch' })}${S().level >= 2 && M.itemsIn('shop').length < D.PREMISES[S().premises].h ? button('putOnDisplay', i.id, tr('To the window'), { k: 'ch' }) : ''}${i.grade != null && M.has('recert') ? button('crack', i.id, tr('Crack capsule'), { k: 'ch' }) : ''}</div>${i.grade == null && !i.known && S().level >= 2 ? houseButtons(i) : ''}<button class="b corner" data-live data-action="showcase" data-id="${i.id}" title="${tr("Put in the showcase: won't be sold and takes no slot")}" aria-label="${tr('Showcase')}">${icon('crown')}</button>`
+          ? `<div class="acc">${button('sell', i.id, percent === 100 ? tr('Sell') : tr('Sell at {0}', pct(percent / 100)), { k: 'ch primary' })}${button('price', i.id, tr('Set price'), { k: 'ch' })}${S().level >= 2 && M.itemsIn('shop').length < D.PREMISES[S().premises].h ? button('putOnDisplay', i.id, tr('To the window'), { k: 'ch' }) : ''}${i.grade != null && M.has('recert') ? button('crack', i.id, tr('Crack capsule'), { k: 'ch' }) : ''}</div><button class="b corner" data-live data-action="showcase" data-id="${i.id}" title="${tr("Put in the showcase: won't be sold and takes no slot")}" aria-label="${tr('Showcase')}">${icon('crown')}</button>`
           : busyHtml(i)
     }`;
   };
@@ -1021,7 +1021,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         Object.entries(D.STRATEGIES)
           .map(
             ([k, x]) =>
-              `<button class="option strategy${k === k0 ? ' on' : ''}" data-live data-action="useStrategy" data-id="${k}" aria-pressed="${k === k0}"><b>${x.n}</b><small>${x.d}</small></button>`,
+              `<button class="option strategy${k === k0 ? ' on' : ''}" data-action="useStrategy" data-id="${k}" aria-pressed="${k === k0}"><b>${x.n}</b><small>${x.d}</small></button>`,
           )
           .join(''),
       );
@@ -1031,7 +1031,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
           ? `<div class="box gap split"><div><b>${tr('Using “{0}”', D.STRATEGIES[k0].n)}</b><p class="soft">${tr('The rules are locked while it is on. Your own are saved.')}</p></div>${button('useOwnRules', 0, tr('Go back to my rules'), { k: 'ch' })}</div>`
           : '',
       );
-      $('ruleFields').disabled = !!k0 || s.pause;
+      $('ruleFields').disabled = !!k0;
       put($('r1'), pct(r.max / 100));
       put($('r2'), pct(r.ceiling / 100));
       const teamCards = M.itemsIn('team');
@@ -1435,31 +1435,50 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       d = isCurrent
         ? { levelName: M.level().n, day: s.day, netWorth: M.netWorth(), alb: s.album.length, stars: s.stars }
         : f;
-    const txt = f.empty
-      ? tr('Empty')
-      : f.unreadable
-        ? tr("This game can't be read")
-        : tr('{0}, day {1}, {2}, {3} of {4} cards', d.levelName, d.day, E(d.netWorth), d.alb, D.TOTAL) +
-          (d.stars ? tr(', franchise ×{0}', M.num(1 + 0.25 * d.stars, 2)) : '');
-    return `<div class="li"><span><b>${tr('Game {0}', f.n)}</b><br><small>${txt}${f.ts ? '<br>' + tr('Last played {0}', formatDate(f.ts)) : ''}</small></span><span class="row rowActions">${isCurrent ? `<span class="chipTag">${tr('Playing')}</span>` : (f.empty ? '' : button('deleteSlot', f.n, tr('Delete'), { k: 'ch danger' })) + (f.unreadable ? '' : button('slot', f.n, f.empty ? tr('New game') : tr('Play'), { k: 'ch' }))}</span></div>`;
+    const head = `<div class="row spread"><h3>${tr('Game {0}', f.n)}</h3>${isCurrent ? `<span class="chipTag">${tr('Playing')}</span>` : ''}</div>`;
+    if (f.empty)
+      return `${head}<p class="soft grow">${tr('Empty. Start another business from scratch.')}</p><div class="acc">${button('slot', f.n, tr('New game'), { k: 'ch' })}</div>`;
+    if (f.unreadable)
+      return `${head}<p class="soft grow">${tr("This game can't be read")}</p><div class="acc">${button('deleteSlot', f.n, tr('Delete'), { k: 'ch danger' })}</div>`;
+    return `${head}<div class="grow"><small>${d.levelName}, ${tr('day {0}', d.day)}${d.stars ? tr(', franchise ×{0}', M.num(1 + 0.25 * d.stars, 2)) : ''}</small><div class="price">${E(d.netWorth)}</div><i class="bar accent gap"><b style="width:${(d.alb / D.TOTAL) * 100}%"></b></i><small>${tr('{0} of {1} cards in the album', d.alb, D.TOTAL)}</small>${f.ts ? `<small>${tr('Last played {0}', formatDate(f.ts))}</small>` : ''}</div><div class="acc">${isCurrent ? button('copySave', 0, tr('Copy save'), { k: 'ch' }) + button('openLoadCode', 0, tr('Load code'), { k: 'ch' }) + button('eraseSave', 0, tr('Start over'), { k: 'ch danger' }) : button('slot', f.n, tr('Play'), { k: 'ch primary' }) + button('deleteSlot', f.n, tr('Delete'), { k: 'ch danger' })}</div>`;
   }
   let newVersion = false;
-  // Highlights only: the first group. In full: every group.
-  const releaseHtml = (x, brief) =>
-    `<div class="release">${brief ? '' : `<h3>${x.v} <span class="soft">${x.title}</span></h3>`}<small>${brief ? x.title + ', ' : ''}${new Date(x.date + 'T12:00').toLocaleDateString(I18N.lang === 'es' ? 'es-ES' : 'en-US', { dateStyle: 'long' })}</small>${(brief ? x.groups.slice(0, 1) : x.groups).map(([t, l]) => `${brief ? '' : `<h4>${t}</h4>`}<ul>${l.map(y => `<li>${y}</li>`).join('')}</ul>`).join('')}</div>`;
+  const releaseHtml = x =>
+    `<div class="release"><h3>${x.v} <span class="soft">${x.title}</span></h3><small>${releaseDate(x)}</small>${x.groups.map(([t, l]) => `<h4>${t}</h4><ul>${l.map(y => `<li>${y}</li>`).join('')}</ul>`).join('')}</div>`;
+  const releaseDate = x =>
+    new Date(x.date + 'T12:00').toLocaleDateString(I18N.lang === 'es' ? 'es-ES' : 'en-US', { dateStyle: 'long' });
+  // One line per setting: what it is on the left, its control on the right
+  const setting = (t, d, control, id = '') =>
+    `<div class="setting"><div class="grow"><b>${t}</b>${d || id ? `<small${id ? ` id="${id}"` : ''}>${d}</small>` : ''}</div>${control}</div>`;
+  const toggle = (id, t) => `<input type="checkbox" class="switch" id="${id}" aria-label="${t}">`;
+  const segmented = (a, l, now) =>
+    l.map(([k, t]) => `<button data-action="${a}" data-id="${k}" aria-pressed="${k === now}">${t}</button>`).join('');
+  const THEMES = [
+    ['', tr('Automatic')],
+    ['light', tr('Day')],
+    ['dark', tr('Night')],
+    ['trainer', tr('Trainer')],
+    ['sunset', tr('Sunset')],
+    ['forest', tr('Forest')],
+    ['ocean', tr('Ocean')],
+    ['handheld', tr('Retro console')],
+    ['bubblegum', tr('Bubblegum')],
+  ];
   V.settings = {
-    t: `<div class="title"><h1>${tr('Settings')}</h1></div><div class="g2 even"><div class="stack"><div class="panel" id="versions"><div class="row spread"><h2>${tr("What's new in {0}", window.CHANGELOG[0].v)}</h2>${button('changelog', 0, tr('All versions'), { k: 'ch' })}</div><div class="gap" id="a8"></div></div><div class="panel"><h2>${tr('Language')}</h2><p class="soft">${tr('Automatic follows your system language.')}</p><select class="gap" id="lang" aria-label="${tr('Language')}"><option value="">${tr('Automatic ({0})', I18N.LANGUAGES[I18N.system])}</option>${Object.entries(
-      I18N.LANGUAGES,
-    )
-      .map(([k, n]) => `<option value="${k}" lang="${k}">${n}</option>`)
-      .join(
-        '',
-      )}</select></div><div class="panel"><h2>${tr('Look and sound')}</h2><div class="tabs gap" id="a1"></div><div class="gap" id="a2"></div><h3 class="gap">${tr('Side of the filters')}</h3><div class="tabs gap" id="a5"></div></div><div class="panel"><h2>${tr('Selling')}</h2><label class="gap">${tr('Price of “Sell” and “List everything”:')} <b id="a6"></b><input type="range" id="listPercent" min="50" max="200" step="5"></label><small id="a7"></small><label class="check gap"><input type="checkbox" id="listAsk">${tr('Ask for the price every time I list everything')}</label></div><div class="panel"><h2>${tr('Time')}</h2><p class="soft">${tr('Press the clock in the header or the space bar. While paused, nothing can be bought, sold or changed.')}</p><div class="gap" id="a3"></div></div></div><div class="stack"><div class="panel"><h2>Tutorial</h2><p class="soft">${tr('Replays your first purchase with the Magpie, plus the notes for each section. Your progress is safe.')}</p><div class="gap">${button('tutorial', 0, tr('Replay tutorial'))}</div></div><div class="panel"><h2>${tr('Saved games')}</h2><p class="soft">${tr('Three separate games, saved in this browser every few seconds.')}</p><div class="gap" id="a4"></div><p class="soft gap">${tr('These buttons act on the game you are playing. Use the code to move it to another browser.')}</p><div class="row gap">${button('copySave', 0, tr('Copy save'), { k: 'primary' })}${button('openLoadCode', 0, tr('Load code'))}${button('eraseSave', 0, tr('Start over'), { k: 'danger' })}</div></div><div class="panel credits"><h2>${tr('Credits')}</h2><div class="li"><span>${tr('Created by')}</span><a href="https://github.com/Kaysera14" target="_blank" rel="noopener">Kaysera14</a></div><div class="li"><span>${tr('Source code')}</span><a href="https://github.com/Kaysera14/chollopolis" target="_blank" rel="noopener">github.com/Kaysera14/chollopolis</a></div><div class="li"><span>${tr('Typefaces')}</span><span class="soft">${tr('Figtree and Baloo 2, SIL OFL licence')}</span></div><p class="soft gap">${tr('Inspired by FeeBay Simulator by Lake Country Games. This is an independent project, not affiliated with them. All brands, characters and cards are made up.')}</p></div></div></div>`,
+    t: `<div class="title"><h1>${tr('Settings')}</h1></div><h2>${tr('Saved games')}</h2><p class="soft">${tr('Three separate businesses. They save themselves in this browser every few seconds.')}</p><div class="saves" id="a4"></div><div class="g2 even settingsGroups"><div class="stack"><section class="panel"><h2>${tr('Look and sound')}</h2><div class="themes" id="a1" role="group" aria-label="${tr('Theme')}"></div>${setting(
+      tr('Language'),
+      '',
+      `<select id="lang" aria-label="${tr('Language')}"><option value="">${tr('Automatic ({0})', I18N.LANGUAGES[I18N.system])}</option>${Object.entries(
+        I18N.LANGUAGES,
+      )
+        .map(([k, n]) => `<option value="${k}" lang="${k}">${n}</option>`)
+        .join('')}</select>`,
+    )}${setting(tr('Side of the filters'), tr('In the market and the inventory'), '<div class="segmented" id="a5"></div>')}${setting(tr('Sound'), '', toggle('soundOn', tr('Sound')))}</section><section class="panel"><h2>${tr('Selling')}</h2><div class="setting tall"><div class="row spread"><b>${tr('Your usual price')}</b><b id="a6"></b></div><input type="range" id="listPercent" min="50" max="200" step="5" aria-label="${tr('Your usual price')}"><small><span id="a7"></span> ${tr('“Sell” and “List everything” use it.')}</small></div>${setting(tr('Ask before listing everything'), tr('Choose the price each time'), toggle('listAsk', tr('Ask before listing everything')))}</section></div><div class="stack"><section class="panel"><h2>${tr('Help')}</h2>${setting(tr('Pause'), tr('Also with the clock at the top or the space bar'), '<span id="a3"></span>')}${setting('Tutorial', tr('Your first purchase again, plus the notes for each section. Your progress is safe.'), button('tutorial', 0, tr('Replay'), { k: 'ch' }))}</section><section class="panel credits"><h2>${tr('About')}</h2>${setting(tr('Version {0}', window.CHANGELOG[0].v), `${window.CHANGELOG[0].title}, ${releaseDate(window.CHANGELOG[0])}`, button('changelog', 0, tr("What's new"), { k: 'ch' }))}${setting(tr('Created by'), '', '<a href="https://github.com/Kaysera14" target="_blank" rel="noopener">Kaysera14</a>')}${setting(tr('Source code'), tr('MIT licence'), '<a href="https://github.com/Kaysera14/chollopolis" target="_blank" rel="noopener">GitHub</a>')}${setting(tr('Typefaces'), '', '<span class="soft">Figtree, Baloo 2 (SIL OFL)</span>')}<p class="soft gap">${tr('Inspired by FeeBay Simulator by Lake Country Games. This is an independent project, not affiliated with them. All brands, characters and cards are made up.')}</p></section></div></div>`,
     m() {
       $('lang').value = I18N.pref;
       $('listPercent').value = S().listing.percent;
       $('listAsk').checked = S().listing.ask;
-      put($('a8'), releaseHtml(window.CHANGELOG[0], true));
+      $('soundOn').checked = !S().muted;
       if (newVersion) {
         newVersion = false;
         try {
@@ -1469,31 +1488,36 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       readSlots();
     },
     p() {
-      put($('a4'), slotSummaries.map(slotHtml).join(''));
+      const s = S(),
+        x = s.listing.percent / 100;
+      syncList(
+        $('a4'),
+        slotSummaries,
+        f => f.n,
+        slotHtml,
+        f => 'panel save' + (f.n === slot ? ' current' : ''),
+      );
       put(
         $('a1'),
-        [
-          ['', tr('Automatic')],
-          ['light', tr('Day')],
-          ['dark', tr('Night')],
-        ]
-          .map(([k, t]) => button('mode', k, t, { k: S().mode === k ? 'on' : '' }))
-          .join(''),
+        THEMES.map(
+          ([k, t]) =>
+            `<button class="theme" data-action="mode" data-id="${k}" aria-pressed="${k === s.mode}"><span class="sample${k ? '' : ' auto'}"${k ? ` data-mode="${k}"` : ''}><i></i><span><b></b><b></b></span></span>${t}</button>`,
+        ).join(''),
       );
       put(
         $('a5'),
-        [
-          ['left', tr('Left')],
-          ['right', tr('Right')],
-        ]
-          .map(([k, t]) => button('filterSide', k, t, { k: S().filterSide === k ? 'on' : '' }))
-          .join(''),
+        segmented(
+          'filterSide',
+          [
+            ['left', tr('Left')],
+            ['right', tr('Right')],
+          ],
+          s.filterSide,
+        ),
       );
-      const x = S().listing.percent / 100;
       put($('a6'), tr('{0} of value', pct(x)));
-      put($('a7'), tr('Chance of sale: {0} per minute', pct(M.chancePerMinute(x))));
-      put($('a2'), button('sound', 0, S().muted ? tr('Turn sound on') : tr('Turn sound off')));
-      put($('a3'), button('pause', 0, S().pause ? tr('Resume') : tr('Pause'), { k: S().pause ? 'primary' : '' }));
+      put($('a7'), tr('Chance of sale: {0} per minute.', pct(M.chancePerMinute(x))));
+      put($('a3'), button('pause', 0, s.pause ? tr('Resume') : tr('Pause'), { k: 'ch' + (s.pause ? ' primary' : '') }));
     },
   };
 
@@ -1549,7 +1573,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     put(
       $('pausedBar'),
       paused
-        ? `<div class="panel pausedNote${covered ? ' big' : ''}"><div><b>${tr('The game is paused')}</b><p class="soft">${covered ? tr('The stalls are covered until you resume.') : tr('You can look around, but not buy, sell or change anything.')}</p></div>${button('pause', 0, tr('Resume'), { k: 'primary' })}</div>`
+        ? `<div class="panel pausedNote${covered ? ' big' : ''}"><div><b>${tr('The game is paused')}</b><p class="soft">${covered ? tr('The stalls are covered until you resume.') : tr('You can look around and plan how your team works, but not buy or sell.')}</p></div>${button('pause', 0, tr('Resume'), { k: 'primary' })}</div>`
         : '',
     );
     if ((m.dataset.mode || '') !== s.mode) s.mode ? (m.dataset.mode = s.mode) : delete m.dataset.mode;
@@ -2112,7 +2136,6 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       S().stats.logoClicks++;
       showView('home');
     },
-    sound: () => (S().muted = !S().muted),
     pause: () => {
       M.pause(!S().pause);
       playSound(S().pause ? [440, 330] : [330, 440]);
@@ -2393,6 +2416,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     else if (t.id === 'onlyMissing') F.onlyMissing = t.checked;
     else if (t.id === 'onlyFree') S().onlyFree = t.checked;
     else if (t.id === 'listAsk') S().listing.ask = t.checked;
+    else if (t.id === 'soundOn') S().muted = !t.checked;
     else if (t.id === 'autoWithdrawBox') S().withdrawAutomatically = t.checked;
     else if (t.id === 'rule-keepNew') r.keepNew = t.checked;
     else if (t.id === 'rule-minR') r.minR = +t.value;

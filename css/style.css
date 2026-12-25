@@ -1,6 +1,9 @@
 /* A card trading table: quiet interface, colour only on the cards and in the kiosk scene.
    4 px grid. Radii 4, 8, 12, 16. Type 12, 14, 16, 20, 28, 40. Weights 400 and 500. */
-:root {
+:root,
+[data-mode='light'],
+[data-mode='dark'] {
+  --side: var(--bg);
   color-scheme: light dark;
   --bg: light-dark(#f5f5f4, #141415);
   --p: light-dark(#fff, #1b1b1d);
@@ -116,8 +119,8 @@ button {
   color: #fff;
 }
 .b.brand:hover:not(:disabled) {
-  background: #b02c14;
-  border-color: #b02c14;
+  background: color-mix(in srgb, var(--accent), #000 14%);
+  border-color: color-mix(in srgb, var(--accent), #000 14%);
 }
 .b.brand:disabled {
   background: transparent;
@@ -1141,7 +1144,7 @@ h2 + div > .li:first-child {
 }
 .albumSet {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px 8px;
   margin-top: 16px;
 }
@@ -1775,6 +1778,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 #side {
+  background: var(--side, var(--bg));
   position: sticky;
   top: 0;
   height: 100vh;
@@ -2961,4 +2965,341 @@ dialog:not(.hiding) .beforeFlip {
 
 .strip > * {
   flex: none;
+}
+
+/* Settings */
+.saves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(272px, 1fr));
+  gap: 16px;
+  margin: 16px 0 24px;
+}
+.save {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.save.current {
+  border-color: var(--ink);
+}
+.save small {
+  display: block;
+}
+.save .bar.gap {
+  margin: 12px 0 8px;
+}
+.save .acc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.settingsGroups .panel h2 {
+  margin-bottom: 8px;
+}
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hairline);
+  font-size: 14px;
+  line-height: 20px;
+}
+.setting small {
+  display: block;
+}
+.setting select {
+  min-height: 36px;
+  padding: 4px 12px;
+  font-size: 14px;
+}
+.setting > :not(.grow) {
+  flex: none;
+}
+.setting.tall {
+  display: block;
+  padding: 12px 0;
+}
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--surface2);
+}
+.segmented button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 20px;
+}
+.segmented button:hover {
+  color: var(--ink);
+}
+.segmented button[aria-pressed='true'] {
+  background: var(--p);
+  color: var(--ink);
+  font-weight: 500;
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+input.switch {
+  appearance: none;
+  position: relative;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border-radius: 12px;
+  background: var(--hairlineStrong);
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease);
+}
+input.switch::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s var(--ease);
+}
+input.switch:checked {
+  background: var(--accent);
+}
+input.switch:checked::before {
+  transform: translateX(16px);
+}
+@container main (max-width: 480px) {
+  .setting:has(> .segmented) {
+    flex-wrap: wrap;
+  }
+  .setting > .segmented {
+    flex: 1 1 100%;
+  }
+  .segmented button {
+    flex: 1;
+  }
+}
+
+/* Themes. Each one only changes the palette; the side menu can have its own. */
+[data-mode='trainer'] {
+  color-scheme: light;
+  --inv: 0;
+  --bg: #f2f5fb;
+  --p: #ffffff;
+  --surface2: #e6ecf7;
+  --hairline: #16213d21;
+  --hairlineStrong: #16213d47;
+  --ink: #16213d;
+  --soft: #44506e;
+  --faint: #59647f;
+  --accent: #cc1f1f;
+  --accentText: #b51a1a;
+  --good: #13713a;
+  --bad: #b51a1a;
+  --side: #2450a4;
+}
+[data-mode='trainer'] #side {
+  --ink: #ffffff;
+  --soft: #dce7ff;
+  --faint: #bccff5;
+  --surface2: #183b80;
+}
+[data-mode='sunset'] {
+  color-scheme: dark;
+  --inv: 1;
+  --bg: #24142c;
+  --p: #321d3b;
+  --surface2: #45294d;
+  --hairline: #fdeee421;
+  --hairlineStrong: #fdeee447;
+  --ink: #fdeee4;
+  --soft: #d9b9c4;
+  --faint: #bb98a8;
+  --accent: #c94a16;
+  --accentText: #ff9d6b;
+  --good: #7fd6a0;
+  --bad: #ff9a94;
+  --side: #1a0e21;
+}
+[data-mode='sunset'] #side {
+  --ink: #fdeee4;
+  --soft: #d9b9c4;
+  --faint: #bb98a8;
+  --surface2: #45294d;
+}
+[data-mode='forest'] {
+  color-scheme: light;
+  --inv: 0;
+  --bg: #eef2e4;
+  --p: #fbfdf5;
+  --surface2: #e1e9d3;
+  --hairline: #1e2b1c21;
+  --hairlineStrong: #1e2b1c47;
+  --ink: #1e2b1c;
+  --soft: #475741;
+  --faint: #58684f;
+  --accent: #2f6f3a;
+  --accentText: #2a6534;
+  --good: #1f6b33;
+  --bad: #a8321a;
+  --side: #23422d;
+}
+[data-mode='forest'] #side {
+  --ink: #f4f8ec;
+  --soft: #cfdfc8;
+  --faint: #adc4a6;
+  --surface2: #335a3f;
+}
+[data-mode='ocean'] {
+  color-scheme: dark;
+  --inv: 1;
+  --bg: #0b1f2d;
+  --p: #11293a;
+  --surface2: #1c3b50;
+  --hairline: #e6f4fa21;
+  --hairlineStrong: #e6f4fa47;
+  --ink: #e6f4fa;
+  --soft: #a5c4d3;
+  --faint: #88a9ba;
+  --accent: #0f7490;
+  --accentText: #6fd3ea;
+  --good: #6fd6a4;
+  --bad: #ff9c8f;
+  --side: #071722;
+}
+[data-mode='ocean'] #side {
+  --ink: #e6f4fa;
+  --soft: #a5c4d3;
+  --faint: #88a9ba;
+  --surface2: #1c3b50;
+}
+[data-mode='handheld'] {
+  color-scheme: light;
+  --inv: 0;
+  --bg: #c5cfa0;
+  --p: #d3dcb1;
+  --surface2: #b3bf8b;
+  --hairline: #17210f21;
+  --hairlineStrong: #17210f47;
+  --ink: #17210f;
+  --soft: #2f3d22;
+  --faint: #37462a;
+  --accent: #2f5a2a;
+  --accentText: #274c22;
+  --good: #1f5220;
+  --bad: #7a2414;
+  --side: #a9b67f;
+}
+[data-mode='handheld'] #side {
+  --ink: #17210f;
+  --soft: #26331b;
+  --faint: #2c3a20;
+  --surface2: #929f69;
+}
+[data-mode='bubblegum'] {
+  color-scheme: light;
+  --inv: 0;
+  --bg: #fdeef4;
+  --p: #fffafc;
+  --surface2: #fadfea;
+  --hairline: #3a162821;
+  --hairlineStrong: #3a162847;
+  --ink: #3a1628;
+  --soft: #6e4458;
+  --faint: #7d5367;
+  --accent: #c2245f;
+  --accentText: #ad1c53;
+  --good: #13713a;
+  --bad: #b1261c;
+  --side: #fbd3e2;
+}
+[data-mode='bubblegum'] #side {
+  --ink: #3a1628;
+  --soft: #633a4e;
+  --faint: #6f465a;
+  --surface2: #f6b9d0;
+}
+[data-mode='trainer'] #side {
+  border-right: 4px solid #ffcb05;
+}
+[data-mode='trainer'] #side [aria-current='true'] {
+  background: #ffcb05;
+  color: #16213d;
+}
+[data-mode='trainer'] #side [aria-current='true'] small {
+  color: #16213d;
+}
+[data-mode='handheld'] :is(.panel, .listing, .it, .b, .box, .tray, dialog) {
+  border-radius: 4px;
+}
+
+/* Theme picker: each sample is painted with its own palette */
+.themes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-bottom: 16px;
+}
+.theme {
+  display: grid;
+  gap: 4px;
+  padding: 4px 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: none;
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 16px;
+}
+.theme:hover {
+  background: var(--surface2);
+}
+.theme[aria-pressed='true'] {
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 500;
+}
+.sample {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  height: 60px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--hairlineStrong);
+}
+.sample > i {
+  background: var(--side, var(--surface2));
+}
+.sample > span {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  margin: 8px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--p);
+}
+.sample b {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--ink);
+}
+.sample b + b {
+  width: 60%;
+  height: 8px;
+  background: var(--accent);
+}
+.sample.auto {
+  background: linear-gradient(105deg, #f5f5f4 50%, #141415 50%);
+}
+.sample.auto > * {
+  visibility: hidden;
 }

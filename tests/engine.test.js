@@ -302,6 +302,8 @@ test('nothing can be done while paused, and everything can afterwards', () => {
   A.levelUp();
   A.rotateNow();
   assert.equal(before(), seen);
+  assert.ok(A.useStrategy('rare'), 'planning is allowed');
+  assert.ok(A.useOwnRules());
   M.pause(false);
   assert.ok(A.hire('scout'));
 });
