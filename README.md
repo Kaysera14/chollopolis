@@ -43,6 +43,12 @@ There are 72 creatures in 6 sets, six rarities and 528 cards to collect.
 
 A fake can sell without anyone noticing, or come back with a refund and a dent in your reputation. Grading always exposes it. The ultraviolet lamp shows the risk of each listing, which is an estimate and not a promise.
 
+Most fakes also have something wrong in plain sight: the number, the name, the stars, the colours or the drawing. Compare a card with a genuine one, say what gives it away and you can report the listing or expose a card of your own. You get one try, and a wrong accusation costs you the seller's goodwill.
+
+### Sellers
+
+They remember you. Buying from someone and making fair offers wins them over, a little each day: they ask for less, accept lower offers and sometimes keep a card for you. Insult them and they charge you more, or refuse to haggle. Time softens both.
+
 ### Grading
 
 Open an account with a house to start sending.
@@ -84,7 +90,7 @@ Scouts buy, sellers move the stock, promoters bring visitors, appraisers handle 
 | 5 | Regional distributor | €160,000 | €350,000 | 900 | 7 |
 | 6 | Cardboard empire | €900,000 | €1,800,000 | 2,800 | 10 |
 
-Along the way there are 34 upgrades, 11 market events, 41 achievements with cash rewards, daily deals, packs with published odds, and a showcase for the cards you refuse to sell. At level 6 you can hand over the business and open a franchise: you start again with +25% value on every card per star, keeping your album, achievements and showcase.
+Along the way there are 34 upgrades, 11 market events, 42 achievements with cash rewards, daily deals, packs with published odds, and a showcase for the cards you refuse to sell. At level 6 you can hand over the business and open a franchise: you start again with +25% value on every card per star, keeping your album, achievements and showcase.
 
 ![The album, with numbered gaps for missing cards](docs/album.jpg)
 

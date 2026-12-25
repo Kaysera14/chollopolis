@@ -77,6 +77,7 @@
       listing: { percent: 100, ask: true },
       keep: { one: false, graded: false, minR: 0, minV: 0 }, // 0 turns the last two off
       auto: {
+        on: true, // stops it all without touching the rules
         grade: false,
         gradeMin: 100,
         house: 'bolt',
@@ -97,6 +98,7 @@
       prices: CR.map(() => 1),
       priceHistory: CR.map(() => [1]),
       trendTimer: 0,
+      sellers: {}, // how each one has been treated, by kind and name
       alerts: [], // creatures whose price the player is waiting for
       event: null,
       eventTimer: 70,
@@ -159,6 +161,7 @@
         restorations: 0,
         showcased: 0,
         fakesFound: 0,
+        fakesSpotted: 0,
         bundlesSold: 0,
         logoClicks: 0,
         tens: 0,
@@ -373,6 +376,62 @@
     S.stats.misprints++;
   }
   const serial = () => Math.floor(between(1e5, 1e6)).toString(36).toUpperCase().padStart(5, '0');
+  // Most fakes have something wrong in plain sight. The rest only a grading house can tell.
+  function makeFake(i) {
+    i.fake = 1;
+    if (rnd() < 0.75) i.tell = 1 + Math.floor(rnd() * (D.TELLS.length - 1));
+  }
+
+  // ───────── Sellers who remember ─────────
+  // Trust goes from -5 to 5. It changes at most one good turn a day, and fades by itself.
+  const sellerKey = a => `${a.sellerType}${a.ui ?? 0}`,
+    trustOf = a => (a.sellerType === 'scammer' || a.scripted ? 0 : S.sellers[sellerKey(a)]?.trust || 0),
+    lowersOffers = a => clamp(trustOf(a), 0, 5) * 0.02,
+    takesOffers = a => a.of < 2 && trustOf(a) > -3;
+  function remember(a, change, deal) {
+    if (a.sellerType === 'scammer' || a.scripted) return;
+    const s = (S.sellers[sellerKey(a)] ??= { trust: 0, deals: 0, day: 0 });
+    if (deal) s.deals++;
+    if (change > 0) {
+      if (s.day === S.day) return;
+      s.day = S.day;
+    }
+    s.trust = clamp(s.trust + change, -5, 5);
+  }
+  function fadeMemories() {
+    for (const [k, s] of Object.entries(S.sellers)) {
+      s.trust = Math.sign(s.trust) * Math.max(0, Math.abs(s.trust) - 0.2);
+      if (!s.trust && !s.deals) delete S.sellers[k];
+    }
+  }
+  const mood = t => (t >= 3 ? 'friend' : t >= 1 ? 'known' : t <= -3 ? 'enemy' : t <= -1 ? 'cold' : '');
+  // How things are with whoever posts a listing, for the interface to say it
+  function relation(a) {
+    const s = S.sellers[sellerKey(a)],
+      trust = trustOf(a),
+      m = mood(trust);
+    if (!s || a.sellerType === 'scammer') return null;
+    const lines = D.GREETINGS[m]?.[a.sellerType];
+    return {
+      trust,
+      mood: m,
+      deals: s.deals,
+      says: lines ? lines[a.id % lines.length] : '',
+      ask: 1 - clamp(trust, -4, 5) * 0.015,
+      offers: lowersOffers(a),
+      haggles: trust > -3,
+    };
+  }
+  // Everybody who has an opinion about the player, best first
+  const contacts = () =>
+    Object.keys(S.sellers)
+      .map(k => {
+        const [, type, ui] = k.match(/^([a-z]+)(\d+)$/),
+          a = { sellerType: type, ui: +ui, id: 0, of: 0 };
+        return { name: SELLERS[type].u[ui], ...relation(a) };
+      })
+      .sort((a, b) => b.trust - a.trust || b.deals - a.deals);
+
   function makeListing(k) {
     const M = MARKETS[k],
       types = Object.keys(M.w),
@@ -396,12 +455,14 @@
       of: 0,
       minOffer: V.minOffer + between(-0.07, 0.07),
     };
-    const f = between(...V.ask) * M.ask;
+    const known = trustOf(a);
+    // friends ask for less and enemies for more
+    const f = between(...V.ask) * M.ask * (1 - clamp(known, -4, 5) * 0.015);
     if (type === 'raw' || type === 'slab') {
       const i = card(M.tilt, k === 6 ? 2 : 0);
       if (type === 'slab') encapsulate(i);
       const p = V.f * (M.fakeFactor ?? 1) * (type === 'slab' ? 0.35 : 1);
-      i.fake = rnd() < p ? 1 : 0;
+      if (rnd() < p) makeFake(i);
       a.risk = Math.round(clamp(p * 100 * between(0.75, 1.25), k === 6 ? 0 : 1, 95));
       i.origin = k;
       a.it = i;
@@ -419,7 +480,7 @@
       a.its = Array.from({ length: n }, (_, j) => {
         const i = card(M.tilt + (type === 'binder' ? 0.1 : 0), type === 'storageUnit' && j < 2 ? 2 : 0);
         if (type === 'bag') encapsulate(i);
-        i.fake = rnd() < 0.03 ? 1 : 0;
+        if (rnd() < 0.03) makeFake(i);
         i.origin = k;
         return i;
       });
@@ -428,6 +489,11 @@
       a.ask = Math.max(1, roundPrice((v * 0.45 + g * 0.35 + n * 1.2) * clamp(f, 0.35, 1.7) * between(0.7, 1.1)));
       a.range = [roundPrice(v * between(0.5, 0.85)), roundPrice(v * between(1.15, 1.9))];
       a.risk = Math.round(between(2, 9));
+    }
+    // now and then a friend keeps something for you
+    if (known >= 3 && rnd() < 0.15) {
+      a.reserved = 1;
+      a.ask = Math.max(1, roundPrice(a.ask * 0.85));
     }
     return addText(a);
   }
@@ -673,13 +739,14 @@
         return false;
       }
       if (!pay(a.ask)) return false;
+      remember(a, 1, true);
       completePurchase(a, a.ask);
       emit('purchase', { a });
       return true;
     },
     makeOffer(id, p) {
       const a = S.listings.find(x => x.id === id);
-      if (!a || a.of >= 2 || !(p > 0)) return null;
+      if (!a || !takesOffers(a) || !(p > 0)) return null;
       p = roundPrice(Math.min(p, a.ask));
       if (p > S.money) return null;
       if (!fits(a.its ? a.its.length : 1)) {
@@ -687,10 +754,11 @@
         return null;
       }
       const x = p / a.ask,
-        minOffer = a.scripted === 'bargain' ? 0 : a.minOffer - (has('smoothTalk') ? 0.08 : 0); // the tutorial granny always accepts
+        minOffer = a.scripted === 'bargain' ? 0 : a.minOffer - (has('smoothTalk') ? 0.08 : 0) - lowersOffers(a); // the tutorial granny always accepts
       if (x >= minOffer) {
         pay(p);
         S.stats.offersAccepted++;
+        remember(a, 0.6, true);
         completePurchase(a, p);
         emit('purchase', { a, p });
         return 'yes';
@@ -698,6 +766,7 @@
       if (x < minOffer * 0.5) {
         removeById(S.listings, id);
         S.stats.insults++;
+        remember(a, -2.5);
         return 'insulted';
       }
       a.of++;
@@ -708,7 +777,29 @@
         return 'counter';
       }
       a.of = 2;
+      remember(a, -0.5);
       return 'no';
+    },
+    // Points at what is wrong with a card. One try each: right, and a listing is reported or a card
+    // of yours exposed; wrong, and the seller takes it badly.
+    accuse(id, tell) {
+      const a = S.listings.find(x => x.it?.id === id),
+        i = a ? a.it : S.items.find(x => x.id === id && x.st === 'inv');
+      if (!i || i.checked || i.known || a?.scripted) return null;
+      i.checked = 1;
+      if (i.fake && i.tell === tell) {
+        S.stats.fakesSpotted++;
+        if (a) {
+          removeById(S.listings, a.id);
+          changeRep(0.5, 'spotted');
+        } else exposeFake(i);
+        return 'right';
+      }
+      if (a) {
+        remember(a, -1.5);
+        a.of = 2;
+      }
+      return 'wrong';
     },
     deal(id) {
       const d = S.dailyDeals.find(x => x.id === id);
@@ -1304,7 +1395,7 @@
   function makeAuction() {
     const i = card(0.3 + S.level * 0.05, 1);
     if (rnd() < 0.35) encapsulate(i);
-    i.fake = rnd() < (i.grade ? 0.01 : 0.05) ? 1 : 0;
+    if (rnd() < (i.grade ? 0.01 : 0.05)) makeFake(i);
     i.origin = -3;
     const v = marketValue(i),
       bazaar = S.event && EVENTS[S.event.k].magpie,
@@ -1433,10 +1524,11 @@
   // Not when the inventory is filling up, because then it is in the way of better ones.
   const WAIT_BELOW = 0.92;
   const waits = i => has('marketSense') && S.auto.wait && usedSlots() < capacity() * 0.85 && market(i) < WAIT_BELOW;
-  const autoOn = k => has('autopilot') && S.auto[k];
+  const assisting = () => has('autopilot') && S.auto.on;
+  const autoOn = k => assisting() && S.auto[k];
   // The inventory assistant. Cards taken back by hand (i.byHand) are left alone until they are used again.
   function runAssistant() {
-    if (!has('autopilot')) return;
+    if (!assisting()) return;
     const { gradeMin, house, sellMax } = S.auto,
       free = () => itemsIn('inv').filter(i => !i.byHand && !(i.fake && i.known));
     if (S.auto.recycle)
@@ -1472,7 +1564,7 @@
   // Why the assistant leaves a free card alone, in words. Nothing while it is off or about to act.
   function assistantReason(i, isKept = keptIds().has(i.id)) {
     const a = S.auto;
-    if (!has('autopilot') || i.st !== 'inv' || !['grade', 'display', 'sell', 'sellGraded', 'recycle'].some(k => a[k]))
+    if (!assisting() || i.st !== 'inv' || !['grade', 'display', 'sell', 'sellGraded', 'recycle'].some(k => a[k]))
       return '';
     if (i.fake && i.known) return a.recycle ? '' : tr('It is a fake, and recycling them is turned off.');
     if (i.byHand) return tr('You took it back by hand, so the assistant leaves it to you.');
@@ -1505,7 +1597,7 @@
   // The same, for a whole rule
   function assistantRuleReason(k) {
     const a = S.auto;
-    if (!a[k]) return '';
+    if (!a.on || !a[k]) return '';
     if (k === 'grade') {
       const c = HOUSES.find(x => x.id === a.house),
         fee = c.fee + c.shipping;
@@ -1575,7 +1667,7 @@
       if (!best) return logTask(e, tr('Nothing that fits your rules.'));
       const { i, p } = best;
       pay(p);
-      if (fails) i.fake = 1;
+      if (fails) makeFake(i);
       i.origin = -4;
       addCard(i, p, 'team');
       trades(i, 'in');
@@ -1642,7 +1734,7 @@
     for (const i of itemsIn('listed')) {
       if ((i.t -= dt) <= 0) {
         i.st = 'inv';
-        if (!has('autopilot') || !toList(i)) emit('unsold', { i });
+        if (!assisting() || !toList(i)) emit('unsold', { i });
         continue;
       }
       if (rnd() < 1 - Math.exp(-saleRate(i.price / value(i)) * dt)) {
@@ -1781,6 +1873,7 @@
       changeRep(level().rep, 'daily');
       closeDay();
       S.day++;
+      fadeMemories();
       if (S.level >= 3) refillDeals();
       emit('newDay', {});
     }
@@ -1888,6 +1981,7 @@
     i.rollLow >= 0 &&
     i.rollHigh >= 0 &&
     (i.grade == null || (D.GRADE_FACTORS[i.grade] != null && HOUSES.some(c => c.id === i.house))) &&
+    (i.tell == null || isInt(i.tell, 1, D.TELLS.length - 1)) &&
     (i.wrongName == null || isInt(i.wrongName, 0, CR.length - 1)) &&
     (i.paid == null || Number.isFinite(i.paid));
   // The day in progress and its summary: numbers only, or nothing
@@ -1923,6 +2017,11 @@
     const allKeys = new Set(D.ALBUM_SETS.flatMap(c => c.k));
     for (const k of ['bestGrade', 'timesOwned'])
       for (const [c, x] of Object.entries(d[k] || {})) if (allKeys.has(+c) && Number.isFinite(x)) n[k][c] = x;
+    for (const [k, s] of Object.entries(d.sellers || {})) {
+      const [, type, ui] = k.match(/^([a-z]+)(\d+)$/) || [];
+      if (type !== 'scammer' && SELLERS[type]?.u[ui] && Number.isFinite(s?.trust) && Number.isFinite(s.deals))
+        n.sellers[k] = { trust: clamp(s.trust, -5, 5), deals: Math.max(0, Math.floor(s.deals)), day: +s.day || 0 };
+    }
     n.items = n.items.filter(i => itemOk(i) && ['inv', 'listed', 'grading', 'shop', 'showcase', 'team'].includes(i.st));
     n.grading = n.grading.filter(
       j =>
@@ -2122,6 +2221,9 @@
     teamSpeed,
     teamRoom,
     workerStats,
+    relation,
+    contacts,
+    takesOffers,
     roleStacking,
     keptIds,
     assistantReason,

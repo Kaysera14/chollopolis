@@ -88,9 +88,10 @@ function showListing(id, msg = '') {
     );
   const i = a.it,
     L = M.has('magnifier'),
-    p0 = Math.round(a.ask * 0.78);
+    p0 = Math.round(a.ask * 0.78),
+    known = M.relation(a);
   openDialog(
-    `<div class="dl"><div class="cardRow">${i ? card(i) : lotCard(a)}<div class="grow"><small>${D.MARKETS[a.k].n}</small><h2>${a.title}</h2><small>${tr('Sold by @{0}', a.sellerName)}</small><p class="gap">${a.d}</p><div class="price">${E(a.ask)}${a.before ? `<s>${E(a.before)}</s>` : ''}</div></div></div><div class="dataGrid">${dd(tr('Estimated value'), rangeText(a))}${i ? dd(tr('Condition'), conditionOf(i)) + dd(tr('Rarity'), rarity(i)) + dd(tr('Centring'), L ? `${centring(i)}, ${M.lean(i)}` : tr('You need the magnifying glass')) + dd(tr('Hint'), L ? (i.condition >= 92 ? tr('Perfect corners') : i.condition >= 80 ? tr('Very clean') : i.condition >= 64 ? tr('A few light scuffs') : i.condition >= 45 ? tr('Whitened edges') : tr('Visible creases')) : tr('You need the magnifying glass')) : dd(tr('Contents'), tr(a.its.length === 1 ? '{0} card' : '{0} cards', a.its.length))}${dd(tr('Fake risk'), M.has('uv') ? pct(a.risk / 100) : tr('You need the lamp##cap'))}</div>${msg ? `<b class="mark">${msg}</b>` : ''}${a.of < 2 && a.k !== 5 ? `<div class="of"><b class="mark">${tr('Make an offer')}</b><input type="range" id="offer" min="10" max="100" value="78" aria-label="${tr('Percentage offered')}"><div class="row spread"><span>${tr('You offer')} <b id="ofv">${E(p0)}</b> <small>${tr('of {0}', E(a.ask))}</small></span>${button('makeOffer', a.id, tr('Send offer'), { k: 'ch' })}</div><small class="bad" id="offerError"></small></div>` : `<small>${tr("This seller isn't taking any more offers.")}</small>`}<div class="twoCols">${button('close', 0, tr('Pass'))}${button('buyFromDialog', a.id, tr('Buy for {0}', E(a.ask)), { k: 'brand g', c: a.ask })}</div></div>`,
+    `<div class="dl"><div class="cardRow">${i ? card(i) : lotCard(a)}<div class="grow"><small>${D.MARKETS[a.k].n}</small><h2>${a.title}</h2><small>${tr('Sold by @{0}', a.sellerName)}</small>${known ? `<p class="knows">${moodMark(known)}${known.says ? `<q>${sentence(known.says)}</q>` : ''}<small>${tr(known.deals === 1 ? '{0} deal with you.' : '{0} deals with you.', known.deals)} ${moodEffect(known)}</small></p>` : ''}<p class="gap">${a.d}</p><div class="price">${E(a.ask)}${a.before ? `<s>${E(a.before)}</s>` : ''}</div></div></div><div class="dataGrid">${dd(tr('Estimated value'), rangeText(a))}${i ? dd(tr('Condition'), conditionOf(i)) + dd(tr('Rarity'), rarity(i)) + dd(tr('Centring'), L ? `${centring(i)}, ${M.lean(i)}` : tr('You need the magnifying glass')) + dd(tr('Hint'), L ? (i.condition >= 92 ? tr('Perfect corners') : i.condition >= 80 ? tr('Very clean') : i.condition >= 64 ? tr('A few light scuffs') : i.condition >= 45 ? tr('Whitened edges') : tr('Visible creases')) : tr('You need the magnifying glass')) : dd(tr('Contents'), tr(a.its.length === 1 ? '{0} card' : '{0} cards', a.its.length))}${dd(tr('Fake risk'), M.has('uv') ? pct(a.risk / 100) : tr('You need the lamp##cap'))}</div>${i ? compareButton(i, a) : ''}${msg ? `<b class="mark">${msg}</b>` : ''}${M.takesOffers(a) && a.k !== 5 ? `<div class="of"><b class="mark">${tr('Make an offer')}</b><input type="range" id="offer" min="10" max="100" value="78" aria-label="${tr('Percentage offered')}"><div class="row spread"><span>${tr('You offer')} <b id="ofv">${E(p0)}</b> <small>${tr('of {0}', E(a.ask))}</small></span>${button('makeOffer', a.id, tr('Send offer'), { k: 'ch' })}</div><small class="bad" id="offerError"></small></div>` : `<small>${tr("This seller isn't taking any more offers.")}</small>`}<div class="twoCols">${button('close', 0, tr('Pass'))}${button('buyFromDialog', a.id, tr('Buy for {0}', E(a.ask)), { k: 'brand g', c: a.ask })}</div></div>`,
     470,
   );
 }
@@ -168,6 +169,7 @@ const REP_NAMES = {
   daily: tr('Daily, for your level'),
   fakes: tr('Fakes returned'),
   scrapped: tr('Fakes destroyed'),
+  spotted: tr('Fakes spotted in the market'),
 };
 const signed = x => (x >= 0 ? '+' : '−') + M.num(Math.abs(Math.round(x * 10) / 10), Math.abs(x) % 1 ? 1 : 0);
 const repList = rep =>
@@ -196,6 +198,7 @@ function showReputation() {
       [tr('Revealing a grade'), '+0.4'],
       [tr('Revealing a grade 10'), '+2'],
       [tr('Winning an auction'), '+1'],
+      [tr('Reporting a fake you spot in the market'), '+0.5'],
       [tr('Selling a bundle'), '+0.3'],
       [tr("Each of your promoter's videos"), '+0.6 – 1.8'],
       [tr('Each day, at your level'), '+' + M.level().rep],
@@ -268,6 +271,54 @@ function showChangelog() {
     560,
   );
 }
+// Side by side with a genuine one. It takes a magnifying glass, or having that creature in the album.
+const canCompare = i => !i.known && (M.has('magnifier') || S().album.some(k => Math.floor((k % 5000) / 10) === i.c));
+const compareButton = (i, a) =>
+  a?.scripted || i.known
+    ? ''
+    : i.checked
+      ? `<small>${tr('You have already said what you think of this one.')}</small>`
+      : canCompare(i)
+        ? button('compare', i.id, tr('Compare with a genuine one'), { k: 'ch' })
+        : `<small>${tr('With a magnifying glass, or this creature in your album, you can compare it with a genuine one.')}</small>`;
+const inWords = i => {
+  const p = printed(i);
+  return `<span class="unseen">${tr('Number {0}, name {1}, {2} stars, {3}, {4}', p.number, [...p.name].join(' '), p.stars, p.oddColours ? tr('odd colours') : tr('usual colours'), tr('drawing of {0}', D.CR[p.picture].n))}</span>`;
+};
+function showCompare(id) {
+  const a = S().listings.find(x => x.it?.id === id),
+    i = a?.it || S().items.find(x => x.id === id);
+  if (!i || i.checked) return;
+  const side = (t, x) => `<figure>${rawCard(x)}${inWords(x)}<figcaption>${t}</figcaption></figure>`;
+  openDialog(
+    `<div class="dl"><div><h2>${tr('Anything odd?')}</h2><p class="soft">${tr('Not every fake shows. If something is wrong, say what gives it away. You only get one try.')}</p></div><div class="compareCards">${side(a ? tr('The one on sale') : tr('Yours'), i)}${side(tr('A genuine one'), { ...i, fake: 0, tell: 0 })}</div><div class="tells" role="group" aria-label="${tr('What gives it away')}">${D.TELLS.map((t, k) => (k ? button('accuse', id, t, { k: 'ch', x: k }) : '')).join('')}</div>${button(a ? 'viewListing' : 'close', a ? a.id : 0, tr('I see nothing odd'), { k: 'primary g' })}</div>`,
+    460,
+  );
+}
+function showVerdict(id, tell) {
+  const a = S().listings.find(x => x.it?.id === id),
+    r = A.accuse(id, tell);
+  if (!r) return closeDialog();
+  playSound(r === 'right' ? [523, 659, 784] : [200, 150]);
+  if (r === 'right')
+    openDialog(
+      `<div class="dl"><h2>${tr('Good eye: it is a fake')}</h2><p class="soft">${a ? tr('You report @{0} and the listing comes down. +0.5 reputation.', a.sellerName) : tr('Now you know. You can recycle it or destroy it from your inventory.')}</p>${button('close', 0, tr('Continue'), { k: 'primary g' })}</div>`,
+      380,
+    );
+  else if (a) showListing(a.id, tr('@{0} did not like that. There is nothing wrong with it there.', a.sellerName));
+  else
+    openDialog(
+      `<div class="dl"><h2>${tr('There is nothing wrong there')}</h2><p class="soft">${tr('It may be genuine, or a fake of the good ones. A grading house will tell you.')}</p>${button('close', 0, tr('Continue'), { k: 'primary g' })}</div>`,
+      380,
+    );
+}
+const showContacts = () => {
+  const l = M.contacts();
+  openDialog(
+    `<div class="dl"><div><h2>${tr('Sellers who remember you')}</h2><p class="soft">${tr('Buying and fair offers win them over, once a day each. Insulting offers and false accusations are not forgotten so fast.')}</p></div>${l.length ? `<div>${l.map(r => `<div class="li"><span><b>@${r.name}</b><br><small>${tr(r.deals === 1 ? '{0} deal with you.' : '{0} deals with you.', r.deals)} ${moodEffect(r)}</small></span>${moodMark(r)}</div>`).join('')}</div>` : `<p class="empty">${tr('Nobody yet. Buy something and they will start to know you.')}</p>`}${button('close', 0, tr('Close'), { k: 'primary' })}</div>`,
+    460,
+  );
+};
 function showZoom(id) {
   const s = S(),
     i =
@@ -278,7 +329,7 @@ function showZoom(id) {
   const c = D.CR[i.c],
     k = M.cardKey(i);
   openDialog(
-    `<div class="dl"><div style="position:relative" id="tiltCard">${card(i)}</div><div class="box" style="width:100%"><h2>${M.name(i)}</h2><small>${c.tn}, ${D.SETS[c.set].n}, ${rarity(i)}</small><div class="dataGrid gap">${dd(tr('Value'), E(M.value(i)))}${dd(tr('Market'), changeHtml(i.c))}${dd(tr('Condition'), conditionOf(i))}${dd(tr('Centring'), M.has('magnifier') ? centring(i) : '?')}${dd(tr('Popularity'), c.pop + '/100')}${dd(tr('Scarcity'), 100 - c.supply + '/100')}${dd(tr('Tags'), tagList(c.tags))}${dd(tr("You've had"), '×' + (s.timesOwned[k] || 0))}</div>${i.misprint ? `<p class="gap"><b>${D.MISPRINTS[i.misprint].n}</b><br><small>${D.MISPRINTS[i.misprint].d}</small></p>` : ''}<div class="row spread gap">${mini(s.priceHistory[i.c])}${button('creature', i.c, tr('Price history'), { k: 'ch' })}</div></div>${button('close', 0, tr('Close'))}</div>`,
+    `<div class="dl"><div style="position:relative" id="tiltCard">${card(i)}</div><div class="box" style="width:100%"><h2>${M.name(i)}</h2><small>${c.tn}, ${D.SETS[c.set].n}, ${rarity(i)}</small><div class="dataGrid gap">${dd(tr('Value'), E(M.value(i)))}${dd(tr('Market'), changeHtml(i.c))}${dd(tr('Condition'), conditionOf(i))}${dd(tr('Centring'), M.has('magnifier') ? centring(i) : '?')}${dd(tr('Popularity'), c.pop + '/100')}${dd(tr('Scarcity'), 100 - c.supply + '/100')}${dd(tr('Tags'), tagList(c.tags))}${dd(tr("You've had"), '×' + (s.timesOwned[k] || 0))}</div>${i.misprint ? `<p class="gap"><b>${D.MISPRINTS[i.misprint].n}</b><br><small>${D.MISPRINTS[i.misprint].d}</small></p>` : ''}<div class="row spread gap">${mini(s.priceHistory[i.c])}${button('creature', i.c, tr('Price history'), { k: 'ch' })}</div>${i.st === 'inv' && S().items.includes(i) ? `<div class="gap">${compareButton(i)}</div>` : ''}</div>${button('close', 0, tr('Close'))}</div>`,
     330,
     'zoom',
   );

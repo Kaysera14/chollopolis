@@ -830,3 +830,121 @@ test('with market sense the assistant waits for a price to recover, and then sel
   run();
   assert.equal(low.st, 'listed');
 });
+test('the assistant can be stopped without losing its rules', () => {
+  const S = start(4);
+  S.upgrades.push('autopilot', 'warehouse');
+  A.pack(0);
+  Object.assign(S.auto, { sell: true, sellMax: 1e9, on: false });
+  S.autoTimer = 0;
+  M.step(0.25);
+  assert.equal(M.itemsIn('listed').length, 0);
+  assert.ok(M.itemsIn('inv').every(i => M.assistantReason(i) === ''));
+  const g = JSON.parse(M.save());
+  delete g.auto.on; // games from before the switch keep it working
+  M.load(g, g.ts);
+  assert.deepEqual([M.S.auto.on, M.S.auto.sell, M.S.auto.sellMax], [true, true, 1e9]);
+  M.S.autoTimer = 0;
+  M.step(0.25);
+  assert.ok(M.itemsIn('listed').length > 0);
+});
+test('sellers remember how they are treated, and forget with time', () => {
+  const S = start(3);
+  const sample = A.pack(0)[0];
+  const listing = () => {
+    M.S.items = []; // always room for one more
+    const it = { ...sample, fake: 0, id: 90000 + M.S.nextId++ };
+    const a = {
+      id: M.S.nextId++,
+      k: 0,
+      type: 'raw',
+      sellerType: 'normal',
+      ui: 2,
+      ti: 0,
+      di: 0,
+      of: 0,
+      minOffer: 0.72,
+      risk: 1,
+      ask: 100,
+      it,
+    };
+    M.S.listings.push(a);
+    return a;
+  };
+  assert.equal(M.relation(listing()), null, 'nobody knows you at first');
+  A.buy(listing().id);
+  A.buy(listing().id);
+  assert.equal(M.relation(listing()).trust, 1, 'only once a day');
+  assert.equal(M.relation(listing()).deals, 2);
+  for (let d = 0; d < 6; d++) {
+    M.S.day++;
+    A.buy(listing().id);
+  }
+  const friend = M.relation(listing());
+  assert.equal(friend.trust, 5);
+  assert.ok(friend.mood === 'friend' && friend.says && friend.ask < 1 && friend.offers > 0);
+  // an offer a stranger would refuse is taken by a friend
+  assert.equal(A.makeOffer(listing().id, 64), 'yes');
+  assert.notEqual(A.makeOffer(Object.assign(listing(), { ui: 4 }).id, 64), 'yes');
+  // insults are not limited to one a day, and end the haggling
+  for (let k = 0; k < 4; k++) A.makeOffer(listing().id, 5);
+  const enemy = listing();
+  assert.equal(M.relation(enemy).mood, 'enemy');
+  assert.equal(M.takesOffers(enemy), false);
+  assert.equal(A.makeOffer(enemy.id, 99), null);
+  assert.equal(M.contacts().length, 1, 'a counter-offer that comes to nothing leaves no trace');
+  A.buy(Object.assign(listing(), { ui: 4 }).id);
+  assert.ok(M.contacts().length === 2 && M.contacts()[0].trust >= M.contacts().at(-1).trust);
+  // it is saved, and what does not make sense is dropped
+  const g = JSON.parse(M.save());
+  g.sellers.nobody9 = { trust: 3, deals: 1 };
+  g.sellers.normal1 = { trust: 'a lot', deals: 1 };
+  g.sellers.scammer0 = { trust: 5, deals: 1 };
+  M.load(g, g.ts);
+  assert.ok(!('nobody9' in M.S.sellers) && !('normal1' in M.S.sellers) && !('scammer0' in M.S.sellers));
+  const was = M.relation(enemy).trust;
+  M.S.time = M.DAY_LENGTH - 0.1;
+  M.step(0.25);
+  assert.ok(M.relation(enemy).trust > was, 'time heals');
+});
+test('fakes can be told by looking, with one try each', () => {
+  const S = start(3);
+  const own = x => {
+    const i = Object.assign(A.pack(0)[0], x);
+    return i;
+  };
+  // about three in four show something, and genuine cards never do
+  S.listings = [];
+  let fakes = 0,
+    seen = 0;
+  for (let k = 0; k < 400; k++) {
+    M.S.rotation = 0;
+    M.step(0.01);
+    for (const i of M.S.listings.flatMap(a => a.its || [a.it])) {
+      if (i.fake) {
+        fakes++;
+        if (i.tell) seen++;
+      } else assert.ok(!i.tell);
+    }
+  }
+  near(seen / fakes, 0.75, 0.08, 'fakes that show');
+  const rep = S.rep,
+    bad = S.listings.find(a => a.it);
+  Object.assign(bad.it, { fake: 1, tell: 2 });
+  assert.equal(A.accuse(bad.it.id, 2), 'right');
+  assert.ok(!S.listings.includes(bad) && S.rep > rep);
+  const honest = Object.assign(
+    S.listings.find(a => a.it),
+    { sellerType: 'normal', ui: 1, of: 0 },
+  );
+  Object.assign(honest.it, { fake: 0, tell: undefined });
+  assert.equal(A.accuse(honest.it.id, 1), 'wrong');
+  assert.equal(A.accuse(honest.it.id, 2), null, 'no second try');
+  assert.ok(M.relation(honest).trust < 0 && honest.of === 2);
+  // in the inventory: naming the right thing exposes it; a good fake says nothing
+  const mine = own({ fake: 1, tell: 4 }),
+    good = own({ fake: 1, tell: undefined });
+  assert.equal(A.accuse(mine.id, 4), 'right');
+  assert.equal(mine.known, 1);
+  assert.equal(A.accuse(good.id, 4), 'wrong');
+  assert.ok(!good.known);
+});

@@ -54,8 +54,18 @@ const ruleText = x =>
   ]
     .map(t => `<li>${t}</li>`)
     .join('');
+// What the people in a role add up to
+const together = k => {
+  const profit = S()
+    .team.filter(e => e.k === k)
+    .reduce((a, e) => a + e.profit, 0);
+  if (k === 'manager') return tr('The whole team {0} faster, with half the mistakes', pct(M.teamSpeed() - 1));
+  if (k === 'promoter') return tr('{0} more visitors to the shop', pct(M.promo()));
+  if (k === 'scout') return tr('Room for {0} cards in the stock', M.teamRoom());
+  return tr('Profit between them: {0}', sg(profit));
+};
 V.team = {
-  t: `<div class="title"><div><h1>${tr('Team')}</h1><p id="e0"></p><p class="soft" id="boosts"></p></div></div><div class="teamPage"><div class="stack"><div class="panel roster" id="e2"></div><div class="stack" id="e8"><div class="panel"><div class="split"><h2>${tr('Team stock')}</h2><small id="e5"></small></div><div class="strip" id="e4"></div></div><div class="panel" id="e9"><h2>${tr('Latest movements')}</h2><div class="strip" id="e3"></div></div></div></div><div class="stack"><div class="panel" id="hiring"><h2>${tr('Hire')}</h2><div id="e1"></div></div><div class="panel" id="rules"><h2>${tr('How they work')}</h2><div class="strategies" id="e6"></div><div id="e7"></div><details id="ruleBox"><summary>${tr('Your own rules')}</summary><fieldset class="stack gap" id="ruleFields"><label>${tr('Pay at most')} <b id="r1"></b> ${tr('of value')}<input type="range" id="rule-max" min="40" max="100" step="5"></label><label>${tr('Spend per card up to')} <b id="r2"></b> ${tr('of cash')}<input type="range" id="rule-ceiling" min="5" max="60" step="5"></label><label>${tr('Minimum rarity')}<br><select id="rule-minR">${D.RARITIES.map((r, i) => `<option value="${i}">${r.n}</option>`).join('')}</select></label><label>${tr('The appraiser sends cards worth over')}<br><input id="rule-gradingMin" inputmode="numeric" size="8"></label><label>${tr('Preferred grading house')}<br><select id="rule-house">${D.HOUSES.map(c => `<option value="${c.id}">${c.n} Grading</option>`).join('')}</select></label><label class="check"><input type="checkbox" id="rule-keepNew">${tr('Go first for the cards missing from my album')}</label></fieldset></details></div></div></div>`,
+  t: `<div class="title"><div><h1>${tr('Team')}</h1><p id="e0"></p></div></div><div class="teamPage"><div class="stack"><div class="panel roster" id="e2"></div><div class="stack" id="e8"><div class="panel"><div class="split"><h2>${tr('Team stock')}</h2><small id="e5"></small></div><div class="strip" id="e4"></div></div><div class="panel" id="e9"><h2>${tr('Latest movements')}</h2><div class="strip" id="e3"></div></div></div></div><div class="stack"><div class="panel" id="hiring"><h2>${tr('Hire')}</h2><div id="e1"></div></div><div class="panel" id="rules"><h2>${tr('How they work')}</h2><div class="strategies" id="e6"></div><div id="e7"></div><details id="ruleBox"><summary>${tr('Your own rules')}</summary><fieldset class="stack gap" id="ruleFields"><label>${tr('Pay at most')} <b id="r1"></b> ${tr('of value')}<input type="range" id="rule-max" min="40" max="100" step="5"></label><label>${tr('Spend per card up to')} <b id="r2"></b> ${tr('of cash')}<input type="range" id="rule-ceiling" min="5" max="60" step="5"></label><label>${tr('Minimum rarity')}<br><select id="rule-minR">${D.RARITIES.map((r, i) => `<option value="${i}">${r.n}</option>`).join('')}</select></label><label>${tr('The appraiser sends cards worth over')}<br><input id="rule-gradingMin" inputmode="numeric" size="8"></label><label>${tr('Preferred grading house')}<br><select id="rule-house">${D.HOUSES.map(c => `<option value="${c.id}">${c.n} Grading</option>`).join('')}</select></label><label class="check"><input type="checkbox" id="rule-keepNew">${tr('Go first for the cards missing from my album')}</label></fieldset></details></div></div></div>`,
   m: syncRules,
   p() {
     const s = S(),
@@ -68,54 +78,27 @@ V.team = {
         ? `${tr('{0} of {1} positions filled. Team profit:', s.team.length, positions)} <b class="${tone(s.stats.teamProfit)}">${sg(s.stats.teamProfit)}</b>`
         : tr('A scout buys and a seller sells what comes in. Together they earn, even with the game closed.'),
     );
-    const count = k => s.team.filter(e => e.k === k).length,
-      managers = count('manager'),
-      promoters = count('promoter');
-    put(
-      $('boosts'),
-      [
-        managers &&
-          tr(
-            managers === 1
-              ? 'Your manager: the whole team {0} faster, with half the mistakes.'
-              : 'Your {1} managers together: the whole team {0} faster, with half the mistakes.',
-            pct(M.teamSpeed() - 1),
-            managers,
-          ),
-        promoters &&
-          tr(
-            promoters === 1
-              ? 'Your promoter: {0} more visitors to the shop.'
-              : 'Your {1} promoters together: {0} more visitors to the shop.',
-            pct(M.promo()),
-            promoters,
-          ),
-      ]
-        .filter(Boolean)
-        .join(' '),
-    );
     const ORDER = Object.keys(D.ROLES),
       free = positions - s.team.length;
     syncList(
       $('e2'),
       s.team.length
-        ? [...s.team].sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k) || b.rank - a.rank)
+        ? ORDER.flatMap(k => {
+            const l = s.team.filter(e => e.k === k).sort((a, b) => b.rank - a.rank);
+            return l.length ? [{ id: 'group-' + k, group: k, n: l.length }, ...l] : [];
+          })
         : [{ id: 'none' }],
       e => e.id,
       e => {
+        if (e.group)
+          return `${icon(e.group)}<h3>${D.ROLES[e.group].many} <small>${e.n}</small></h3><small>${together(e.group)}</small>`;
         if (!e.k)
           return `<span class="soft">${tr('Nobody yet. Hire a scout and a seller first: they work as a pair.')}</span>`;
-        const n = D.RANKS[e.rank + 1];
-        return `${icon(e.k)}<span class="who"><b>${e.n}</b><small>${D.ROLES[e.k].n}, ${D.RANKS[e.rank].n.toLowerCase()}</small><small class="brings">${M.workerStats(
-          e.k,
-          e.rank,
-        )
-          .slice(0, 1)
-          .map(
-            ([t, v]) => `${t}: <b>${v}</b>`,
-          )}</small></span><span class="doing"><small>${sentence(e.last || D.ROLES[e.k].doing)}</small><i class="bar"><b></b></i></span><span class="gain"><b class="${tone(e.profit)}">${sg(e.profit)}</b><small>${tr(e.tasks === 1 ? '{0} task' : '{0} tasks', M.num(e.tasks))}, ${tr(e.mistakes === 1 ? '{0} mistake' : '{0} mistakes', M.num(e.mistakes))}</small></span><span class="acts">${n ? button('train', e.id, tr('Train##verb'), { k: 'ch', t: tr('See what training changes') }) : `<small>${tr('Fully trained')}</small>`}</span><button class="b quiet fire" data-live data-action="dismiss" data-id="${e.id}" aria-label="${tr('Fire {0}', e.n)}" title="${tr('Fire {0}', e.n)}">${icon('close')}</button>`;
+        const n = D.RANKS[e.rank + 1],
+          [what, much] = M.workerStats(e.k, e.rank)[0];
+        return `<span class="who"><b>${e.n}</b><small>${D.RANKS[e.rank].n}. ${what}: <b>${much}</b></small></span><span class="doing"><small>${sentence(e.last || D.ROLES[e.k].doing)}</small><i class="bar"><b></b></i></span><span class="gain"><b class="${tone(e.profit)}">${sg(e.profit)}</b><small>${tr(e.tasks === 1 ? '{0} task' : '{0} tasks', M.num(e.tasks))}, ${tr(e.mistakes === 1 ? '{0} mistake' : '{0} mistakes', M.num(e.mistakes))}</small></span><span class="acts">${n ? button('train', e.id, tr('Train##verb'), { k: 'ch', t: tr('See what training changes') }) : `<small>${tr('Fully trained')}</small>`}</span><button class="b quiet fire" data-live data-action="dismiss" data-id="${e.id}" aria-label="${tr('Fire {0}', e.n)}" title="${tr('Fire {0}', e.n)}">${icon('close')}</button>`;
       },
-      'worker',
+      e => (e.group ? 'workerGroup' : 'worker'),
     );
     for (const e of s.team)
       $('e2')._m.get(String(e.id)).querySelector('.bar b').style.width =
@@ -303,7 +286,7 @@ V.backRoom = {
             .map(([k, r]) => {
               const c = M.restoreCost(i, k),
                 no = (k === 'polish' && (!i.v || i.condition < 64)) || (i.restored || 0) >= 30;
-              return `<div class="li"><span><b>${r[0]}${M.has('restoreKit') ? `, ${E(c)}` : ''}</b><br><small>${r[1]}${k === 'polish' && no ? tr(' Needs a shiny card, “Near mint” or better.') : ''}</small></span><span class="row restoreButtons">${M.has('restoreKit') ? button('restoreAuto', k, tr('Automatic'), { k: 'ch', c: no ? null : c, no }) : ''}${button('restoreCard', k, M.has('restoreKit') ? tr('By hand') : E(c), { k: M.has('restoreKit') ? 'ch quiet' : 'gold', c: no ? null : c, no })}</span></div>`;
+              return `<div class="li"><span><b>${r[0]}${M.has('restoreKit') ? `, ${E(c)}` : ''}</b><br><small>${r[1]}${k === 'polish' && no ? tr(' Needs a shiny card, “Near mint” or better.') : ''}</small></span><span class="row restoreButtons">${M.has('restoreKit') ? button('restoreAuto', k, tr('Automatic'), { k: 'ch', c: no ? null : c, no }) : ''}${button('restoreCard', k, M.has('restoreKit') ? tr('By hand') : E(c), { k: M.has('restoreKit') ? 'ch' : 'gold', c: no ? null : c, no })}</span></div>`;
             })
             .join('')}</div>`,
     );

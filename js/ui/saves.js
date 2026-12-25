@@ -296,6 +296,9 @@ const X = {
       );
   },
   zoom: k => showZoom(+k),
+  compare: k => showCompare(+k),
+  accuse: (k, b) => showVerdict(+k, +b.dataset.extra),
+  contacts: showContacts,
   flip: (_, b) => flip(b),
   flipAll: () =>
     $('dlg')

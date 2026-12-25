@@ -171,6 +171,9 @@ document.addEventListener('change', e => {
       v = parseAmount(t.value);
     if (v >= 0) S().auto[k] = v;
     t.value = S().auto[k];
+  } else if (t.id === 'auto-on') {
+    S().auto.on = t.checked;
+    if (t.checked && !assistantOn()) showAssistant(); // it has nothing to do yet
   } else if (t.id.startsWith('auto-')) S().auto[t.id.slice(5)] = t.checked;
   else if (t.id.startsWith('notice-')) S().notices[t.id.slice(7)] = t.checked;
   else if (t.id === 'keep-one') S().keep.one = t.checked;

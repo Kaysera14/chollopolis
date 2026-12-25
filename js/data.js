@@ -471,6 +471,37 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
       d: tr('100% authentic. No questions, no returns.'),
     },
   };
+  // What can give a fake away when you look at it, and how the player names it
+  const TELLS = [null, tr('The number'), tr('The name'), tr('The stars'), tr('The colours'), tr('The drawing')];
+  // What a seller says to someone they know. The clueless and the investors have their own way of putting it.
+  const GREETINGS = {
+    friend: {
+      clueless: [
+        tr('Oh, it is you, dear. I kept this one aside from the bin.'),
+        tr('My favourite customer. Well, my only one.'),
+      ],
+      normal: [
+        tr('Good to see you again. For you, a better price.'),
+        tr('You pay on time and you say hello. Rare thing.'),
+      ],
+      hype: [tr('My partner! We go to the top together.'), tr('For you I lower the target. Slightly.')],
+    },
+    known: {
+      clueless: [tr('You bought from me before, did you not?')],
+      normal: [tr('Hello again. The last one arrived well, I hope.')],
+      hype: [tr('I remember you. You have potential.')],
+    },
+    cold: {
+      clueless: [tr('My daughter told me about you.')],
+      normal: [tr('You again. Let us see how you behave today.')],
+      hype: [tr('You did not believe in the project.')],
+    },
+    enemy: {
+      clueless: [tr('For you, no discount. And stand up straight.')],
+      normal: [tr('The price is the price. For you, a bit more.')],
+      hype: [tr('People like you are why the chart goes down.')],
+    },
+  };
   const LEANS = [
     tr('centred'),
     tr('left##lean'),
@@ -675,6 +706,7 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
   const ROLES = {
     scout: {
       n: tr('Scout'),
+      many: tr('Scouts'),
       d: tr('Hunts cheap cards alone and drops them in the team stock.'),
       doing: tr('Scanning listings'),
       t: 17,
@@ -682,6 +714,7 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
     },
     seller: {
       n: tr('Seller'),
+      many: tr('Sellers'),
       d: tr('Sells what the scouts bring in. This is where the profit is.'),
       doing: tr('Moving stock'),
       t: 15,
@@ -689,6 +722,7 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
     },
     promoter: {
       n: tr('Promoter'),
+      many: tr('Promoters'),
       d: tr('Runs the socials: more shop visits and steady reputation.'),
       doing: tr('Filming a video'),
       t: 22,
@@ -696,6 +730,7 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
     },
     appraiser: {
       n: tr('Appraiser'),
+      many: tr('Appraisers'),
       d: tr('Grades the best of the team stock before it is sold. Your own cards are left alone.'),
       doing: tr('Checking corners'),
       t: 40,
@@ -703,6 +738,7 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
     },
     manager: {
       n: tr('Manager'),
+      many: tr('Managers'),
       d: tr('Speeds up the whole team and prevents blunders.'),
       doing: tr('Sorting out shifts'),
       t: 20,
@@ -869,6 +905,7 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
     L(tr('Imperial headquarters'), tr('Open the last premises.'), 2, 500e3, s => [s.premises, 4]),
     L(tr('New franchise'), tr('Hand over the business.'), 2, 1000, s => [s.stars, 1]),
     L(tr('Printing error'), tr('Get a capsule that Dart got wrong.'), 1, 750, s => [s.stats.misprints, 1]),
+    L(tr('Trained eye'), tr('Spot 10 fakes just by looking.'), 1, 1500, s => [s.stats.fakesSpotted, 10]),
   ];
   const D = {
     MISPRINTS,
@@ -877,6 +914,8 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
     TAG_NAMES,
     SCRIPTED,
     LEANS,
+    TELLS,
+    GREETINGS,
     RARITIES,
     ALERT_AT: 0.15, // how far a price has to move for an alert
     VARIANTS,

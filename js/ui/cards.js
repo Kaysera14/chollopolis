@@ -182,7 +182,7 @@ V.inventory = {
       $('ia'),
       F.bundle
         ? `${button('selectAll', 0, tr('All'), { k: 'ch' })}${button('selectBulk', 0, tr('Pick the cheap ones ({0})', bulk.length), { k: 'ch' })}${button('listSelection', 0, tr('List {0}##several', sel.length), { k: 'ch', no: !sel.length })}${house ? button('gradeSelection', 0, tr('Grade {0} at {1} for {2}', toGrade, house.n, E(toGrade * (house.fee + house.shipping))), { k: 'ch', no: !toGrade }) : ''}${button('sellSelection', 0, left > 0 ? tr('Sell as bundle') : tr('Sell as bundle for {0}', E(total)), { k: 'ch', no: left > 0 })}${button('bundleMode', 0, tr('Cancel'), { k: 'ch quiet' })}<small>${tr('A bundle needs at least 3 cards. It sells instantly at 72% of value, no fee.')}</small>`
-        : `${button('all', 0, s.listing.ask ? tr('List everything') : tr('List everything at {0}', pct(percent / 100)), { k: 'ch', no: !free })}${s.listing.ask ? '' : button('all', 'ask', tr('Change'), { k: 'ch quiet' })}${M.has('autopilot') ? button('assistant', 0, assistantOn() ? tr('Assistant: on') : tr('Assistant: off'), { k: 'ch' }) : ''}${button('bundleMode', 0, tr('Pick several'), { k: 'ch', no: !M.itemsIn('inv').length })}${knownFakes().length > 1 ? button('scrapAll', 0, tr('Get rid of {0} fakes', knownFakes().length), { k: 'ch' }) : ''}`,
+        : `${button('all', 0, s.listing.ask ? tr('List everything') : tr('List everything at {0}', pct(percent / 100)), { k: 'ch', no: !free })}${s.listing.ask ? '' : button('all', 'ask', tr('Change'), { k: 'ch quiet' })}${M.has('autopilot') ? `<span class="withSwitch">${button('assistant', 0, tr('Assistant'), { k: 'ch quiet', t: tr('Choose what it does') })}<input type="checkbox" class="switch" id="auto-on" ${assistantOn() ? 'checked' : ''} aria-label="${tr('Assistant at work')}" title="${tr('Stops it and keeps its rules')}"></span>` : ''}${button('bundleMode', 0, tr('Pick several'), { k: 'ch', no: !M.itemsIn('inv').length })}${knownFakes().length > 1 ? button('scrapAll', 0, tr('Get rid of {0} fakes', knownFakes().length), { k: 'ch' }) : ''}`,
     );
     syncList(
       $('il'),
@@ -212,7 +212,8 @@ const usualHouse = () =>
   [S().auto.house, ...D.HOUSES.map(h => h.id)].map(id => houseOf(id)).find(h => M.has(h.membership));
 const picked = () => M.itemsIn('inv').filter(i => F.sel.has(i.id));
 const pickedGradable = () => picked().filter(i => i.grade == null && !i.known);
-const assistantOn = () => ['grade', 'reveal', 'display', 'sell', 'sellGraded', 'recycle'].some(k => S().auto[k]);
+const assistantOn = () =>
+  S().auto.on && ['grade', 'reveal', 'display', 'sell', 'sellGraded', 'recycle'].some(k => S().auto[k]);
 function showAssistant() {
   const a = S().auto,
     check = (k, t) =>

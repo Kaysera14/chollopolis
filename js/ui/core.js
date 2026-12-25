@@ -122,7 +122,7 @@ const goneHtml = (x, t) => `<div class="goneCard" style="min-height:${x.height}p
 
 // Actions that change the game. The pause blocks all of them.
 const BLOCKED = new Set(
-  'buy buyFromDialog deal makeOffer viewListing sell price postListing listSelection gradeSelection selectAll scrap scrapAll scrapAllNow repriceAll repriceNow all listAllNow unlist withdraw bundleMode sel selectBulk sellSelection sellBulk showcase putOnDisplay displayBest takeOffDisplay premises sendToGrade sendToGradeNow cancelGrading reveal revealAll crack restoreCard restoreAuto stopNeedle bidOn buyOut jump ceiling hire trainNow rescue dismiss dismissNow pack claim claimAll buyUpgrade level franchise franchiseNow rotateNow'.split(
+  'buy buyFromDialog deal makeOffer viewListing sell price postListing listSelection gradeSelection selectAll scrap scrapAll scrapAllNow repriceAll repriceNow all listAllNow unlist withdraw bundleMode sel selectBulk sellSelection sellBulk showcase putOnDisplay displayBest takeOffDisplay premises sendToGrade sendToGradeNow cancelGrading accuse reveal revealAll crack restoreCard restoreAuto stopNeedle bidOn buyOut jump ceiling hire trainNow rescue dismiss dismissNow pack claim claimAll buyUpgrade level franchise franchiseNow rotateNow'.split(
     ' ',
   ),
 );
@@ -172,10 +172,31 @@ const HUES = {
   Mollusc: 285,
   Plant: 105,
 };
+// A fake with something wrong shows it here, always the same way for the same card
+function misspelt(name, seed) {
+  const l = [...name],
+    k = 1 + (seed % Math.max(1, l.length - 2));
+  if (l[k] !== l[k + 1] && l[k + 1] !== ' ' && l[k] !== ' ') [l[k], l[k + 1]] = [l[k + 1], l[k]];
+  else l.splice(k, 0, l[k]);
+  return l.join('');
+}
+function printed(i) {
+  const c = D.CR[i.c],
+    t = i.fake ? i.tell : 0,
+    other = c.set * 12 + (((c.id % 12) + 5) % 12); // another creature of the same set
+  return {
+    number: t === 1 ? ((c.id + 1 + 7 + (i.id % 50)) % 72) + 1 : c.id + 1,
+    name: t === 2 ? misspelt(c.n, i.id) : c.n,
+    stars: t === 3 ? (c.r === 5 || (c.r > 0 && i.id % 2) ? c.r : c.r + 2) : c.r + 1,
+    oddColours: t === 4,
+    picture: t === 5 ? other : c.id,
+  };
+}
 function rawCard(i) {
   const c = D.CR[i.c],
+    p = printed(i),
     V = D.VARIANTS[i.v];
-  return `<span class="card v${i.v} ra${c.r}" style="--h:${HUES[c.type] ?? 210}"><span class="in"><span class="rays"></span><img src="${sprite(i.c)}" alt="" loading="lazy">${i.signed ? '<svg class="signature" viewBox="0 0 80 22"><path d="M3 15q9-16 13-2t11-3 9 2q5-13 10-2t12-3 18 4"/></svg>' : ''}<span class="num">${c.id + 1}</span>${V.s ? `<span class="variantTag">${V.s}</span>` : ''}${i.ed ? '<span class="ed">' + tr('1st') + '</span>' : ''}<span class="banner"><b>${c.n}</b><span>${'★'.repeat(c.r + 1)}</span></span></span></span>`;
+  return `<span class="card v${i.v} ra${c.r}" style="--h:${HUES[c.type] ?? 210}"><span class="in"><span class="rays"></span><img src="${sprite(p.picture)}"${p.oddColours ? ' class="oddColours"' : ''} alt="" loading="lazy">${i.signed ? '<svg class="signature" viewBox="0 0 80 22"><path d="M3 15q9-16 13-2t11-3 9 2q5-13 10-2t12-3 18 4"/></svg>' : ''}<span class="num">${p.number}</span>${V.s ? `<span class="variantTag">${V.s}</span>` : ''}${i.ed ? '<span class="ed">' + tr('1st') + '</span>' : ''}<span class="banner"><b>${p.name}</b><span>${'★'.repeat(p.stars)}</span></span></span></span>`;
 }
 const LOGOS = {
   bolt: '<rect x="1" y="1" width="22" height="22" rx="6" fill="#1c72c4"/><path d="M13.5 3.500L6 13.500h5l-1.5 7L17.5 10h-5z" fill="#fff"/>',

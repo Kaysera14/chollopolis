@@ -170,10 +170,24 @@ function filteredListings() {
       ? l.sort((a, b) => b.ask - a.ask)
       : l;
 }
+// How the seller feels about you, in a word
+const MOODS = {
+  friend: [tr('Your friend'), 'good'],
+  known: [tr('Knows you'), 'good'],
+  cold: [tr('Wary of you'), 'mark'],
+  enemy: [tr('Cannot stand you'), 'bad'],
+};
+const moodMark = r => (r?.mood ? `<small><b class="${MOODS[r.mood][1]}">${MOODS[r.mood][0]}</b></small>` : '');
+const moodEffect = r =>
+  r.trust > 0
+    ? tr('Asks {0} less and takes offers {1} lower.', pct(1 - r.ask, 1), pct(r.offers))
+    : r.trust < 0
+      ? tr(r.haggles ? 'Asks {0} more.' : 'Asks {0} more and will not haggle with you.', pct(r.ask - 1, 1))
+      : tr('Treats you like anybody else.');
 const listingHtml = a => {
   const m = D.MARKETS[a.k],
     i = a.it;
-  return `<div class="tray" style="--c:${m.col}">${a.bargain ? `<span class="flag">${tr('Bargain')}</span>` : ''}<button class="zoomable" data-live data-action="viewListing" data-id="${a.id}" aria-label="${tr('View {0}', esc(a.title))}">${i ? card(i) : lotCard(a)}</button></div><div class="listingBody"><small class="origin"><i style="background:${m.col}"></i>${m.n}, @${a.sellerName}</small><h3>${a.title}</h3><small>${i ? `<b>${rarity(i)}</b>, ${i.grade == null ? conditionOf(i).toLowerCase() : tr('graded')}` : D.LOT_TYPES[a.type].n}${missingFromAlbum(a) ? `, <b class="good">${tr('missing')}</b>` : ''}</small><div class="priceLine"><span class="price">${E(a.ask)}</span>${a.before ? `<s>${E(a.before)}</s>` : ''}</div><small>${tr('Estimate')} <b>${rangeText(a)}</b><br>${risk(a)}</small><div class="acc">${button('viewListing', a.id, tr('Look'), { k: 'quiet ch' })}${button('buy', a.id, tr('Buy'), { k: 'ch', c: a.ask })}</div></div>`;
+  return `<div class="tray" style="--c:${m.col}">${a.reserved ? `<span class="flag">${tr('Kept for you')}</span>` : a.bargain ? `<span class="flag">${tr('Bargain')}</span>` : ''}<button class="zoomable" data-live data-action="viewListing" data-id="${a.id}" aria-label="${tr('View {0}', esc(a.title))}">${i ? card(i) : lotCard(a)}</button></div><div class="listingBody"><small class="origin"><i style="background:${m.col}"></i>${m.n}, @${a.sellerName}</small><h3>${a.title}</h3><small>${i ? `<b>${rarity(i)}</b>, ${i.grade == null ? conditionOf(i).toLowerCase() : tr('graded')}` : D.LOT_TYPES[a.type].n}${missingFromAlbum(a) ? `, <b class="good">${tr('missing')}</b>` : ''}</small>${moodMark(M.relation(a))}<div class="priceLine"><span class="price">${E(a.ask)}</span>${a.before ? `<s>${E(a.before)}</s>` : ''}</div><small>${tr('Estimate')} <b>${rangeText(a)}</b><br>${risk(a)}</small><div class="acc">${button('viewListing', a.id, tr('Look'), { k: 'quiet ch' })}${button('buy', a.id, tr('Buy'), { k: 'ch', c: a.ask })}</div></div>`;
 };
 const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const searchBox = label =>
@@ -200,7 +214,7 @@ function syncFilters() {
   }
 }
 V.market = {
-  t: `<div class="title"><div><h1 id="mt"></h1><p id="ms"></p></div><div class="rotationInfo"><div id="gt"></div><i class="bar"><b id="gb"></b></i></div><button class="b" data-live data-action="rotateNow" id="rf"></button></div><div class="withFilters"><aside class="filters">${searchBox(tr('Search listings'))}<h3>${tr('Market')}</h3><div id="fm"></div><h3>${tr('Listing type')}</h3><div id="ff"></div><h3>${tr('Card')}</h3><label>${tr('Up to')} <input id="maxPrice" inputmode="numeric" placeholder="${tr('any price')}"></label><label>${tr('Minimum rarity')} <select id="minRarity">${D.RARITIES.map((x, k) => `<option value="${k}">${k ? x.n : tr('Any')}</option>`).join('')}</select></label><label class="check" id="missingBox"><input type="checkbox" id="onlyMissing">${tr('Missing from my album')}</label><div id="fp"></div></aside><div class="results"><div class="listTop">${filterButton()}<span id="clearBox"></span>${sortBox('sortBy')}</div><div class="cardGrid" id="feed"></div><div id="fv"></div></div></div>`,
+  t: `<div class="title"><div><h1 id="mt"></h1><p id="ms"></p></div><div class="rotationInfo"><div id="gt"></div><i class="bar"><b id="gb"></b></i></div><button class="b" data-live data-action="rotateNow" id="rf"></button></div><div class="withFilters"><aside class="filters">${searchBox(tr('Search listings'))}<h3>${tr('Market')}</h3><div id="fm"></div><h3>${tr('Listing type')}</h3><div id="ff"></div><h3>${tr('Card')}</h3><label>${tr('Up to')} <input id="maxPrice" inputmode="numeric" placeholder="${tr('any price')}"></label><label>${tr('Minimum rarity')} <select id="minRarity">${D.RARITIES.map((x, k) => `<option value="${k}">${k ? x.n : tr('Any')}</option>`).join('')}</select></label><label class="check" id="missingBox"><input type="checkbox" id="onlyMissing">${tr('Missing from my album')}</label><div id="fp"></div><h3>${tr('Sellers')}</h3><div id="fs"></div></aside><div class="results"><div class="listTop">${filterButton()}<span id="clearBox"></span>${sortBox('sortBy')}</div><div class="cardGrid" id="feed"></div><div id="fv"></div></div></div>`,
   m: syncFilters,
   p() {
     const s = S(),
@@ -228,6 +242,7 @@ V.market = {
           ),
         ).join(''),
     );
+    put($('fs'), button('contacts', 0, tr('Who remembers you ({0})', M.contacts().length), { k: 'ch' }));
     put($('ff'), TYPES.map(([k, t]) => option('filterType', k, t, ofType(k), F.type === k)).join(''));
     put($('sortBy'), segmented('sortListings', SORTS, F.sortBy));
     $('missingBox').hidden = !M.has('album');
