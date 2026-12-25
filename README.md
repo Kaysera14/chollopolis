@@ -130,3 +130,7 @@ Created by [Kaysera14](https://github.com/Kaysera14).
 Inspired by [FeeBay Simulator](https://store.steampowered.com/app/3547880/FeeBay_Simulator/) by Lake Country Games. This is an independent project, not affiliated with or endorsed by them. All brands, characters, cards and artwork here are original.
 
 Typefaces: [Figtree](https://fonts.google.com/specimen/Figtree) and [Baloo 2](https://fonts.google.com/specimen/Baloo+2), both under the SIL Open Font License.
+
+## License
+
+Released under the [MIT License](LICENSE). You can use, change and share it, including commercially, as long as you keep the copyright notice. The typefaces keep their own license.
