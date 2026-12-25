@@ -52,7 +52,7 @@
       spotlight: () => q('#dlg .cardRow'),
       t: tr('Always read the description'),
       d: tr(
-        "It was her nephew's and it's a bit shiny. It's a Trunkmander, a rare with foil. She doesn't know that. You do.",
+        "It was her nephew's and it's a bit shiny. It's a Trunkmander, a rare foil card. She doesn't know that. You do.",
       ),
     },
     {

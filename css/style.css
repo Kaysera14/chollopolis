@@ -1981,6 +1981,9 @@ em {
   background: var(--surface2);
   color: var(--ink);
 }
+#mute {
+  margin-right: -16px;
+}
 .gear .icon {
   width: 22px;
   height: 22px;
@@ -2329,6 +2332,9 @@ body:has(dialog[open]) .toast button {
 .sameHeight {
   grid-auto-rows: 1fr;
 }
+.sameHeight .cardRow {
+  min-height: 133px; /* as tall as a graded card */
+}
 .it .grow {
   padding-right: 32px;
 }
@@ -2363,6 +2369,29 @@ body:has(dialog[open]) .toast button {
   font-size: 14px;
   line-height: 16px;
   font-weight: 500;
+}
+.houseNote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 16px;
+  font-weight: 500;
+}
+.houseNote span {
+  flex: 1;
+}
+.houseNote small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+.houses {
+  min-height: 56px;
 }
 .houseButton small {
   grid-column: 2;
@@ -2880,6 +2909,9 @@ dialog:not(.hiding) .beforeFlip {
     padding: 0 16px;
     min-height: 56px;
   }
+  #mute {
+    margin-right: -12px;
+  }
   #header .logo {
     display: block;
     font-size: 16px;
@@ -2933,6 +2965,9 @@ dialog:not(.hiding) .beforeFlip {
   #header {
     position: static;
     gap: 8px;
+  }
+  #mute {
+    margin-right: -8px;
   }
   #header:has(#event button) {
     flex-wrap: wrap;
@@ -3494,4 +3529,27 @@ input.switch:checked::before {
 .cardBack .logoMark {
   width: 40%;
   height: auto;
+}
+@media (max-width: 360px) {
+  #header .logo {
+    display: none;
+  }
+}
+.autoRules {
+  display: grid;
+}
+.autoRules > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 14px;
+  line-height: 20px;
+}
+.autoRules input:not([type='checkbox']),
+.autoRules select {
+  width: 96px;
+  flex: none;
 }

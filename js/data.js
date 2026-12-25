@@ -433,12 +433,12 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
   };
   const LEANS = [
     tr('centred'),
-    tr('leans left'),
-    tr('leans right'),
-    tr('leans up'),
-    tr('leans down'),
-    tr('leans up and left'),
-    tr('leans down and right'),
+    tr('left##lean'),
+    tr('right##lean'),
+    tr('up##lean'),
+    tr('down##lean'),
+    tr('up left##lean'),
+    tr('down right##lean'),
   ];
   const LOT_TYPES = {
     lot: {
@@ -557,6 +557,13 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
     [3, 'openingTable', tr('Opening table'), tr('Opening every capsule at once drops to €2 each.'), 2500],
     [4, 'bulkReveal', tr('Chain reveal'), tr('Opening every capsule at once is free.'), 5000],
     [4, 'recert', tr('Cracking bench'), tr('Break capsules to grade the card again.'), 8500],
+    [
+      4,
+      'autopilot',
+      tr('Inventory assistant'),
+      tr('Grades, displays and sells your cards on its own, by the rules you set.'),
+      20e3,
+    ],
     [4, 'mega', tr('Megaphone'), tr('Buyers arrive 50% faster.'), 18e3],
     [4, 'warehouse', tr('Warehouse'), tr('+100 inventory slots.'), 35e3],
     [4, 'tipsters', tr('Tipster network'), tr('Manual rotation drops to every 35 seconds.'), 25e3, 0, 35],

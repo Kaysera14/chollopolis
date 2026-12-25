@@ -75,6 +75,19 @@
       strategy: '',
       ownRules: null,
       listing: { percent: 100, ask: true },
+      keep: { one: false, graded: false, minR: 0, minV: 0 }, // 0 turns the last two off
+      auto: {
+        grade: false,
+        gradeMin: 100,
+        house: 'bolt',
+        reveal: false,
+        display: false,
+        sell: false,
+        sellMax: 20,
+        recycle: false,
+      },
+      autoTimer: 0,
+      warnGradingCost: true,
       trades: [],
       album: [],
       bestGrade: {},
@@ -692,6 +705,7 @@
       const i = S.items.find(x => x.id === id && x.st === 'inv');
       if (!i) return false;
       i.st = 'listed';
+      delete i.byHand;
       i.price = roundPrice(value(i) * clamp(r, 0.3, 2.5));
       i.t = 240;
       emit('listed', { i });
@@ -701,7 +715,15 @@
       let n = 0;
       for (const i of itemsIn('inv'))
         if (!(i.fake && i.known) && (!ids || ids.includes(i.id)) && A.listForSale(i.id, percent / 100)) n++;
-      notice(n ? tr('{0} cards listed at {1} of value.', n, pct(percent / 100)) : tr('No cards match that.'));
+      notice(
+        n
+          ? tr(
+              n === 1 ? '{0} card listed at {1} of value.' : '{0} cards listed at {1} of value.',
+              n,
+              pct(percent / 100),
+            )
+          : tr('No cards match that.'),
+      );
       return n;
     },
     // Known fakes leave for good: recycled for their paper, or destroyed for a little reputation
@@ -744,7 +766,7 @@
     },
     cancelListing(id) {
       const i = S.items.find(x => x.id === id && x.st === 'listed');
-      if (i) i.st = 'inv';
+      if (i) Object.assign(i, { st: 'inv', byHand: 1 });
       return !!i;
     },
     sellBundle(ids) {
@@ -802,7 +824,8 @@
       return true;
     },
     displayTheBest() {
-      const free = itemsIn('inv').filter(i => !(i.fake && i.known)),
+      const kept = keptIds(),
+        free = itemsIn('inv').filter(i => !(i.fake && i.known) && !kept.has(i.id)),
         room = PREMISES[S.premises].h - itemsIn('shop').length;
       if (room <= 0) {
         notice(tr('The shop window is already full.'));
@@ -810,9 +833,11 @@
       }
       if (!free.length) {
         notice(
-          itemsIn('listed').length
-            ? tr('No free cards: they are listed for sale. Take some down first.')
-            : tr('No free cards to put in the window.'),
+          kept.size
+            ? tr('Every free card is one you chose to keep.')
+            : itemsIn('listed').length
+              ? tr('No free cards: they are listed for sale. Take some down first.')
+              : tr('No free cards to put in the window.'),
         );
         return 0;
       }
@@ -827,7 +852,7 @@
         return false;
       }
       const i = S.items.find(x => x.id === id && x.st === 'shop');
-      if (i) i.st = 'inv';
+      if (i) Object.assign(i, { st: 'inv', byHand: 1 });
       return !!i;
     },
     upgradePremises() {
@@ -854,7 +879,10 @@
     cancelSubmission(id) {
       const j = removeById(S.grading, id),
         i = S.items.find(x => x.id === id);
-      if (j && i) backFromGrading(i);
+      if (j && i) {
+        backFromGrading(i);
+        i.byHand = 1;
+      }
       return !!j;
     },
     reveal(id, silent) {
@@ -897,7 +925,7 @@
         S.hallOfFame.length = Math.min(S.hallOfFame.length, 24);
         changeRep(n >= 10 ? 2 : 0.4, 'grades');
       }
-      const d = { i, n, house: c, before, valueThen: value(i), silent };
+      const d = { i, n, house: c, before, valueThen: value(i), silent, team: j.team };
       emit('graded', d);
       return d;
     },
@@ -1133,6 +1161,9 @@
         'strategy',
         'ownRules',
         'listing',
+        'keep',
+        'auto',
+        'warnGradingCost',
         'filterSide',
         'onlyFree',
         'tutorialStep',
@@ -1329,6 +1360,53 @@
     i.st = i.team ? 'team' : 'inv';
     delete i.team;
   }
+  // What the player wants to hold on to. Selling in bulk and filling the window leave these alone.
+  function keptIds() {
+    const { one, graded, minR, minV } = S.keep,
+      free = itemsIn('inv').filter(i => !(i.fake && i.known)),
+      kept = new Set(
+        free
+          .filter(i => (graded && i.grade != null) || (minR && CR[i.c].r >= minR) || (minV && value(i) >= minV))
+          .map(i => i.id),
+      );
+    if (one) {
+      const have = new Set(itemsIn('showcase').map(cardKey));
+      for (const i of free.sort((a, b) => value(b) - value(a)))
+        if (!have.has(cardKey(i))) {
+          have.add(cardKey(i));
+          kept.add(i.id);
+        }
+    }
+    return kept;
+  }
+  const autoOn = k => has('autopilot') && S.auto[k];
+  // The inventory assistant. Cards taken back by hand (i.byHand) are left alone until they are used again.
+  function runAssistant() {
+    if (!has('autopilot')) return;
+    const { gradeMin, house, sellMax } = S.auto,
+      free = () => itemsIn('inv').filter(i => !i.byHand && !(i.fake && i.known));
+    if (S.auto.recycle)
+      for (const i of itemsIn('inv').filter(x => x.fake && x.known)) {
+        S.money += value(i);
+        removeById(S.items, i.id);
+      }
+    if (S.auto.reveal) for (const j of submissions().filter(x => x.t >= x.t0)) A.reveal(j.id, true);
+    const c = HOUSES.find(x => x.id === house);
+    if (S.auto.grade && has(c.membership))
+      for (const i of free())
+        // one grading never takes more than a quarter of the cash
+        if (i.grade == null && i.condition >= 64 && value(i) >= gradeMin && c.fee + c.shipping <= S.money / 4)
+          A.submitForGrading(i.id, house);
+    const kept = keptIds(),
+      loose = free().filter(i => !kept.has(i.id));
+    if (S.auto.display)
+      loose
+        .filter(i => !(S.auto.sell && value(i) <= sellMax))
+        .sort((a, b) => value(b) - value(a))
+        .slice(0, Math.max(0, PREMISES[S.premises].h - itemsIn('shop').length))
+        .forEach(i => A.putOnDisplay(i.id));
+    if (S.auto.sell) for (const i of loose) if (i.st === 'inv' && value(i) <= sellMax) A.listForSale(i.id);
+  }
   const teamRoom = () => 12 * Math.max(1, S.team.filter(x => x.k === 'scout').length);
   const teamHouse = () => (has(S.rules.house) ? S.rules.house : HOUSES.find(c => has(c.membership))?.id);
   const worthGrading = i => i.grade == null && !i.known && i.condition >= 66 && marketValue(i) >= S.rules.gradingMin;
@@ -1419,7 +1497,8 @@
     for (const i of itemsIn('listed')) {
       if ((i.t -= dt) <= 0) {
         i.st = 'inv';
-        notice(tr("{0} didn't sell and is back in your inventory.", name(i)));
+        if (!autoOn('sell') || value(i) > S.auto.sellMax)
+          notice(tr("{0} didn't sell and is back in your inventory.", name(i)));
         continue;
       }
       if (rnd() < 1 - Math.exp(-saleRate(i.price / value(i)) * dt)) {
@@ -1527,11 +1606,16 @@
     S.cooldown = Math.max(0, S.cooldown - dt);
     S.rotation = Math.max(0, S.rotation - dt);
     if (S.rotation <= 0 && (!viewing || !S.listings.length)) rotate();
+    if ((S.autoTimer -= dt) <= 0) {
+      S.autoTimer = 3;
+      runAssistant();
+    }
     moveTrends(dt);
     serveBuyers(dt);
     auctions(dt);
     for (const j of S.grading)
-      if (j.t < j.t0 && (j.t += dt) >= j.t0) emit('gradeReady', { i: S.items.find(x => x.id === j.id), team: j.team });
+      if (j.t < j.t0 && (j.t += dt) >= j.t0)
+        emit('gradeReady', { i: S.items.find(x => x.id === j.id), team: j.team, auto: autoOn('reveal') });
     const v = teamSpeed();
     for (const e of S.team.slice()) {
       const t0 = taskTime(e);
@@ -1748,6 +1832,7 @@
     n.today = readDay(d.today, ['rep', 'start']);
     n.report = readDay(d.report, ['rep']);
     n.dayOver = !!n.report;
+    n.auto.house = HOUSES.some(c => c.id === n.auto.house) ? n.auto.house : 'bolt';
     n.rules.house = HOUSES.some(c => c.id === n.rules.house) ? n.rules.house : 'bolt';
     n.lots = [];
     if (d.language !== tr.lang) {
@@ -1876,6 +1961,8 @@
     minBid,
     taskTime,
     teamSpeed,
+    teamRoom,
+    keptIds,
     promo,
     starsAvailable,
     fits,

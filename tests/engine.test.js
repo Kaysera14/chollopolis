@@ -542,3 +542,43 @@ test('the team works with its own cards and never touches yours', () => {
     mine,
   );
 });
+test('what the player keeps is left out of the shop window, and the rest is not', () => {
+  const S = start(4);
+  for (let k = 0; k < 4; k++) A.pack(0);
+  const free = M.itemsIn('inv');
+  assert.equal(M.keptIds().size, 0);
+  S.keep.one = true;
+  const kept = M.keptIds();
+  assert.equal(kept.size, new Set(free.filter(i => !(i.fake && i.known)).map(M.cardKey)).size);
+  S.keep.minV = 0.01;
+  assert.equal(A.displayTheBest(), 0);
+  Object.assign(S.keep, { one: false, minV: 0, minR: 2 });
+  assert.ok(free.every(i => M.keptIds().has(i.id) === D.CR[i.c].r >= 2));
+  const g = JSON.parse(M.save());
+  M.load(g, g.ts);
+  assert.equal(M.S.keep.minR, 2);
+});
+test('the inventory assistant needs its upgrade and follows the rules', () => {
+  const S = start(4);
+  S.money = 1e6;
+  S.upgrades.push('bolt');
+  for (let k = 0; k < 4; k++) A.pack(0);
+  Object.assign(S.auto, { grade: true, gradeMin: 5, sell: true, sellMax: 4 });
+  S.keep.minR = 1;
+  const before = M.itemsIn('inv').length;
+  M.step(0.25);
+  assert.equal(M.itemsIn('inv').length, before);
+  const kept = M.keptIds();
+  A.buyUpgrade('autopilot');
+  S.autoTimer = 0;
+  M.step(0.25);
+  assert.ok(M.itemsIn('listed').length > 0);
+  assert.ok(M.itemsIn('listed').every(i => !kept.has(i.id) && i.price < 6));
+  assert.ok(M.itemsIn('grading').every(i => i.condition >= 64));
+  // a card taken down by hand stays down
+  const i = M.itemsIn('listed')[0];
+  A.cancelListing(i.id);
+  S.autoTimer = 0;
+  M.step(0.25);
+  assert.equal(i.st, 'inv');
+});

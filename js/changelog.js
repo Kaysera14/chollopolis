@@ -5,6 +5,34 @@
   const { tr } = window.I18n;
   window.CHANGELOG = [
     {
+      v: '1.3.0',
+      date: '2026-12-25',
+      title: tr('The assistant'),
+      groups: [
+        [
+          tr('New'),
+          [
+            tr('Inventory assistant, a level 4 upgrade: it grades, displays, sells and recycles by your rules.'),
+            tr('Choose what to keep: one of each card, graded ones, from a rarity up or from a value up.'),
+            tr('Mute button at the top, next to Settings.'),
+          ],
+        ],
+        [
+          tr('Improved'),
+          [
+            tr('The team no longer sends you notices, and its stock shows how much room it has.'),
+            tr('Inventory cards line up with each other.'),
+            tr('Cards you list or send for grading leave the list at once.'),
+            tr('You can turn off the warning about grading cheap cards.'),
+          ],
+        ],
+        [
+          tr('Fixed'),
+          [tr('An old tab left open could save over your progress. Now only the last tab you open keeps playing.')],
+        ],
+      ],
+    },
+    {
       v: '1.2.2',
       date: '2026-12-25',
       title: tr('Clear accounts'),
