@@ -60,6 +60,7 @@ Condition, centring, print quality and the creature's own potential decide the g
 - **Online listings** last 4 minutes. The closer to value, the faster they sell. Some buyers pay at once, some take their time and some vanish. The platform keeps 14%, less with levels and upgrades.
 - **Your shop** charges above value with no fee, and sells faster the fuller it is. Five premises, from a folding table with 4 slots to a headquarters with 40.
 - **Bundles** of three cards or more sell instantly at 72% of value.
+- **The inventory assistant**, a level 4 upgrade, grades, displays and lists by your rules, and says why whenever it leaves a card alone. With Market sense, at level 5, it also waits for a good moment to sell.
 - **List everything** puts every free card on screen up for sale at the percentage you choose, and can remember it.
 
 ### The Magpie
@@ -83,7 +84,7 @@ Scouts buy, sellers move the stock, promoters bring visitors, appraisers handle 
 | 5 | Regional distributor | €160,000 | €350,000 | 900 | 7 |
 | 6 | Cardboard empire | €900,000 | €1,800,000 | 2,800 | 10 |
 
-Along the way there are 30 upgrades, 11 market events, 41 achievements with cash rewards, daily deals, packs with published odds, and a showcase for the cards you refuse to sell. At level 6 you can hand over the business and open a franchise: you start again with +25% value on every card per star, keeping your album, achievements and showcase.
+Along the way there are 34 upgrades, 11 market events, 41 achievements with cash rewards, daily deals, packs with published odds, and a showcase for the cards you refuse to sell. At level 6 you can hand over the business and open a franchise: you start again with +25% value on every card per star, keeping your album, achievements and showcase.
 
 ![The album, with numbered gaps for missing cards](docs/album.jpg)
 
@@ -93,7 +94,7 @@ A day lasts 8 minutes and moves from morning to night, when buyers thin out and 
 
 ### Saves and language
 
-There are three independent save slots, each with its own business, album and achievements. The one you're playing is saved in your browser every few seconds, and Settings lets you switch, delete or start another. There is also a save code for moving a game to another device, day and night modes, the side the filters sit on, the version history, six colour themes, sound, and the language selector. On the first visit the game uses your system language, and falls back to English.
+There are three independent save slots, each with its own business, album and achievements. The one you're playing is saved in your browser every few seconds, and Settings lets you switch, delete or start another. A game can be downloaded as a file or copied as a code, and the previous session is kept in case something goes wrong. Settings also has colour themes, text size, high contrast, volume, a switch for each notice, the version history and the language selector. The game can be installed and played without a connection, and with the keyboard alone (press `?`). On the first visit the game uses your system language, and falls back to English.
 
 ## Run it locally
 
@@ -114,18 +115,21 @@ Opening `index.html` directly also works.
 | `js/data.js` | Cards, sellers, upgrades, prices and every tunable number |
 | `js/engine.js` | Rules and economy, with no DOM access |
 | `js/save-migration.js` | Converts saves from version 1.0, which used Spanish field names |
-| `js/ui.js` | Screens and input |
+| `js/ui/` | Screens and input, split by area and loaded in order |
 | `js/tutorial.js` | The scripted tutorial and section notes |
 | `js/sprites.js` | Generates the 72 pixel-art creatures in code |
 | `js/changelog.js` | Version history, shown in Settings |
 | `js/i18n.js`, `lang/es.js` | Language detection, number formats and the Spanish translation |
-| `tools/simulate.js` | A bot that plays the game to check pacing, saves and pause |
-| `tests/engine.test.js` | Regression tests for the rules, the economy and old saves |
+| `sw.js` | Keeps the files for playing offline |
+| `tools/simulate.js` | A bot that plays the game to check pacing, saves and what each system gives back |
+| `tools/make-fixture.js` | Writes the sample save every release adds to the tests |
+| `tools/make-images.js` | Draws the link preview and the app icons with the game's own art |
+| `tests/` | The rules and old saves, plus the tutorial, saving, offline and keyboard play in a real browser |
 
 English strings in the code are the translation keys, so adding a language means adding one file next to `lang/es.js` and one entry in `js/i18n.js`.
 
 ```bash
-node --test tests/                      # regression tests
+node --test tests/                      # everything; the browser ones need Chrome, Edge or Chromium
 node tools/simulate.js 1 3              # seed 1, three hours of play
 GAME_LANG=es node tools/simulate.js     # the same checks in Spanish
 ```

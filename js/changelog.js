@@ -5,6 +5,44 @@
   const { tr } = window.I18n;
   window.CHANGELOG = [
     {
+      v: '1.3.3',
+      date: '2026-12-25',
+      title: tr('Hands and head'),
+      groups: [
+        [
+          tr('New'),
+          [
+            tr('Market sense, a level 5 upgrade: the assistant waits when a price is down and sells when it is up.'),
+            tr('Steady hands and the Restoring kit: a slower marker, and then restoring with one press.'),
+            tr('An icon tells you why the assistant leaves a card alone.'),
+            tr('Pick several cards at once to list them, grade them or sell them as a bundle.'),
+            tr('Price history for every creature, with an alert when it goes up or down 15%.'),
+            tr('Download your game as a file, and go back to the previous session if something goes wrong.'),
+            tr('Install the game and play it without a connection.'),
+            tr('Keyboard shortcuts: press ? to see them.'),
+            tr('Volume, text size and high contrast, in Settings.'),
+          ],
+        ],
+        [
+          tr('Improved'),
+          [
+            tr('The team fits on one screen, says what each person brings and compares before you train them.'),
+            tr('The assistant can list graded cards, whatever they are worth.'),
+            tr('Twice as many different listings in the street market.'),
+          ],
+        ],
+        [
+          tr('Fixed'),
+          [
+            tr('The assistant grades every card that reaches your value; it no longer displays them by mistake.'),
+            tr('Cards you took back by hand and then graded were ignored by the assistant forever.'),
+            tr('Trends no longer sticks out sideways on phones.'),
+            tr('The tutorial can be finished with the keyboard alone.'),
+          ],
+        ],
+      ],
+    },
+    {
       v: '1.3.2',
       date: '2026-12-25',
       title: tr('Settings in order'),
