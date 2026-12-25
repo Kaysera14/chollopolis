@@ -1397,7 +1397,7 @@ dialog.zoom {
   color: var(--accentText);
 }
 .pages {
-  border-left: 24px solid light-dark(#d8d8d4, #38383b);
+  border-left: 24px solid var(--hairlineStrong);
 }
 .bigGrade {
   font-size: 40px;
