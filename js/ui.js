@@ -93,6 +93,7 @@
     listings: 'M3 4v7l10 10 7-7L10 4zM7.5 8h.01',
     upgrades: 'M12 20V5M5 12l7-7 7 7',
     more: 'M5 12h.01M12 12h.01M19 12h.01',
+    go: 'M9 5l7 7-7 7',
     check: 'M5 12l5 5 9-10',
     scout: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5',
     seller: 'M4 6h16v12H4zM12 15a3 3 0 100-6 3 3 0 000 6zM7 9h.01M17 15h.01',
@@ -1790,25 +1791,50 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
 
   // ── End of the day ──
   let reportOpen = false;
+  // What is waiting, said as something to do. Money first, then news. Three at most.
+  const WAITING = {
+    online: () => tr('Withdraw your money'),
+    grading: n => tr(n === 1 ? 'Reveal {0} grade' : 'Reveal {0} grades', n),
+    achievements: n => tr(n === 1 ? 'Claim {0} achievement' : 'Claim {0} achievements', n),
+    upgradeShop: () => (levelReady() ? tr('Level up') : tr('Buy an upgrade')),
+    team: () => tr('Hire someone'),
+    shop: () => tr('Fill the shop window'),
+    deals: n => tr('See the {0} new deals', n),
+  };
   function showDayReport() {
     const s = S(),
       r = s.report;
     if (!s.dayOver || !r || $('dlg').open || Tutorial.isActive()) return;
     reportOpen = true;
-    const rows = [
-        [tr('Sold'), tr(r.sales === 1 ? '{0} card' : '{0} cards', M.num(r.sales))],
-        [tr('Profit from sales'), sg(r.profit), r.profit < 0 ? 'bad' : 'good'],
-        [tr('Spent'), E(r.spent)],
-        ...(s.team.length ? [[tr('Earned by the team'), sg(r.teamProfit), r.teamProfit < 0 ? 'bad' : '']] : []),
-      ],
-      work = VIEWS.map(([v, n]) => [n, v === 'deals' ? s.dailyDeals.length : todo(v), v]).filter(x => x[1]),
-      grew = r.endWorth - r.startWorth,
-      total = Object.values(r.rep).reduce((a, x) => a + x, 0);
+    $('toasts').replaceChildren(); // the summary already says it
+    const grew = r.endWorth - r.startWorth,
+      rep = Object.values(r.rep).reduce((a, x) => a + x, 0),
+      waiting = Object.keys(WAITING)
+        .map(v => [v, todo(v)])
+        .filter(x => x[1])
+        .slice(0, 3),
+      fact = (t, v, k = '') => `<div><small>${t}</small><b class="${k}">${v}</b></div>`,
+      line = (t, v, k = '') => `<div class="li"><span>${t}</span><b class="${k}">${v}</b></div>`,
+      verdict = !r.sales
+        ? tr('A quiet day')
+        : grew < 0
+          ? tr('A rough day')
+          : r.startWorth && grew / r.startWorth > 0.25
+            ? tr('A great day')
+            : tr('A good day');
     openDialog(
-      `<div class="dl dayReport"><div><small>${M.level().n}</small><h1>${r.days > 1 ? tr('Days {0} to {1}', r.from, r.to) : tr('End of day {0}', r.to)}</h1></div><div class="fact wide"><small>${tr('Net worth')}</small><b>${E(r.endWorth)}</b><small class="${grew >= 0 ? 'good' : 'bad'}">${tr('{0} since the morning', sg(grew))}</small></div><div>${rows.map(([a, b, k]) => `<div class="li"><span>${a}</span><b class="${k || ''}">${b}</b></div>`).join('')}</div>${r.best && r.best.g > 0 ? `<div class="bestSale">${card(r.best)}<div><small>${tr('Best sale')}</small><h3>${M.name(r.best)}</h3><span>${E(r.best.p)}</span> <b class="good">${sg(r.best.g)}</b></div></div>` : ''}<div><div class="row spread"><h3>${tr('Reputation')}</h3><b>${signed(total)}</b></div>${repList(r.rep)}</div>${work.length ? `<div><h3>${tr('Waiting for you tomorrow')}</h3><div class="row gap">${work.map(([n, x, v]) => `<button class="b ch" data-action="dayGo" data-id="${v}">${n} <em>${x}</em></button>`).join('')}</div></div>` : ''}${button('close', 0, tr('Start day {0}', s.day), { k: 'brand g' })}</div>`,
-      460,
+      `<div class="dl dayReport"><header><small>${r.days > 1 ? tr('Days {0} to {1}', r.from, r.to) : tr('End of day {0}', r.to)}</small><h2>${verdict}</h2><div class="dayResult ${grew < 0 ? 'bad' : 'good'}">${sg(grew)}</div><small>${tr('Your net worth is now {0}', E(r.endWorth))}</small></header>${
+        r.best && r.best.g > 0
+          ? `<div class="bestSale">${card(r.best)}<div><small>${tr('Sale of the day')}</small><h3>${M.name(r.best)}</h3><p class="soft">${tr('Sold for {0}, {1} more than you paid', E(r.best.p), E(r.best.g))}</p></div></div>`
+          : ''
+      }<div class="dayFacts">${fact(tr('Sold'), tr(r.sales === 1 ? '{0} card' : '{0} cards', M.num(r.sales)))}${fact(tr('Profit'), sg(r.profit), r.profit < 0 ? 'bad' : '')}${fact(tr('Reputation'), signed(rep), rep < 0 ? 'bad' : '')}</div>${
+        waiting.length
+          ? `<div class="dayNext"><h3>${tr('Before you carry on')}</h3>${waiting.map(([v, n]) => `<button data-action="dayGo" data-id="${v}"><span>${WAITING[v](n)}</span>${icon('go')}</button>`).join('')}</div>`
+          : ''
+      }<details><summary>${tr('The day in detail')}</summary>${line(tr('Spent'), E(r.spent))}${s.team.length ? line(tr('Earned by the team'), sg(r.teamProfit), r.teamProfit < 0 ? 'bad' : '') : ''}<h4>${tr('Where your reputation comes from')}</h4>${repList(r.rep) || `<p class="soft">${tr('No changes today')}</p>`}</details>${button('close', 0, tr('Start day {0}', s.day), { k: 'brand g' })}</div>`,
+      440,
     );
-    playSound([392, 523, 659]);
+    playSound(grew < 0 ? [392, 330] : [392, 523, 659]);
   }
 
   function showChangelog() {

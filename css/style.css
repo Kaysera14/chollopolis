@@ -3315,3 +3315,79 @@ input.switch:checked::before {
     padding-inline: 8px;
   }
 }
+
+/* End of the day: one idea per block, arriving one after another */
+.dayReport {
+  gap: 20px;
+}
+.dayReport header {
+  text-align: center;
+}
+.dayResult {
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 500;
+}
+.dayReport > * {
+  animation: enter 0.4s var(--ease) both;
+}
+.dayReport > :nth-child(2) {
+  animation-delay: 0.25s;
+}
+.dayReport > :nth-child(3) {
+  animation-delay: 0.5s;
+}
+.dayReport > :nth-child(n + 4) {
+  animation-delay: 0.75s;
+}
+.dayReport .bestSale {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface2);
+}
+.dayFacts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  text-align: center;
+}
+.dayFacts > div + div {
+  border-left: 1px solid var(--hairline);
+}
+.dayFacts small {
+  display: block;
+}
+.dayNext button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  background: none;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+}
+.dayNext button:hover {
+  color: var(--accentText);
+}
+.dayReport summary {
+  padding: 4px 0;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.dayReport h4 {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dayReport > * {
+    animation-delay: 0s !important;
+  }
+}
