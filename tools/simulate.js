@@ -1,4 +1,5 @@
 // Plays the game with a bot that acts about 40 times a minute, to check pacing, saves and formats.
+// It uses every system a player has, and ends with what each one gives back for the money put in.
 // Usage: node tools/simulate.js [seed] [hours]     GAME_LANG=es runs it in Spanish
 require('../lang/es.js');
 const D = require('../js/data.js'),
@@ -29,7 +30,22 @@ const di = m =>
     ' inv',
     M.usedSlots() + '/' + M.capacity(),
   );
+// Value received and money paid, by where the cards came from
+const returns = {},
+  note = (k, worth, paid) => {
+    const r = (returns[k] ??= { n: 0, worth: 0, paid: 0 });
+    r.n++;
+    r.worth += worth;
+    r.paid += paid;
+  },
+  worthOf = l => l.reduce((a, i) => a + M.value(i), 0);
+let boughtDeal = null;
 M.listen((e, d) => {
+  if (e === 'purchase' && d.a.it && d.a !== boughtDeal)
+    note(d.p ? 'haggled' : 'single cards', worthOf([d.a.it]), d.p || d.a.ask);
+  if (e === 'lotOpened') note('lot: ' + d.a.type, worthOf(d.a.its), d.p);
+  if (e === 'packOpened') note('pack ' + (d.set + 1), worthOf(d.l), d.p);
+  if (e === 'auctionWon') note('auctions', worthOf([d.l.it]), d.p);
   if (e === 'levelUp') di('LEVEL ' + M.S.level + ' ' + d.n.n);
   if (e === 'milestone') di('  ' + d.m);
   if (e === 'franchiseOpened') di('FRANCHISE +' + d.k);
@@ -54,16 +70,49 @@ while (t < H * 3600) {
         M.usedSlots() + (a.its?.length || 1) <= M.capacity(),
     )
     .sort((a, b) => M.estimate(b) - b.ask - M.estimate(a) + a.ask);
+  // a listing priced fairly is worth an offer; one that is already cheap is bought before it goes
+  const fair = S.listings.find(
+    a =>
+      a.it &&
+      !a.of &&
+      a.sellerType !== 'scammer' &&
+      a.ask >= M.estimate(a) * 0.8 &&
+      a.ask < M.estimate(a) * 1.1 &&
+      a.ask <= S.money * 0.4 &&
+      M.usedSlots() < M.capacity(),
+  );
   if (goodBuys[0]) A.buy(goodBuys[0].id);
-  else A.rotateNow();
+  else if (!fair || !A.makeOffer(fair.id, fair.ask * 0.72)) A.rotateNow();
+  const deal = S.dailyDeals.find(o => o.ask < S.money * 0.3);
+  if (deal && M.usedSlots() < M.capacity()) {
+    boughtDeal = deal;
+    note('daily deals', worthOf([deal.it]), deal.ask);
+    A.deal(deal.id);
+  }
+  // bids in the last seconds, never above three quarters of what the card is worth
+  const lot = S.lots.find(
+    l => l.leader !== 'you' && l.t < 6 && M.minBid(l) < M.value(l.it) * 0.75 && M.minBid(l) < S.money * 0.3,
+  );
+  if (lot && M.usedSlots() < M.capacity()) A.bidOn(lot.id);
+  if (t % 120 === 0 && S.level >= 2 && M.packPrice((t / 120) % 6) < S.money * 0.05) A.pack((t / 120) % 6);
   const inv = M.itemsIn('inv'),
     house = ['noble', 'bolt'].find(M.has),
     c =
       house &&
       inv.find(i => i.grade == null && !i.known && i.condition >= 72 && M.value(i) > (house === 'noble' ? 70 : 28));
+  // cleans what is about to be graded, stopping the marker well two times out of three
+  if (c && S.level >= 3 && !c.restored && M.restoreCost(c, 'clean') < M.value(c) * 0.05) {
+    const before = M.value(c),
+      cost = M.restoreCost(c, 'clean');
+    if (A.restore(c.id, 'clean', (t / 1.5) % 3 ? 1 : 0) != null) note('cleaning', M.value(c) - before, cost);
+  }
   if (c && S.money > 150) A.submitForGrading(c.id, house);
   const l = M.submissions().find(j => j.t >= j.t0);
-  if (l) A.reveal(l.id);
+  if (l) {
+    const j = D.HOUSES.find(h => h.id === l.house),
+      r = A.reveal(l.id);
+    note('grading, ' + j.n, r.valueThen - r.before, j.fee + j.shipping);
+  }
   const bulk = inv.filter(i => M.value(i) < 4 + S.level ** 2 * 1.5);
   if (bulk.length > 5) A.sellBundle(bulk.map(i => i.id));
   else if (S.level >= 2 && M.itemsIn('shop').length < D.PREMISES[S.premises].h && inv[0]) A.displayTheBest();
@@ -90,6 +139,18 @@ while (t < H * 3600) {
   }
 }
 di('END');
+console.log('\nWhat each thing gives back for every euro put into it');
+for (const [k, r] of Object.entries(returns).sort((a, b) => b[1].worth / b[1].paid - a[1].worth / a[1].paid))
+  console.log(
+    k.padEnd(22),
+    (r.worth / r.paid).toFixed(2).padStart(6),
+    String(r.n).padStart(7) + ' times',
+    ('spent ' + M.num(r.paid)).padStart(18),
+  );
+if (H >= 4)
+  for (const k of ['offersAccepted', 'auctionsWon', 'packsOpened', 'restorations', 'lotsOpened', 'shopSales'])
+    if (!M.S.stats[k]) throw new Error('the bot never got to use: ' + k);
+console.log();
 console.log(
   JSON.stringify(M.S.stats),
   'achievements',
