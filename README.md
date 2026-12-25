@@ -1,0 +1,132 @@
+# Chollópolis
+
+A card-flipping tycoon game for the browser. Buy underpriced trading cards from people who don't know what they have, dodge the ones who know too well, and grow a folding table into a cardboard empire.
+
+**[Play it now](https://kaysera14.github.io/chollopolis/)** (free, no account, works on desktop and phones, in English and Spanish)
+
+![The kiosk, with your best cards on the counter](docs/kiosk.jpg)
+
+## How it plays
+
+1. **Hunt.** The street market fills with listings from seven marketplaces. Titles and descriptions are clues: a granny clearing out a drawer asks for little, and "100% ORIGINAL, no returns" means what you think it means.
+2. **Haggle.** Make an offer on any single card or lot. Sellers accept, counter, refuse, or take offence and pull the listing.
+3. **Improve.** Restore raw cards in the back room, or send them to a grading house and hope for a 10.
+4. **Sell.** List online at your own price, hang cards in your shop window, or dump the bulk as a bundle.
+5. **Grow.** Spend the profit on upgrades, premises and staff until the business runs without you.
+
+A scripted tutorial walks you through your first bargain, your first sale and your first scam. Sections you unlock later get a short explanation the first time you open them.
+
+![The street market](docs/market.jpg)
+
+## Systems
+
+### The market
+
+- Stock rotates completely **every 2 minutes**. If you have the market open, it waits until you leave.
+- Rotating by hand is an upgrade path: Whistle (every 90 s), Shopping trolley (60 s), Tipster network (35 s) and Direct line (15 s).
+- Marketplaces open with reputation: Chollópolis, Neighbour Wall, Lola's List, DirectoShop, Sleeve House, Perez Storage and The Strongbox. Each has its own mix of raw cards, graded cards, mystery lots, binders, capsule bags and storage units.
+- Upgrades reveal what you start out guessing: estimated value, fake risk, centring, bargains, and cards missing from your album.
+
+### What a card is worth
+
+There are 72 creatures in 6 sets, six rarities and 528 cards to collect.
+
+| Factor | Effect |
+|---|---|
+| Finish | Reverse ×1.6, Holo ×2.6, Rainbow ×6, Gold ×14 |
+| Edition | 1st edition ×2.2, signed ×1.8 |
+| Condition (raw) | From Damaged ×0.25 to Gem candidate ×1.3 |
+| Grade | 7 is ×1, 8 is ×1.45, 9 is ×2.3, 9.5 is ×3.5, 10 is ×6, a black seal is ×26 |
+| Market | Every creature drifts on its own, and events push whole groups up or down |
+
+### Fakes
+
+A fake can sell without anyone noticing, or come back with a refund and a dent in your reputation. Grading always exposes it. The ultraviolet lamp shows the risk of each listing, which is an estimate and not a promise.
+
+### Grading
+
+| House | Cost | Time | Resale | Chaos |
+|---|---|---|---|---|
+| Bolt | €31 | 30 s | ×0.90 | 5% |
+| Noble | €94 | 60 s | ×1.20 | 3% |
+| Dart | €19 | 20 s | ×0.85 | 35% |
+
+Condition, centring, print quality and the creature's own potential decide the grade. Chaos is the chance that none of that matters.
+
+### Selling
+
+- **Online listings** last 4 minutes. The closer to value, the faster they sell. Some buyers pay at once, some take their time and some vanish. The platform keeps 14%, less with levels and upgrades.
+- **Your shop** charges above value with no fee, but depends on foot traffic. Five premises, from a folding table with 4 slots to a headquarters with 40.
+- **Bundles** sell instantly at 72% of value.
+
+### The Magpie
+
+Live auctions against named rivals who lurk, sweat and drop out. Bid, jump the price to scare them off, set a proxy ceiling or buy the lot outright. If you're outbid, your money comes back immediately.
+
+![An auction at the Magpie's](docs/auction.jpg)
+
+### Team
+
+Scouts buy, sellers move the stock, promoters bring visitors, appraisers handle grading and managers speed everyone up. You set the rules: how much of the value they may pay, the minimum rarity, how much cash they can touch. A scout and a seller together keep earning while the game is closed, at 30% and for up to 8 hours.
+
+### Progression
+
+| Level | Name | Cost | Net worth | Reputation | Team |
+|---|---|---|---|---|---|
+| 1 | Bedroom reseller | | | | 0 |
+| 2 | Serious side gig | €600 | €1,500 | 8 | 1 |
+| 3 | Card shop | €5,000 | €12,000 | 45 | 3 |
+| 4 | Cardboard specialist | €30,000 | €70,000 | 220 | 5 |
+| 5 | Regional distributor | €160,000 | €350,000 | 900 | 7 |
+| 6 | Cardboard empire | €900,000 | €1,800,000 | 2,800 | 10 |
+
+Along the way there are 28 upgrades, 11 market events, 40 achievements with cash rewards, daily deals, packs with published odds, and a showcase for the cards you refuse to sell. At level 6 you can hand over the business and open a franchise: you start again with +25% value on every card per star, keeping your album, achievements and showcase.
+
+![The album, with numbered gaps for missing cards](docs/album.jpg)
+
+### Time and pause
+
+A day lasts 8 minutes and moves from morning to the small hours, when buyers thin out and scammers don't. Press the clock in the header or the space bar to pause. The game also stops by itself while the tutorial or a section note is open.
+
+### Saves and language
+
+Progress is saved in your browser every few seconds. Settings has a save code for moving to another device, day and night modes, sound, and the language selector. On the first visit the game uses your system language, and falls back to English.
+
+## Run it locally
+
+There is nothing to build or install. It is plain HTML, CSS and JavaScript.
+
+```bash
+git clone https://github.com/Kaysera14/chollopolis.git
+cd chollopolis
+node tools/serve.js      # http://localhost:8123
+```
+
+Opening `index.html` directly also works.
+
+## Project layout
+
+| Path | What it holds |
+|---|---|
+| `js/data.js` | Cards, sellers, upgrades, prices and every tunable number |
+| `js/engine.js` | Rules and economy, with no DOM access |
+| `js/ui.js` | Screens and input |
+| `js/tutorial.js` | The scripted tutorial and section notes |
+| `js/sprites.js` | Generates the 72 pixel-art creatures in code |
+| `js/i18n.js`, `lang/es.js` | Language detection, number formats and the Spanish translation |
+| `tools/simulate.js` | A bot that plays the game to check pacing, saves and pause |
+
+English strings in the code are the translation keys, so adding a language means adding one file next to `lang/es.js` and one entry in `js/i18n.js`. Identifiers and comments in the code are in Spanish.
+
+```bash
+node tools/simulate.js 1 3              # seed 1, three hours of play
+GAME_LANG=es node tools/simulate.js     # the same checks in Spanish
+```
+
+## Credits
+
+Created by [Kaysera14](https://github.com/Kaysera14).
+
+Inspired by [FeeBay Simulator](https://store.steampowered.com/app/3547880/FeeBay_Simulator/) by Lake Country Games. This is an independent project, not affiliated with or endorsed by them. All brands, characters, cards and artwork here are original.
+
+Typefaces: [Figtree](https://fonts.google.com/specimen/Figtree) and [Baloo 2](https://fonts.google.com/specimen/Baloo+2), both under the SIL Open Font License.
