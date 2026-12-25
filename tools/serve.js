@@ -1,4 +1,5 @@
 // Local server without dependencies: node tools/serve.js  ->  http://localhost:8123
+// PORT=0 picks a free port, which the browser tests use.
 const http = require('http'),
   fs = require('fs'),
   path = require('path'),
@@ -15,4 +16,6 @@ http
     r.writeHead(200, { 'content-type': types[name.split('.').pop()] + ';charset=utf-8', 'cache-control': 'no-store' });
     fs.createReadStream(file).pipe(r);
   })
-  .listen(8123, '127.0.0.1', () => console.log('http://localhost:8123'));
+  .listen(process.env.PORT ?? 8123, '127.0.0.1', function () {
+    console.log('http://localhost:' + this.address().port);
+  });

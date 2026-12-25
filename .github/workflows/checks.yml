@@ -1,0 +1,29 @@
+name: Checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Rules, saves and translations
+            run: node --test tests/engine.test.js
+          - name: Tutorial in a browser
+            run: node --test tests/tutorial.test.js
+          - name: A long game in English
+            run: node tools/simulate.js
+          - name: A long game in Spanish
+            run: GAME_LANG=es node tools/simulate.js 2
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: ${{ matrix.run }}

@@ -627,3 +627,42 @@ test('the assistant grades every card worth it, and none of them ends up on disp
     assert.ok(M.itemsIn('listed').length > 0);
   }
 });
+test('saves from every published version load with nothing missing', () => {
+  const files = fs.readdirSync(path.join(__dirname, 'fixtures')).filter(f => /^save-\d/.test(f));
+  assert.ok(files.length >= 6);
+  for (const f of files) {
+    const old = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', f), 'utf8'));
+    M.newGame();
+    const known = new Set(['worth']);
+    for (const k of Object.keys(old)) assert.ok(k in M.S || known.has(k), `${f}: unknown field ${k}`);
+    M.load(old, old.ts);
+    const S = M.S;
+    for (const k of [
+      'money',
+      'wallet',
+      'rep',
+      'day',
+      'level',
+      'premises',
+      'stars',
+      'album',
+      'upgrades',
+      'achievements',
+    ])
+      assert.deepEqual(S[k], old[k], `${f}: ${k}`);
+    for (const k of ['items', 'team', 'payments', 'grading', 'listings', 'dailyDeals', 'hallOfFame', 'trades'])
+      assert.equal(S[k].length, old[k].length, `${f}: ${k}`);
+    for (const st of ['inv', 'listed', 'grading', 'shop', 'showcase', 'team'])
+      assert.equal(M.itemsIn(st).length, old.items.filter(i => i.st === st).length, `${f}: cards in ${st}`);
+    for (const k of Object.keys(old.stats)) assert.equal(S.stats[k], old.stats[k], `${f}: stat ${k}`);
+    // and it can be played on
+    M.advance(60);
+    assert.ok(Number.isFinite(M.netWorth()) && S.money >= 0, f);
+  }
+});
+test('the version being released has its sample save', () => {
+  globalThis.window = globalThis;
+  require('../js/changelog.js');
+  const { v } = globalThis.CHANGELOG[0];
+  assert.ok(fs.existsSync(path.join(__dirname, `fixtures/save-${v}.json`)), `run: node tools/make-fixture.js ${v}`);
+});
