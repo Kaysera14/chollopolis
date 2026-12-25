@@ -1,5 +1,5 @@
-/* Español. Cada línea: 'texto en inglés': 'traducción'. */
-(typeof window !== 'undefined' ? window : globalThis).IDIOMA_ES = {
+/* Spanish. One line per text: 'English text': 'translation'. */
+(typeof window !== 'undefined' ? window : globalThis).LANG_ES = {
   'Common': 'Común',
   'Uncommon': 'Infrecuente',
   'Rare': 'Rara',
@@ -113,6 +113,7 @@
   'Strongbox Curator': 'Conservador de La Caja',
   'Selected piece. Price includes the display lighting.': 'Pieza seleccionada. El precio incluye la luz del expositor.',
   'Authenticated, encapsulated and frankly expensive. Buy it anyway.': 'Autenticada, encapsulada y francamente cara. Cómprela igualmente.',
+  '1st': '1.ª',
   'Card with a green critter': 'Cromo de un bicho verde',
   'Gold Blazaur 100% ORIGINAL': 'Brasaurio dorado 100 % ORIGINAL',
   'centred': 'centrada',

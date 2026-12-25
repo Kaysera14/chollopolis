@@ -110,15 +110,18 @@ Opening `index.html` directly also works.
 |---|---|
 | `js/data.js` | Cards, sellers, upgrades, prices and every tunable number |
 | `js/engine.js` | Rules and economy, with no DOM access |
+| `js/save-migration.js` | Converts saves from version 1.0, which used Spanish field names |
 | `js/ui.js` | Screens and input |
 | `js/tutorial.js` | The scripted tutorial and section notes |
 | `js/sprites.js` | Generates the 72 pixel-art creatures in code |
 | `js/i18n.js`, `lang/es.js` | Language detection, number formats and the Spanish translation |
 | `tools/simulate.js` | A bot that plays the game to check pacing, saves and pause |
+| `tests/engine.test.js` | Regression tests for the rules, the economy and old saves |
 
-English strings in the code are the translation keys, so adding a language means adding one file next to `lang/es.js` and one entry in `js/i18n.js`. Identifiers and comments in the code are in Spanish.
+English strings in the code are the translation keys, so adding a language means adding one file next to `lang/es.js` and one entry in `js/i18n.js`.
 
 ```bash
+node --test tests/                      # regression tests
 node tools/simulate.js 1 3              # seed 1, three hours of play
 GAME_LANG=es node tools/simulate.js     # the same checks in Spanish
 ```

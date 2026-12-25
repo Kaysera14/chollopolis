@@ -1,86 +1,291 @@
 // Regression tests. Run: node --test tests/
-const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path');
-const D = require('../js/data.js'), M = require('../js/engine.js'), A = M.A;
-const seeded = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-function start(level = 1, seed = 1) { M.azar(seeded(seed)); M.empieza(); A.tutoFin(); M.S.nivel = level; M.S.dinero = 1e9; M.S.evT = 1e9; return M.S; }
-const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b}`);
+const test = require('node:test'),
+  assert = require('node:assert/strict'),
+  fs = require('fs'),
+  path = require('path');
+const D = require('../js/data.js'),
+  M = require('../js/engine.js'),
+  A = M.A,
+  migrateSave = require('../js/save-migration.js');
+const seeded = s => () => {
+  s = (s + 0x6d2b79f5) | 0;
+  let t = Math.imul(s ^ (s >>> 15), 1 | s);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+function start(level = 1, seed = 1) {
+  M.setRandom(seeded(seed));
+  M.newGame();
+  A.endTutorial();
+  M.S.level = level;
+  M.S.money = 1e9;
+  M.S.eventTimer = 1e9;
+  return M.S;
+}
+const near = (a, b, tolerance, msg) => assert.ok(Math.abs(a - b) <= tolerance, `${msg}: ${a} vs ${b}`);
 
 test('published pack odds match what packs really contain', () => {
   for (const level of [2, 6]) {
-    const S = start(level), n = 9000, seen = [0, 1, 2].map(() => D.RAREZAS.map(() => 0));
-    for (let i = 0; i < n; i++) { const l = A.sobre(i % 6); l.forEach((c, j) => { if (j === 0 || j > 3) seen[j === 5 ? 2 : j === 4 ? 1 : 0][D.CR[c.c].r]++; }); S.items = []; S.codice = []; }
-    M.oddsSobre().forEach((odds, k) => odds.forEach((p, r) => near(seen[k][r] / n, p, .02, `level ${level}, slot ${k}, rarity ${r}`)));
+    const S = start(level),
+      n = 9000,
+      seen = [0, 1, 2].map(() => D.RARITIES.map(() => 0));
+    for (let i = 0; i < n; i++) {
+      const l = A.pack(i % 6);
+      l.forEach((c, j) => {
+        if (j === 0 || j > 3) seen[j === 5 ? 2 : j === 4 ? 1 : 0][D.CR[c.c].r]++;
+      });
+      S.items = [];
+      S.album = [];
+    }
+    M.packOdds().forEach((odds, k) =>
+      odds.forEach((p, r) => near(seen[k][r] / n, p, 0.02, `level ${level}, slot ${k}, rarity ${r}`)),
+    );
   }
 });
 
 test('packs cost slightly more than they return, at every level', () => {
   for (const level of [2, 4, 6]) {
-    const S = start(level, 5); let paid = 0, worth = 0;
-    for (let i = 0; i < 12000; i++) { paid += M.precioSobre(i % 6); worth += A.sobre(i % 6).reduce((a, c) => a + M.valorDe(c), 0); S.items = []; S.codice = []; }
-    near(worth / paid, .92, .06, `level ${level} return`);
+    const S = start(level, 5);
+    let paid = 0,
+      worth = 0;
+    for (let i = 0; i < 12000; i++) {
+      paid += M.packPrice(i % 6);
+      worth += A.pack(i % 6).reduce((a, c) => a + M.marketValue(c), 0);
+      S.items = [];
+      S.album = [];
+    }
+    near(worth / paid, 0.92, 0.06, `level ${level} return`);
   }
 });
 
 test('a rival scared off by a jump bid stays out', () => {
-  const S = start(4); S.mej.push('paleta'); let checked = 0;
+  const S = start(4);
+  S.upgrades.push('paddle');
+  let checked = 0;
   for (let i = 0; i < 400 && checked < 40; i++) {
-    M.avanza(10); const l = S.lotes.find(l => l.lider !== 'tu' && l.riv.some(r => r.st !== 'fuera')); if (!l) continue;
-    if (!A.pujar(l.id, M.minPuja(l) * 1.3)) continue; const gone = l.riv.filter(r => r.st === 'fuera').map(r => r.n);
-    for (let k = 0; k < 40 && S.lotes.includes(l); k++) { M.avanza(.5); for (const r of l.riv) if (gone.includes(r.n)) assert.equal(r.st, 'fuera'); } if (gone.length) checked++; S.items = [];
+    M.advance(10);
+    const l = S.lots.find(l => l.leader !== 'you' && l.rivals.some(r => r.st !== 'out'));
+    if (!l) continue;
+    if (!A.bidOn(l.id, M.minBid(l) * 1.3)) continue;
+    const gone = l.rivals.filter(r => r.st === 'out').map(r => r.n);
+    for (let k = 0; k < 40 && S.lots.includes(l); k++) {
+      M.advance(0.5);
+      for (const r of l.rivals) if (gone.includes(r.n)) assert.equal(r.st, 'out');
+    }
+    if (gone.length) checked++;
+    S.items = [];
   }
   assert.ok(checked >= 20, 'enough auctions seen');
 });
 
 test('a buyout you cannot afford leaves your bid alone', () => {
-  const S = start(4); S.mej.push('paleta'); M.avanza(10); const l = S.lotes[0]; assert.ok(A.pujar(l.id)); S.dinero = 0; const bid = l.precio;
-  assert.equal(A.comprarLote(l.id), false); assert.equal(l.lider, 'tu'); assert.equal(S.dinero, 0); S.dinero = l.ya - bid; assert.equal(A.comprarLote(l.id), true); near(S.dinero, 0, 1e-6, 'pays only the difference');
+  const S = start(4);
+  S.upgrades.push('paddle');
+  M.advance(10);
+  const l = S.lots[0];
+  assert.ok(A.bidOn(l.id));
+  S.money = 0;
+  const bid = l.price;
+  assert.equal(A.buyOutLot(l.id), false);
+  assert.equal(l.leader, 'you');
+  assert.equal(S.money, 0);
+  S.money = l.buyout - bid;
+  assert.equal(A.buyOutLot(l.id), true);
+  near(S.money, 0, 1e-6, 'pays only the difference');
 });
 
 test('the set bonus belongs to each save', () => {
-  const card = { c: 0, v: 0, ed: 0 }, full = D.CODICE[0].k, other = D.CODICE[1].k; start(); M.S.codice = [...full]; assert.equal(M.serieHecha(card), true);
-  start(); M.S.codice = [...other]; assert.equal(M.serieHecha(card), false);
+  const card = { c: 0, v: 0, ed: 0 },
+    full = D.ALBUM_SETS[0].k,
+    other = D.ALBUM_SETS[1].k;
+  start();
+  M.S.album = [...full];
+  assert.equal(M.setComplete(card), true);
+  start();
+  M.S.album = [...other];
+  assert.equal(M.setComplete(card), false);
 });
 
 test('offline income follows the current sellers, not fired ones', () => {
-  const S = start(5); S.stats.equipoBenef = 5e6; S.stats.netoMax = 1e9; for (const k of ['ojeador', 'vendedor']) A.contratar(k); const v = S.equipo[1]; v.tareas = 10; v.benef = 100;
-  const r = M.avanza(3600); assert.ok(r.g > 0 && r.g <= 3600 / 15 * 10 * .3 + 1, `offline gain ${r.g}`);
+  const S = start(5);
+  S.stats.teamProfit = 5e6;
+  S.stats.peakNetWorth = 1e9;
+  for (const k of ['scout', 'seller']) A.hire(k);
+  const v = S.team[1];
+  v.tasks = 10;
+  v.profit = 100;
+  const r = M.advance(3600);
+  assert.ok(r.g > 0 && r.g <= (3600 / 15) * 10 * 0.3 + 1, `offline gain ${r.g}`);
 });
 
 test('restoring never goes past 30 points', () => {
-  const S = start(3); for (let k = 0; k < 60; k++) { S.anuncios = []; M.avanza(130); } A.sobre(0); const i = M.en('inv')[0]; i.est = 5; for (let k = 0; k < 40; k++) A.restaurar(i.id, 'limpiar', 2); assert.equal(i.res, 30); assert.ok(i.est <= 35);
+  const S = start(3);
+  for (let k = 0; k < 60; k++) {
+    S.listings = [];
+    M.advance(130);
+  }
+  A.pack(0);
+  const i = M.itemsIn('inv')[0];
+  i.condition = 5;
+  for (let k = 0; k < 40; k++) A.restore(i.id, 'clean', 2);
+  assert.equal(i.restored, 30);
+  assert.ok(i.condition <= 35);
 });
 
 test('replaying the tutorial gives the market back', () => {
-  const S = start(2); M.avanza(30); const ids = S.anuncios.map(a => a.id), rot = S.rot; A.tutoEmpieza(); assert.ok(S.anuncios.some(a => a.guion)); A.tutoFin(false);
-  assert.deepEqual(S.anuncios.map(a => a.id), ids); assert.equal(S.rot, rot);
+  const S = start(2);
+  M.advance(30);
+  const ids = S.listings.map(a => a.id),
+    rotation = S.rotation;
+  A.startTutorial();
+  assert.ok(S.listings.some(a => a.scripted));
+  A.endTutorial(false);
+  assert.deepEqual(
+    S.listings.map(a => a.id),
+    ids,
+  );
+  assert.equal(S.rotation, rotation);
 });
 
 test('repeated new cards in one lot count as new once', () => {
-  start(3); let lots = 0; M.escucha((t, d) => { if (t !== 'lote') return; lots++; const k = d.a.its.filter(i => d.nuevas.includes(i.id)).map(M.clave); assert.equal(new Set(k).size, k.length); });
-  for (let i = 0; i < 60; i++) { M.S.rot = 0; M.avanza(1); const a = M.S.anuncios.find(a => a.its); if (a) A.comprar(a.id); M.S.items = []; } M.escucha(() => { }); assert.ok(lots > 20);
+  start(3);
+  let lots = 0;
+  M.listen((t, d) => {
+    if (t !== 'lotOpened') return;
+    lots++;
+    const k = d.a.its.filter(i => d.newCards.includes(i.id)).map(M.cardKey);
+    assert.equal(new Set(k).size, k.length);
+  });
+  for (let i = 0; i < 60; i++) {
+    M.S.rotation = 0;
+    M.advance(1);
+    const a = M.S.listings.find(a => a.its);
+    if (a) A.buy(a.id);
+    M.S.items = [];
+  }
+  M.listen(() => {});
+  assert.ok(lots > 20);
 });
 
 test('time stands still while paused, in the tutorial and during a note', () => {
-  const S = start(), snap = () => JSON.stringify([S.hora, S.rot, S.prices]); M.pausa(true); let a = snap(); M.avanza(60); assert.equal(snap(), a);
-  M.pausa(false); M.enLeccion(true); M.avanza(60); assert.equal(snap(), a); M.enLeccion(false); M.avanza(1); assert.notEqual(snap(), a);
+  const S = start(),
+    snap = () => JSON.stringify([S.time, S.rotation, S.prices]);
+  M.pause(true);
+  let a = snap();
+  M.advance(60);
+  assert.equal(snap(), a);
+  M.pause(false);
+  M.setLessonOpen(true);
+  M.advance(60);
+  assert.equal(snap(), a);
+  M.setLessonOpen(false);
+  M.advance(1);
+  assert.notEqual(snap(), a);
 });
 
 test('saves survive a round trip and negative totals are kept', () => {
-  const S = start(4, 9); S.stats.equipoBenef = -50; M.avanza(60); A.comprar(S.anuncios[0].id); const g = JSON.parse(M.guarda()); M.carga(g, g.ts); assert.equal(M.S.stats.equipoBenef, -50); assert.equal(M.S.items.length, S.items.length); assert.equal(M.S.dinero, S.dinero);
+  const S = start(4, 9);
+  S.stats.teamProfit = -50;
+  M.advance(60);
+  A.buy(S.listings[0].id);
+  const g = JSON.parse(M.save());
+  M.load(g, g.ts);
+  assert.equal(M.S.stats.teamProfit, -50);
+  assert.equal(M.S.items.length, S.items.length);
+  assert.equal(M.S.money, S.money);
 });
 
-test('a save from version 1.0 still loads in full', () => {
-  const g = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/save-v2.json'), 'utf8')); M.carga(structuredClone(g), g.ts); const S = M.S;
-  assert.equal(S.items.length, 202); assert.equal(Math.round(S.dinero), Math.round(g.dinero)); assert.equal(S.codice.length, g.codice.length); assert.equal(S.equipo.length, 5); assert.equal(S.mej.length, g.mej.length);
+test('a save from version 1.0 loads with nothing missing', () => {
+  const old = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/save-v2.json'), 'utf8')),
+    before = JSON.stringify(old);
+  // every value of the old save must still be there after renaming its fields
+  const leaves = x => (x !== null && typeof x === 'object' ? Object.values(x).flatMap(leaves) : [x]),
+    next = migrateSave(old);
+  const data = x => leaves({ ...x, v: 0 }).filter(v => typeof v !== 'string');
+  assert.deepEqual(data(next), data(old));
+  assert.equal(leaves(next).length, leaves(old).length);
+  assert.equal(JSON.stringify(old), before, 'the original is untouched');
+  M.newGame();
+  const known = new Set(['worth', 'cuando', 'vitrina', 'empezado', 'autoRevela', 'packs', 'sobres']);
+  for (const key of Object.keys(next)) assert.ok(key in M.S || known.has(key), `unknown field ${key}`);
+  for (const key of Object.keys(next.stats)) assert.ok(key in M.S.stats, `unknown stat ${key}`);
+  for (const key of Object.keys(next.rules)) assert.ok(key in M.S.rules, `unknown rule ${key}`);
+
+  M.load(old, old.ts);
+  const S = M.S;
+  assert.equal(S.items.length, 202);
+  assert.equal(S.money, old.dinero);
+  assert.equal(S.wallet, old.monedero);
+  assert.equal(Math.round(M.netWorth()), old.pat);
+  assert.deepEqual(S.album, old.codice);
+  assert.deepEqual(S.bestGrade, old.mejorNota);
+  assert.deepEqual(S.timesOwned, old.veces);
+  assert.deepEqual(S.achievements, old.logros);
+  assert.deepEqual(S.claimed, old.cobrados);
+  for (const [mine, theirs] of [
+    ['team', 'equipo'],
+    ['upgrades', 'mej'],
+    ['payments', 'pagos'],
+    ['grading', 'cert'],
+    ['hallOfFame', 'fama'],
+    ['recentSales', 'ventas'],
+    ['listings', 'anuncios'],
+    ['dailyDeals', 'ofertasDia'],
+    ['trades', 'cinta'],
+  ])
+    assert.equal(S[mine].length, old[theirs].length, mine);
+  for (const [mine, theirs] of [
+    ['showcase', 'vitrina'],
+    ['grading', 'cert'],
+    ['listed', 'venta'],
+    ['shop', 'tienda'],
+    ['team', 'equipo'],
+    ['inv', 'inv'],
+  ])
+    assert.equal(M.itemsIn(mine).length, old.items.filter(i => i.st === theirs).length, mine);
+  assert.equal(S.mode, 'light');
+  assert.equal(S.muted, true);
+  assert.equal(S.rules.house, 'noble');
+  assert.equal(S.level, old.nivel);
+  assert.equal(S.premises, old.local);
+  assert.equal(S.stats.sales, old.st.ventas);
+  assert.ok(S.team.every(e => D.ROLES[e.k]));
+  assert.ok(S.upgrades.every(id => D.UPGRADES.some(u => u.id === id)));
+  const again = JSON.parse(M.save());
+  assert.equal(again.v, 3);
+  M.load(again, again.ts);
+  assert.equal(M.S.items.length, 202);
 });
 
 test('broken or hostile saves are refused or repaired', () => {
-  for (const bad of [null, {}, { v: 1 }, { v: 99 }, 'x']) assert.throws(() => M.carga(bad));
-  M.carga({ v: 2, dinero: NaN, items: [{ id: 1, c: 999 }, null], nivel: 88, equipo: [{}], prices: [1], noticias: [{ t: '<img src=x>' }], idioma: 'en' }); assert.equal(M.S.dinero, 500); assert.equal(M.S.items.length, 0); assert.equal(M.S.nivel, 6); assert.doesNotMatch(JSON.stringify(M.S), /[<>]/);
+  for (const bad of [null, {}, { v: 1 }, { v: 99 }, 'x']) assert.throws(() => M.load(bad));
+  M.load({
+    v: 3,
+    money: NaN,
+    items: [{ id: 1, c: 999 }, null],
+    level: 88,
+    team: [{}],
+    prices: [1],
+    news: [{ t: '<img src=x>' }],
+    language: 'en',
+  });
+  assert.equal(M.S.money, 500);
+  assert.equal(M.S.items.length, 0);
+  assert.equal(M.S.level, 6);
+  assert.doesNotMatch(JSON.stringify(M.S), /[<>]/);
 });
 
 test('every text has a Spanish translation', () => {
-  require('../lang/es.js'); const same = new Set(['meta', 'cosmos', 'DracoCon']), missing = [];
-  for (const f of ['data', 'engine', 'ui', 'tutorial']) for (const m of fs.readFileSync(path.join(__dirname, `../js/${f}.js`), 'utf8').matchAll(/\btr\(\s*(?:[\w.]+ === 1 \? '((?:[^'\\]|\\.)*)' : )?'((?:[^'\\]|\\.)*)'/g)) for (const k of [m[1], m[2]]) { const key = k?.replace(/\\'/g, "'"); if (key && !(key in globalThis.IDIOMA_ES) && !same.has(key)) missing.push(key); }
+  require('../lang/es.js');
+  const same = new Set(['meta', 'cosmos', 'DracoCon']),
+    missing = [];
+  for (const f of ['data', 'engine', 'ui', 'tutorial'])
+    for (const m of fs
+      .readFileSync(path.join(__dirname, `../js/${f}.js`), 'utf8')
+      .matchAll(/\btr\(\s*(?:[\w.]+ === 1 \? '((?:[^'\\]|\\.)*)' : )?'((?:[^'\\]|\\.)*)'/g))
+      for (const k of [m[1], m[2]]) {
+        const key = k?.replace(/\\'/g, "'");
+        if (key && !(key in globalThis.LANG_ES) && !same.has(key)) missing.push(key);
+      }
   assert.deepEqual(missing, []);
 });

@@ -1,8 +1,18 @@
 // Local server without dependencies: node tools/serve.js  ->  http://localhost:8123
-const http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+const http = require('http'),
+  fs = require('fs'),
+  path = require('path'),
+  root = path.join(__dirname, '..');
 const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', png: 'image/png' };
-http.createServer((q, r) => {
-  const name = decodeURIComponent(q.url.split('?')[0]).slice(1) || 'index.html', file = path.join(root, name);
-  if (!/^(index\.html|(js|css|lang|docs)\/[\w-]+\.(js|css|png))$/.test(name) || !fs.existsSync(file)) { r.writeHead(404); return r.end('Not found'); }
-  r.writeHead(200, { 'content-type': types[name.split('.').pop()] + ';charset=utf-8', 'cache-control': 'no-store' }); fs.createReadStream(file).pipe(r);
-}).listen(8123, '127.0.0.1', () => console.log('http://localhost:8123'));
+http
+  .createServer((q, r) => {
+    const name = decodeURIComponent(q.url.split('?')[0]).slice(1) || 'index.html',
+      file = path.join(root, name);
+    if (!/^(index\.html|(js|css|lang|docs)\/[\w-]+\.(js|css|png))$/.test(name) || !fs.existsSync(file)) {
+      r.writeHead(404);
+      return r.end('Not found');
+    }
+    r.writeHead(200, { 'content-type': types[name.split('.').pop()] + ';charset=utf-8', 'cache-control': 'no-store' });
+    fs.createReadStream(file).pipe(r);
+  })
+  .listen(8123, '127.0.0.1', () => console.log('http://localhost:8123'));

@@ -1,327 +1,2028 @@
-/* Chollópolis 2: interfaz. Pinta el estado de Motor y reparte los clics. */
-{
-  const M = window.Motor, D = window.Datos, A = M.A, $ = i => document.getElementById(i), CLAVE = 'chollopolis2';
-  const { tr, eur: E, pct, lee } = window.I18n, sg = x => (x >= 0 ? '+' : '−') + E(Math.abs(x)), nt = n => n === 11 ? '10' : tr.dec(n);
-  const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), dd = (t, v, c = '') => `<div><small>${t}</small><span class="${c}">${v}</span></div>`;
-  const etiq = l => l.map(x => D.ETIQ[x]).join(', ');
-  const FASE = { Mañana: tr('morning'), Tarde: tr('afternoon'), Noche: tr('evening'), Madrugada: tr('small hours') };
-  const S = () => M.S; let vista = 'panel';
-  const F = { mk: -1, tipo: 'todo', orden: 'nuevo', q: '', inv: 'todo', iord: 'reciente', lote: false, sel: new Set(), graf: 60, lsel: 0, cod: 0, trast: 0 };
-
-  // ── Pintado incremental: solo se toca lo que cambia ──
-  const limpia = h => String(h).replace(/>((?:(?!\. |[!?…])[^<>])*[^<>.\s])\.(?=<\/(?:p|small|b|span|div)>)/g, '>$1'), frase = t => /[.!?…] /.test(t) ? t : t.replace(/\.$/, '');
-  const pon = (el, h) => { if (el && el._h !== h) { el._h = h; el.innerHTML = limpia(h); } };
-  function sinc(cont, lista, id, html, clase) {
-    if (!cont) return; const v = cont._m || (cont._m = new Map()), q = new Set(); let ant = null;
-    for (const x of lista) { const k = String(id(x)); q.add(k); let el = v.get(k); if (!el) { el = document.createElement('div'); v.set(k, el); } const c = typeof clase === 'function' ? clase(x) : clase || ''; if (el.className !== c) el.className = c; pon(el, html(x)); const s = ant ? ant.nextSibling : cont.firstChild; if (s !== el) cont.insertBefore(el, s); ant = el; }
-    for (const [k, el] of v) if (!q.has(k)) { el.remove(); v.delete(k); }
-  }
-  const bot = (a, id, t, o = {}) => `<button class="b ${o.k || ''}" data-action="${a}" data-id="${id}"${o.c != null ? ` data-cost="${o.c}"` : ''}${o.x ? ` data-extra="${o.x}"` : ''}${o.no ? ' disabled' : ''}${o.t ? ` title="${o.t}"` : ''}>${t}</button>`;
-  const IC = { pausa: 'M8 5v14M16 5v14', play: 'M7 4l13 8-13 8z', panel: 'M4 4h7v7H4zM14 4h6v4h-6zM14 11h6v9h-6zM4 14h7v6H4z', mercado: 'M3 4h3l2 11h10l2-8H7M9 20h.01M17 20h.01', ofertas: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', subastas: 'M13 4l7 7M10 7l7 7M12 9l-8 8 3 3 8-8M12 21h9', tendencias: 'M3 17l6-6 4 4 8-9M15 6h6v6', inventario: 'M4 4h16v5H4zM5 9v11h14V9M10 13h4', online: 'M3 4v7l10 10 7-7L10 4zM7.5 8h.01', libro: 'M12 6Q8 3 3 4v15q5-1 9 2 4-3 9-2V4q-5-1-9 2zM12 6v15', tienda: 'M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18M10 20v-6h4v6', equipo: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21q0-7 7-7t7 7M16 4a4 4 0 010 7M18 14q4 1 4 7', cert: 'M12 3l8 3v6q0 6-8 9-8-3-8-9V6zM9 12l2 2 4-4', trast: 'M14 4l6 6-3 3-6-6zM11 8l-8 8v5h5l8-8', coleccion: 'M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10', stats: 'M4 20V10M10 20V4M16 20v-8M21 20H3', logros: 'M8 4h8v6a4 4 0 01-8 0zM8 5H4q0 5 4 6M16 5h4q0 5-4 6M12 14v4M8 21h8', sobres: 'M5 3h14v18H5zM5 7h14M12 11l1.2 2.4 2.6.4-1.9 1.9.4 2.6-2.3-1.2-2.3 1.2.4-2.6-1.9-1.9 2.6-.4z', mejoras: 'M12 20V5M5 12l7-7 7 7', ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', corona: 'M4 18V8l5 4 3-7 3 7 5-4v10z', lupa: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5', box: 'M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10', archivador: 'M5 3h14v18H5zM9 3v18M13 8h3M13 12h3', cap: 'M5 3h14v18H5zM5 8h14M9 12h6v6H9z', persiana: 'M3 5l9-3 9 3v16H3zM6 10h12M6 13.5h12M6 17h12', monedero: 'M3 6h15v3h3v10H3zM15 13h3' };
-  const ico = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
-
-  // ── Cartas ──
-  const TONO = { Gólem: 32, Bestia: 18, Limo: 128, Ave: 200, Hongo: 350, Pez: 192, Insecto: 78, Dragón: 6, Espíritu: 250, Serpiente: 52, Demonio: 322, Crustáceo: 178, Molusco: 285, Planta: 105 };
-  function suelta(i) {
-    const c = D.CR[i.c], V = D.VARIANTES[i.v];
-    return `<span class="carta v${i.v} ra${c.r}" style="--h:${TONO[c.tipo] ?? 210}"><span class="in"><span class="fon"></span><img src="${sprite(i.c)}" alt="" loading="lazy">${i.fir ? '<svg class="firma" viewBox="0 0 80 22"><path d="M3 15q9-16 13-2t11-3 9 2q5-13 10-2t12-3 18 4"/></svg>' : ''}<span class="num">${c.id + 1}</span>${V.s ? `<span class="va">${V.s}</span>` : ''}${i.ed ? '<span class="ed">1.ª</span>' : ''}<span class="ban"><b>${c.n}</b><span>${'★'.repeat(c.r + 1)}</span></span></span></span>`;
-  }
-  function carta(i) {
-    if (i.nota == null) return suelta(i); const h = D.CASAS.find(c => c.id === i.casa);
-    return `<span class="slab n${Math.floor(i.nota)}" style="--ca:${h.col}">${suelta(i)}<span class="et"><b>${h.n}</b><small>${i.mal != null ? D.CR[i.mal].n : i.serie || ''}</small></span><span class="lacre">${nt(i.nota)}</span></span>`;
-  }
-  // El hueco numerado del álbum: silueta del cromo que falta
-  const hueco = c => `<span class="carta hueco"><span class="in"><img src="${sprite(c)}" alt="" loading="lazy"><span class="num">${c + 1}</span></span></span>`;
-  const faltan = n => { const t = new Set(S().codice.map(k => Math.floor(k % 5000 / 10))), l = D.CR.filter(c => !t.has(c.id)).map(c => c.id); return Array.from({ length: n }, (_, i) => l.length ? l[i % l.length] : i % D.CR.length); };
-  const BULTO = {
-    lote: '<path d="M12 46l38-14 38 14v52l-38 14-38-14z" fill="#c98d4e"/><path d="M50 60l38-14v52l-38 14z" fill="#a86f35"/><path d="M12 46l38 14 38-14-38-14z" fill="#e6b373"/><path d="M12 46L2 60l38 15 10-15zM88 46l10 14-38 15-10-15z" fill="#d9a05f"/><path d="M28 14l20 6-6 26-18-7zM56 12l20 7-9 24-18-6z" fill="#fff"/><path d="M31 19l13 4-4 17-12-4z" fill="#ff5a3c"/><path d="M59 17l13 4-6 17-12-4z" fill="#18a999"/>',
-    archivador: '<path d="M16 16h62q8 0 8 8v78q0 8-8 8H16z" fill="#7a3fb0"/><path d="M16 16h14v94H16z" fill="#56277f"/><path d="M40 34h36v24H40z" fill="#fff"/><path d="M45 42h26M45 50h17" stroke="#7a3fb0" stroke-width="4"/><circle cx="23" cy="34" r="4" fill="#ffd23f"/><circle cx="23" cy="63" r="4" fill="#ffd23f"/><circle cx="23" cy="92" r="4" fill="#ffd23f"/><path d="M78 26h8v18h-8zM78 50h8v18h-8zM78 74h8v18h-8z" fill="#ff5a3c"/>',
-    bolsa: '<path d="M20 26h60l6 76q0 8-8 8H22q-8 0-8-8z" fill="#18a999"/><path d="M62 26h18l6 76q0 8-8 8H60z" fill="#0d7f73"/><path d="M34 36V22q0-14 16-14t16 14v14" fill="none" stroke="#0a5c54" stroke-width="5"/><circle cx="50" cy="70" r="20" fill="#ffd23f"/><path d="M43 64q0-8 8-8t8 7q0 5-8 8v4M51 82v1" stroke="#22143f" stroke-width="5" fill="none" stroke-linecap="round"/>',
-    trastero: '<path d="M8 40L50 14l42 26v70H8z" fill="#ff5a3c"/><path d="M8 40L50 14l42 26-6 4-36-22-36 22z" fill="#b8321a"/><path d="M20 50h60v60H20z" fill="#d6dbe8"/><path d="M20 58h60M20 68h60M20 78h60M20 88h60M20 98h60" stroke="#8d96b0" stroke-width="3"/><path d="M42 100h16v6H42z" fill="#22143f"/><path d="M40 34h20v10H40z" fill="#fff"/>',
+/* Interface: renders the engine state and dispatches clicks. */
+(function () {
+  'use strict';
+  const M = window.Engine,
+    D = window.GameData,
+    A = M.A,
+    $ = i => document.getElementById(i),
+    STORAGE_KEY = 'chollopolis2';
+  const { tr, eur: E, pct, parseAmount } = window.I18n,
+    sg = x => (x >= 0 ? '+' : '−') + E(Math.abs(x)),
+    gradeShort = n => (n === 11 ? '10' : tr.dec(n));
+  const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`),
+    dd = (t, v, c = '') => `<div><small>${t}</small><span class="${c}">${v}</span></div>`;
+  const tagList = l => l.map(x => D.TAG_NAMES[x]).join(', ');
+  const PHASE_NAMES = {
+    Morning: tr('morning'),
+    Afternoon: tr('afternoon'),
+    Evening: tr('evening'),
+    SmallHours: tr('small hours'),
   };
-  const loteCard = a => `<span class="lote ${a.tipo}"><svg viewBox="0 0 100 120" aria-hidden="true">${BULTO[a.tipo]}</svg><b>${a.tipo === 'bolsa' ? tr('1 capsule') : tr('{0} cards', a.its.length)}</b></span>`;
-  const zoom = i => `<button class="clic" data-action="zoom" data-id="${i.id}" aria-label="${tr('Zoom in on {0}', esc(M.nombre(i)))}">${carta(i)}</button>`;
-  const rareza = i => D.RAREZAS[D.CR[i.c].r].n, estado = i => i.falsa && i.sabe ? tr('Fake##item') : M.estado(i.est)[1], cen = i => `${i.cen}/100`;
+  const S = () => M.S;
+  let view = 'home';
+  const F = {
+    mk: -1,
+    type: 'all',
+    sortBy: 'newest',
+    q: '',
+    inv: 'all',
+    invSort: 'recent',
+    bundle: false,
+    sel: new Set(),
+    chart: 60,
+    selectedLot: 0,
+    albumSet: 0,
+    backRoom: 0,
+  };
 
-  // ── Navegación ──
-  const NAV = [['quiosco', tr('Kiosk'), [['panel', tr('My kiosk')], ['ajustes', tr('Settings and credits')]]],
-    ['comprar', tr('Buy'), [['mercado', tr('Street market')], ['ofertas', tr('Daily deals'), () => S().nivel >= 3], ['subastas', tr('The Magpie'), () => M.tiene('paleta')], ['sobres', tr('Packs'), () => S().nivel >= 2], ['tendencias', tr('Trends'), () => S().stats.ventas >= 1]]],
-    ['vender', tr('My cards'), [['inventario', tr('Inventory')], ['online', tr('Listings'), () => S().stats.compras >= 1], ['cert', tr('Grading'), () => D.CASAS.some(c => M.tiene(c.mej)) || S().nivel >= 2], ['trast', tr('Back room'), () => S().nivel >= 3]]],
-    ['negocio', tr('Business'), [['mejoras', tr('Upgrades')], ['tienda', tr('Shop window'), () => S().nivel >= 2], ['equipo', tr('Team'), () => S().nivel >= 2]]],
-    ['album', tr('Album'), [['coleccion', tr('Collection')], ['logros', tr('Achievements')], ['stats', tr('Stats'), () => S().stats.ventas >= 1]]]];
-  const ICG = { quiosco: 'tienda', comprar: 'mercado', vender: 'inventario', negocio: 'stats', album: 'libro' };
-  const ultima = {};
-  const visibles = g => g[2].filter(x => !x[2] || x[2]()), grupoDe = v => NAV.find(g => g[2].some(x => x[0] === v));
-  const abierta = v => visibles(grupoDe(v)).some(x => x[0] === v);
-  const porCobrar = () => S().logros.filter(k => !S().cobrados.includes(k)).length, listas = () => S().cert.filter(j => j.t >= j.t0).length;
-  const cuentas = v => { const s = S(); return { inventario: `${M.usados()}/${M.cap()}`, online: M.en('venta').length + s.pagos.length, equipo: s.equipo.length, cert: s.cert.length, subastas: s.lotes.length, logros: porCobrar(), ofertas: s.ofertasDia.length }[v] || ''; };
-  function pintaNav() {
-    const s = S(), g = grupoDe(vista), av = { vender: listas(), album: porCobrar(), negocio: D.NIVELES[s.nivel] && s.rep >= D.NIVELES[s.nivel].r && s.dinero >= D.NIVELES[s.nivel].c && M.neto() >= D.NIVELES[s.nivel].neto ? 1 : 0 };
-    pon($('nav'), NAV.map(x => `<button data-action="grupo" data-id="${x[0]}" aria-current="${x === g}">${ico(ICG[x[0]])}<span>${x[1]}</span>${av[x[0]] ? `<em>${av[x[0]]}</em>` : ''}</button>`).join(''));
-    const l = visibles(g); pon($('subnav'), l.length > 1 ? l.map(([v, n]) => `<button data-action="ver" data-id="${v}" aria-current="${v === vista}">${n}${cuentas(v) ? `<em>${cuentas(v)}</em>` : ''}</button>`).join('') : '');
+  // ── Incremental rendering: only what changed is touched ──
+  const tidy = h => String(h).replace(/>((?:(?!\. |[!?…])[^<>])*[^<>.\s])\.(?=<\/(?:p|small|b|span|div)>)/g, '>$1'),
+    sentence = t => (/[.!?…] /.test(t) ? t : t.replace(/\.$/, ''));
+  const put = (el, h) => {
+    if (el && el._h !== h) {
+      el._h = h;
+      el.innerHTML = tidy(h);
+    }
+  };
+  function syncList(container, list, id, html, rowClass) {
+    if (!container) return;
+    const v = container._m || (container._m = new Map()),
+      q = new Set();
+    let previous = null;
+    for (const x of list) {
+      const k = String(id(x));
+      q.add(k);
+      let el = v.get(k);
+      if (!el) {
+        el = document.createElement('div');
+        v.set(k, el);
+      }
+      const c = typeof rowClass === 'function' ? rowClass(x) : rowClass || '';
+      if (el.className !== c) el.className = c;
+      put(el, html(x));
+      const s = previous ? previous.nextSibling : container.firstChild;
+      if (s !== el) container.insertBefore(el, s);
+      previous = el;
+    }
+    for (const [k, el] of v)
+      if (!q.has(k)) {
+        el.remove();
+        v.delete(k);
+      }
   }
-  const GUIA = [[tr('Make five sales'), tr('Find listings below their estimate and sell them at value.'), s => s.stats.ventas >= 5, 'mercado'], [tr('Level up your business'), tr('Build cash, net worth and reputation. Upgrades shows what\'s missing.'), s => s.nivel >= 2, 'mejoras'], [tr('Grade a card'), tr('Buy a membership and send one that\'s “Pristine” or better. A grade 10 multiplies its value by six.'), s => s.stats.certs >= 1, 'cert']];
-  function pintaGuia() { const s = S(); while (GUIA[s.guia] && GUIA[s.guia][2](s)) s.guia++; const g = M.enTuto() ? null : GUIA[s.guia]; pon($('guia'), g ? `<div class="paso"><small>${tr('{0} of {1}', s.guia + 1, GUIA.length)}</small><p class="crece"><b>${g[0]}</b> <span>${g[1]}</span></p>${g[3] !== vista && abierta(g[3]) ? bot('ver', g[3], tr('Go'), { k: 'ch' }) : ''}<button class="txt" data-action="saltaGuia">${tr('Dismiss')}</button></div>` : ''); }
+  const button = (a, id, t, o = {}) =>
+    `<button class="b ${o.k || ''}" data-action="${a}" data-id="${id}"${o.c != null ? ` data-cost="${o.c}"` : ''}${o.x ? ` data-extra="${o.x}"` : ''}${o.no ? ' disabled' : ''}${o.t ? ` title="${o.t}"` : ''}>${t}</button>`;
+  const ICONS = {
+    pause: 'M8 5v14M16 5v14',
+    play: 'M7 4l13 8-13 8z',
+    market: 'M3 4h3l2 11h10l2-8H7M9 20h.01M17 20h.01',
+    inventory: 'M4 4h16v5H4zM5 9v11h14V9M10 13h4',
+    book: 'M12 6Q8 3 3 4v15q5-1 9 2 4-3 9-2V4q-5-1-9 2zM12 6v15',
+    shop: 'M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18M10 20v-6h4v6',
+    stats: 'M4 20V10M10 20V4M16 20v-8M21 20H3',
+    settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+    crown: 'M4 18V8l5 4 3-7 3 7 5-4v10z',
+  };
+  const icon = n => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 
-  // ── Gráficas ──
-  function linea(d) { // una serie, un acento, rejilla callada
-    if (d.length < 2) return `<div class="vacio">${tr('Collecting data…')}</div>`; const a = Math.min(...d), b = Math.max(...d), r = b - a || Math.abs(b) || 1, p = d.map((v, i) => `${(i / (d.length - 1) * 600).toFixed(1)} ${(232 - (v - a) / r * 200).toFixed(1)}`).join('L'), t = Math.round(d.length * 5 / 60);
-    return `<div class="graf"><svg viewBox="0 0 600 240" preserveAspectRatio="none" aria-hidden="true"><path d="M0 32H600M0 132H600M0 232H600" class="rej2"/><path d="M0 240L${p}L600 240z" class="area"/><path d="M${p}" class="lin"/></svg><small class="y1">${E(b)}</small><small class="y2">${E(a)}</small><div class="fila entre"><small>${tr('{0} min ago', t || 1)}</small><small>${tr('Now')}</small></div></div>`;
+  // ── Cards ──
+  const HUES = {
+    Golem: 32,
+    Beast: 18,
+    Slime: 128,
+    Bird: 200,
+    Fungus: 350,
+    Fish: 192,
+    Insect: 78,
+    Dragon: 6,
+    Spirit: 250,
+    Serpent: 52,
+    Demon: 322,
+    Crustacean: 178,
+    Mollusc: 285,
+    Plant: 105,
+  };
+  function rawCard(i) {
+    const c = D.CR[i.c],
+      V = D.VARIANTS[i.v];
+    return `<span class="card v${i.v} ra${c.r}" style="--h:${HUES[c.type] ?? 210}"><span class="in"><span class="rays"></span><img src="${sprite(i.c)}" alt="" loading="lazy">${i.signed ? '<svg class="signature" viewBox="0 0 80 22"><path d="M3 15q9-16 13-2t11-3 9 2q5-13 10-2t12-3 18 4"/></svg>' : ''}<span class="num">${c.id + 1}</span>${V.s ? `<span class="variantTag">${V.s}</span>` : ''}${i.ed ? '<span class="ed">' + tr('1st') + '</span>' : ''}<span class="banner"><b>${c.n}</b><span>${'★'.repeat(c.r + 1)}</span></span></span></span>`;
   }
-  const mini = h => { const a = Math.min(...h, .9), b = Math.max(...h, 1.1); return `<svg viewBox="0 0 90 26" width="90" height="26" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="2" points="${h.map((v, i) => `${(i * 90 / Math.max(1, h.length - 1)).toFixed(1)},${(24 - 22 * (v - a) / (b - a)).toFixed(1)}`).join(' ')}"/></svg>`; };
-  const cambio = c => { const h = S().hist[c], n = h.length; return n < 2 ? 0 : h[n - 1] / h[Math.max(0, n - 9)] - 1; };
-  const camb = c => { const x = cambio(c); return `<span class="${x > .004 ? 'ver' : x < -.004 ? 'roj' : ''}">${Math.abs(x) < .004 ? tr('steady') : (x > 0 ? '+' : '−') + pct(Math.abs(x), 1)}</span>`; };
+  function card(i) {
+    if (i.grade == null) return rawCard(i);
+    const h = D.HOUSES.find(c => c.id === i.house);
+    return `<span class="slab n${Math.floor(i.grade)}" style="--ca:${h.col}">${rawCard(i)}<span class="capsuleLabel"><b>${h.n}</b><small>${i.wrongName != null ? D.CR[i.wrongName].n : i.serial || ''}</small></span><span class="seal">${gradeShort(i.grade)}</span></span>`;
+  }
+  // Numbered album slot: the outline of the missing card
+  const emptySlot = c =>
+    `<span class="card emptySlot"><span class="in"><img src="${sprite(c)}" alt="" loading="lazy"><span class="num">${c + 1}</span></span></span>`;
+  const missingCards = n => {
+    const t = new Set(S().album.map(k => Math.floor((k % 5000) / 10))),
+      l = D.CR.filter(c => !t.has(c.id)).map(c => c.id);
+    return Array.from({ length: n }, (_, i) => (l.length ? l[i % l.length] : i % D.CR.length));
+  };
+  const LOT_ART = {
+    lot: '<path d="M12 46l38-14 38 14v52l-38 14-38-14z" fill="#c98d4e"/><path d="M50 60l38-14v52l-38 14z" fill="#a86f35"/><path d="M12 46l38 14 38-14-38-14z" fill="#e6b373"/><path d="M12 46L2 60l38 15 10-15zM88 46l10 14-38 15-10-15z" fill="#d9a05f"/><path d="M28 14l20 6-6 26-18-7zM56 12l20 7-9 24-18-6z" fill="#fff"/><path d="M31 19l13 4-4 17-12-4z" fill="#ff5a3c"/><path d="M59 17l13 4-6 17-12-4z" fill="#18a999"/>',
+    binder:
+      '<path d="M16 16h62q8 0 8 8v78q0 8-8 8H16z" fill="#7a3fb0"/><path d="M16 16h14v94H16z" fill="#56277f"/><path d="M40 34h36v24H40z" fill="#fff"/><path d="M45 42h26M45 50h17" stroke="#7a3fb0" stroke-width="4"/><circle cx="23" cy="34" r="4" fill="#ffd23f"/><circle cx="23" cy="63" r="4" fill="#ffd23f"/><circle cx="23" cy="92" r="4" fill="#ffd23f"/><path d="M78 26h8v18h-8zM78 50h8v18h-8zM78 74h8v18h-8z" fill="#ff5a3c"/>',
+    bag: '<path d="M20 26h60l6 76q0 8-8 8H22q-8 0-8-8z" fill="#18a999"/><path d="M62 26h18l6 76q0 8-8 8H60z" fill="#0d7f73"/><path d="M34 36V22q0-14 16-14t16 14v14" fill="none" stroke="#0a5c54" stroke-width="5"/><circle cx="50" cy="70" r="20" fill="#ffd23f"/><path d="M43 64q0-8 8-8t8 7q0 5-8 8v4M51 82v1" stroke="#22143f" stroke-width="5" fill="none" stroke-linecap="round"/>',
+    storageUnit:
+      '<path d="M8 40L50 14l42 26v70H8z" fill="#ff5a3c"/><path d="M8 40L50 14l42 26-6 4-36-22-36 22z" fill="#b8321a"/><path d="M20 50h60v60H20z" fill="#d6dbe8"/><path d="M20 58h60M20 68h60M20 78h60M20 88h60M20 98h60" stroke="#8d96b0" stroke-width="3"/><path d="M42 100h16v6H42z" fill="#22143f"/><path d="M40 34h20v10H40z" fill="#fff"/>',
+  };
+  const lotCard = a =>
+    `<span class="lot ${a.type}"><svg viewBox="0 0 100 120" aria-hidden="true">${LOT_ART[a.type]}</svg><b>${a.type === 'bag' ? tr('1 capsule') : tr('{0} cards', a.its.length)}</b></span>`;
+  const zoomable = i =>
+    `<button class="zoomable" data-action="zoom" data-id="${i.id}" aria-label="${tr('Zoom in on {0}', esc(M.name(i)))}">${card(i)}</button>`;
+  const rarity = i => D.RARITIES[D.CR[i.c].r].n,
+    conditionOf = i => (i.fake && i.known ? tr('Fake##item') : M.conditionOf(i.condition)[1]),
+    centring = i => `${i.centring}/100`;
 
-  // ── Vistas: plantilla fija + repintado ──
+  // ── Navigation ──
+  const NAV = [
+    [
+      'kiosk',
+      tr('Kiosk'),
+      [
+        ['home', tr('My kiosk')],
+        ['settings', tr('Settings and credits')],
+      ],
+    ],
+    [
+      'buy',
+      tr('Buy'),
+      [
+        ['market', tr('Street market')],
+        ['deals', tr('Daily deals'), () => S().level >= 3],
+        ['auctions', tr('The Magpie'), () => M.has('paddle')],
+        ['packs', tr('Packs'), () => S().level >= 2],
+        ['trends', tr('Trends'), () => S().stats.sales >= 1],
+      ],
+    ],
+    [
+      'sell',
+      tr('My cards'),
+      [
+        ['inventory', tr('Inventory')],
+        ['online', tr('Listings'), () => S().stats.purchases >= 1],
+        ['grading', tr('Grading'), () => D.HOUSES.some(c => M.has(c.membership)) || S().level >= 2],
+        ['backRoom', tr('Back room'), () => S().level >= 3],
+      ],
+    ],
+    [
+      'business',
+      tr('Business'),
+      [
+        ['upgradeShop', tr('Upgrades')],
+        ['shop', tr('Shop window'), () => S().level >= 2],
+        ['team', tr('Team'), () => S().level >= 2],
+      ],
+    ],
+    [
+      'album',
+      tr('Album'),
+      [
+        ['collection', tr('Collection')],
+        ['achievements', tr('Achievements')],
+        ['stats', tr('Stats'), () => S().stats.sales >= 1],
+      ],
+    ],
+  ];
+  const GROUP_ICONS = { kiosk: 'shop', buy: 'market', sell: 'inventory', business: 'stats', album: 'book' };
+  const lastView = {};
+  const visibleViews = g => g[2].filter(x => !x[2] || x[2]()),
+    groupOf = v => NAV.find(g => g[2].some(x => x[0] === v));
+  const isViewOpen = v => visibleViews(groupOf(v)).some(x => x[0] === v);
+  const unclaimedCount = () => S().achievements.filter(k => !S().claimed.includes(k)).length,
+    readyCount = () => S().grading.filter(j => j.t >= j.t0).length;
+  const navCounts = v => {
+    const s = S();
+    return (
+      {
+        inventory: `${M.usedSlots()}/${M.capacity()}`,
+        online: M.itemsIn('listed').length + s.payments.length,
+        team: s.team.length,
+        grading: s.grading.length,
+        auctions: s.lots.length,
+        achievements: unclaimedCount(),
+        deals: s.dailyDeals.length,
+      }[v] || ''
+    );
+  };
+  function renderNav() {
+    const s = S(),
+      g = groupOf(view),
+      badges = {
+        sell: readyCount(),
+        album: unclaimedCount(),
+        business:
+          D.LEVELS[s.level] &&
+          s.rep >= D.LEVELS[s.level].r &&
+          s.money >= D.LEVELS[s.level].c &&
+          M.netWorth() >= D.LEVELS[s.level].netWorth
+            ? 1
+            : 0,
+      };
+    put(
+      $('nav'),
+      NAV.map(
+        x =>
+          `<button data-action="openGroup" data-id="${x[0]}" aria-current="${x === g}">${icon(GROUP_ICONS[x[0]])}<span>${x[1]}</span>${badges[x[0]] ? `<em>${badges[x[0]]}</em>` : ''}</button>`,
+      ).join(''),
+    );
+    const l = visibleViews(g);
+    put(
+      $('subnav'),
+      l.length > 1
+        ? l
+            .map(
+              ([v, n]) =>
+                `<button data-action="show" data-id="${v}" aria-current="${v === view}">${n}${navCounts(v) ? `<em>${navCounts(v)}</em>` : ''}</button>`,
+            )
+            .join('')
+        : '',
+    );
+  }
+  const GOALS = [
+    [
+      tr('Make five sales'),
+      tr('Find listings below their estimate and sell them at value.'),
+      s => s.stats.sales >= 5,
+      'market',
+    ],
+    [
+      tr('Level up your business'),
+      tr("Build cash, net worth and reputation. Upgrades shows what's missing."),
+      s => s.level >= 2,
+      'upgradeShop',
+    ],
+    [
+      tr('Grade a card'),
+      tr("Buy a membership and send one that's “Pristine” or better. A grade 10 multiplies its value by six."),
+      s => s.stats.cardsGraded >= 1,
+      'grading',
+    ],
+  ];
+  function renderGoal() {
+    const s = S();
+    while (GOALS[s.goal] && GOALS[s.goal][2](s)) s.goal++;
+    const g = M.inTutorial() ? null : GOALS[s.goal];
+    put(
+      $('goal'),
+      g
+        ? `<div class="step"><small>${tr('{0} of {1}', s.goal + 1, GOALS.length)}</small><p class="grow"><b>${g[0]}</b> <span>${g[1]}</span></p>${g[3] !== view && isViewOpen(g[3]) ? button('show', g[3], tr('Go'), { k: 'ch' }) : ''}<button class="txt" data-action="skipGoals">${tr('Dismiss')}</button></div>`
+        : '',
+    );
+  }
+
+  // ── Charts ──
+  function lineChart(d) {
+    // one series, one accent, quiet grid
+    if (d.length < 2) return `<div class="empty">${tr('Collecting data…')}</div>`;
+    const a = Math.min(...d),
+      b = Math.max(...d),
+      r = b - a || Math.abs(b) || 1,
+      p = d
+        .map((v, i) => `${((i / (d.length - 1)) * 600).toFixed(1)} ${(232 - ((v - a) / r) * 200).toFixed(1)}`)
+        .join('L'),
+      t = Math.round((d.length * 5) / 60);
+    return `<div class="chart"><svg viewBox="0 0 600 240" preserveAspectRatio="none" aria-hidden="true"><path d="M0 32H600M0 132H600M0 232H600" class="gridLines"/><path d="M0 240L${p}L600 240z" class="area"/><path d="M${p}" class="hairline"/></svg><small class="y1">${E(b)}</small><small class="y2">${E(a)}</small><div class="row spread"><small>${tr('{0} min ago', t || 1)}</small><small>${tr('Now')}</small></div></div>`;
+  }
+  const mini = h => {
+    const a = Math.min(...h, 0.9),
+      b = Math.max(...h, 1.1);
+    return `<svg viewBox="0 0 90 26" width="90" height="26" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="2" points="${h.map((v, i) => `${((i * 90) / Math.max(1, h.length - 1)).toFixed(1)},${(24 - (22 * (v - a)) / (b - a)).toFixed(1)}`).join(' ')}"/></svg>`;
+  };
+  const priceChange = c => {
+    const h = S().priceHistory[c],
+      n = h.length;
+    return n < 2 ? 0 : h[n - 1] / h[Math.max(0, n - 9)] - 1;
+  };
+  const changeHtml = c => {
+    const x = priceChange(c);
+    return `<span class="${x > 0.004 ? 'good' : x < -0.004 ? 'bad' : ''}">${Math.abs(x) < 0.004 ? tr('steady') : (x > 0 ? '+' : '−') + pct(Math.abs(x), 1)}</span>`;
+  };
+
+  // ── Views: a fixed template plus a render function ──
   const V = {};
-  const CIELO = { Mañana: ['#8fe0ea', '#fff0b8'], Tarde: ['#ffb26b', '#ffe2a0'], Noche: ['#33246e', '#8a4c9e'], Madrugada: ['#140d33', '#2f2466'] };
-  function escena() {
-    const f = M.fase(), [a, b] = CIELO[f], n = f === 'Noche' || f === 'Madrugada', L = S().local, casa = (x, w, h, c, o) => `<path d="M${x} 262V${262 - h}h${w}v${h}z" fill="${c}"/><path d="M${x + w * .7} 262V${262 - h}h${w * .3}v${h}z" fill="${o}"/>` + Array.from({ length: Math.floor(h / 38) }, (_, j) => Array.from({ length: Math.floor(w / 34) }, (_, i) => `<path d="M${x + 12 + i * 34} ${274 - h + j * 38}h14v19h-14z" fill="${n ? (i * 7 + j * 5 + x) % 3 ? '#ffd76a' : '#2a1d55' : '#ffffffb0'}"/>`).join('')).join('');
-    const c1 = n ? '#4a3790' : '#f2a18c', c2 = n ? '#3d2c7d' : '#dc8270', c3 = n ? '#2f4a8c' : '#6fc3c0', c4 = n ? '#263d78' : '#4fa8a8', w = 360 + L * 45, x = 1130 - w;
-    return `<svg class="esc" viewBox="0 0 1200 320" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><defs><linearGradient id="ci" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path d="M0 0h1200v320H0z" fill="url(#ci)"/>${n ? Array.from({ length: 34 }, (_, i) => `<circle cx="${(i * 197) % 1200}" cy="${(i * 53) % 130}" r="${1 + i % 3 * .6}" fill="#fff"/>`).join('') + '<path d="M628 34a34 34 0 1020 58 38 38 0 01-20-58z" fill="#fff3c4"/>' : `<circle cx="620" cy="${f === 'Mañana' ? 72 : 122}" r="38" fill="#fff6cf"/><path d="M330 74q8-22 32-16 14-22 38-6 26-4 26 22zM820 48q8-18 28-12 12-18 32-4 22-2 22 16z" fill="#fff" opacity=".85"/>`}
-${casa(380, 120, 150, c3, c4)}${casa(500, 150, 206, c1, c2)}${casa(650, 110, 132, c3, c4)}${casa(1040, 160, 226, c1, c2)}${casa(860, 180, 168, c3, c4)}<path d="M0 262h1200v58H0z" fill="${n ? '#241a4d' : '#f7d9a0'}"/><path d="M0 262h1200v7H0z" fill="${n ? '#3b2d70' : '#e3b974'}"/>
+  const SKY = {
+    Morning: ['#8fe0ea', '#fff0b8'],
+    Afternoon: ['#ffb26b', '#ffe2a0'],
+    Evening: ['#33246e', '#8a4c9e'],
+    SmallHours: ['#140d33', '#2f2466'],
+  };
+  function sceneSvg() {
+    const f = M.phase(),
+      [a, b] = SKY[f],
+      n = f === 'Evening' || f === 'SmallHours',
+      L = S().premises,
+      house = (x, w, h, c, o) =>
+        `<path d="M${x} 262V${262 - h}h${w}v${h}z" fill="${c}"/><path d="M${x + w * 0.7} 262V${262 - h}h${w * 0.3}v${h}z" fill="${o}"/>` +
+        Array.from({ length: Math.floor(h / 38) }, (_, j) =>
+          Array.from(
+            { length: Math.floor(w / 34) },
+            (_, i) =>
+              `<path d="M${x + 12 + i * 34} ${274 - h + j * 38}h14v19h-14z" fill="${n ? ((i * 7 + j * 5 + x) % 3 ? '#ffd76a' : '#2a1d55') : '#ffffffb0'}"/>`,
+          ).join(''),
+        ).join('');
+    const c1 = n ? '#4a3790' : '#f2a18c',
+      c2 = n ? '#3d2c7d' : '#dc8270',
+      c3 = n ? '#2f4a8c' : '#6fc3c0',
+      c4 = n ? '#263d78' : '#4fa8a8',
+      w = 360 + L * 45,
+      x = 1130 - w;
+    return `<svg class="scene" viewBox="0 0 1200 320" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><defs><linearGradient id="ci" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path d="M0 0h1200v320H0z" fill="url(#ci)"/>${n ? Array.from({ length: 34 }, (_, i) => `<circle cx="${(i * 197) % 1200}" cy="${(i * 53) % 130}" r="${1 + (i % 3) * 0.6}" fill="#fff"/>`).join('') + '<path d="M628 34a34 34 0 1020 58 38 38 0 01-20-58z" fill="#fff3c4"/>' : `<circle cx="620" cy="${f === 'Morning' ? 72 : 122}" r="38" fill="#fff6cf"/><path d="M330 74q8-22 32-16 14-22 38-6 26-4 26 22zM820 48q8-18 28-12 12-18 32-4 22-2 22 16z" fill="#fff" opacity=".85"/>`}
+${house(380, 120, 150, c3, c4)}${house(500, 150, 206, c1, c2)}${house(650, 110, 132, c3, c4)}${house(1040, 160, 226, c1, c2)}${house(860, 180, 168, c3, c4)}<path d="M0 262h1200v58H0z" fill="${n ? '#241a4d' : '#f7d9a0'}"/><path d="M0 262h1200v7H0z" fill="${n ? '#3b2d70' : '#e3b974'}"/>
 <path d="M${x + 14} 130h${w - 28}v156H${x + 14}z" fill="#ffd23f"/><path d="M${x + w - 60} 130h46v156h-46z" fill="#eeb41f"/><path d="M${x + 30} 152h${w - 60}v78H${x + 30}z" fill="${n ? '#fff1b0' : '#22143f'}"/><path d="M${x + 4} 230h${w - 8}v14H${x + 4}z" fill="#fff"/><path d="M${x + 14} 244h${w - 28}v5H${x + 14}z" fill="#c98a00"/>
 ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) => `<path d="M${x + i * k} 92h${k}v42a${k / 2} 15 0 01-${k} 0z" fill="${i % 2 ? '#fff' : '#ff5a3c'}"/>`).join('')}<path d="M${x} 128h${w}v7H${x}z" fill="#22143f" opacity=".14"/><path d="M${x + w / 2 - 92} 56h184v40H${x + w / 2 - 92}z" fill="#18a999"/><text x="${x + w / 2}" y="84" text-anchor="middle" font-family="Baloo 2,sans-serif" font-weight="800" font-size="25" fill="#fff">${tr('CARDS')}</text></svg>`;
   }
-  V.panel = { t: `<div class="pila"><div class="portada"><div id="pz"></div><div id="px"></div><div id="ph"></div></div><div class="pan cifras" id="pk"></div><div class="pan ptros heroe" id="pn"></div><div class="g2"><div class="pan"><h2>${tr('Latest sales')}</h2><div id="pu"></div></div><div class="pan" id="pc"></div></div><div class="g2 inversa"><div class="pan"><h2>${tr('Records')}</h2><div id="pb"></div></div><div class="pan"><div class="fila entre"><div><h2>${tr('How business is going')}</h2><div class="precio" id="pg1"></div></div><div class="tablas" id="pt"></div></div><div id="gr1"></div></div></div></div>`, p() {
-    const s = S(), N = D.NIVELES[s.nivel - 1], n = D.NIVELES[s.nivel], c = porCobrar(), inv = s.items.reduce((a, i) => a + M.valor(i), 0), f = M.fase(), top = [...M.en('tienda'), ...M.en('vitrina'), ...M.en('inv')].slice(0, 40).sort((a, b) => M.valor(b) - M.valor(a)).slice(0, 4 + Math.min(2, s.local));
-    $('ph').className = f === 'Noche' || f === 'Madrugada' ? 'noche' : ''; pon($('pz'), escena()); pon($('px'), top.map(i => zoom(i)).join(''));
-    pon($('ph'), `<h1>${tr('Day {0}, {1}', s.dia, FASE[f])}</h1><p><b>${N.n}</b>${s.estrellas ? tr(', franchise ×{0}', M.num(1 + .25 * s.estrellas, 2)) : ''}. ${N.d}</p><div class="fila">${bot('ver', 'mercado', tr('Go shopping'), { k: 'rojo2 g' })}${c ? bot('cobraTodo', 0, tr(c === 1 ? 'Claim {0} achievement' : 'Claim {0} achievements', c), { k: 'g' }) : ''}</div>`);
-    pon($('pn'), n ? `<div><h2>${tr('Next stop: {0}', n.n)}</h2><span>${tr('You need {0}, a net worth of {1} and {2} reputation.', E(n.c), E(n.neto), M.num(n.r))}</span></div>${bot('ver', 'mejoras', tr('See upgrades'))}` : `<div><h2>${tr('You\'re the king of cardboard')}</h2><span>${tr('What\'s left: the album, the rare achievements and a franchise.')}</span></div>${bot('ver', 'coleccion', tr('Open the album'))}`);
-    pon($('pk'), [[tr('Cash'), E(s.dinero)], [tr('In cards'), E(inv)], [tr('In the wallet'), E(s.monedero)], [tr('Profit'), sg(s.stats.benef)]].map(([a, b]) => `<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join(''));
-    pon($('pt'), [[12, '1 min'], [60, '5 min'], [180, '15 min'], [360, '30 min']].map(([k, t]) => bot('graf', k, t, { k: 'ch' + (F.graf === k ? ' on' : '') })).join(''));
-    pon($('pg1'), E(M.neto())); pon($('gr1'), linea(s.neto.slice(-F.graf)));
-    pon($('pc'), `<h2>${tr('Your album')}</h2><div class="precio">${s.codice.length}<small> ${tr('of {0} cards', D.TOTAL)}</small></div><i class="barra accent"><b style="width:${s.codice.length / D.TOTAL * 100}%"></b></i><div class="minis sep">${s.codice.slice(-8).reverse().map(k => suelta({ ed: k >= 5000 ? 1 : 0, c: Math.floor(k % 5000 / 10), v: k % 10 })).join('')}</div><div class="sep">${bot('ver', 'coleccion', tr('Open the album'))}</div>`);
-    pon($('pu'), s.ventas.slice(0, 7).map(v => `<div class="li"><span class="fila"><img src="${sprite(v.c)}" alt="" width="34" height="34" class="px"><span>${M.nombre(v)}${v.nota != null ? ` <b>${nt(v.nota)}</b>` : ''}</span></span><b class="${v.g >= 0 ? 'ver' : 'roj'}">${sg(v.g)}</b></div>`).join('') || `<div class="vacio">${tr('You haven\'t sold anything yet. Everyone starts like this.')}</div>`);
-    pon($('pb'), [[tr('Best sale'), sg(s.stats.mejor), 'ver'], [tr('Worst sale'), sg(s.stats.peor), 'roj'], [tr('Purchases'), M.num(s.stats.compras)], [tr('Sales'), M.num(s.stats.ventas)], [tr('Fees'), E(s.stats.comisiones), 'roj']].map(([a, b, k]) => `<div class="li"><span>${a}</span><b class="${k || ''}">${b}</b></div>`).join(''));
-  } };
+  V.home = {
+    t: `<div class="stack"><div class="hero"><div id="pz"></div><div id="px"></div><div id="ph"></div></div><div class="panel figures" id="packArt"></div><div class="panel goalBox split" id="pn"></div><div class="g2"><div class="panel"><h2>${tr('Latest sales')}</h2><div id="pu"></div></div><div class="panel" id="pc"></div></div><div class="g2 mirrored"><div class="panel"><h2>${tr('Records')}</h2><div id="pb"></div></div><div class="panel"><div class="row spread"><div><h2>${tr('How business is going')}</h2><div class="price" id="pg1"></div></div><div class="tabs" id="pt"></div></div><div id="gr1"></div></div></div></div>`,
+    p() {
+      const s = S(),
+        N = D.LEVELS[s.level - 1],
+        n = D.LEVELS[s.level],
+        c = unclaimedCount(),
+        inv = s.items.reduce((a, i) => a + M.value(i), 0),
+        f = M.phase(),
+        top = [...M.itemsIn('shop'), ...M.itemsIn('showcase'), ...M.itemsIn('inv')]
+          .slice(0, 40)
+          .sort((a, b) => M.value(b) - M.value(a))
+          .slice(0, 4 + Math.min(2, s.premises));
+      $('ph').className = f === 'Evening' || f === 'SmallHours' ? 'night' : '';
+      put($('pz'), sceneSvg());
+      put($('px'), top.map(i => zoomable(i)).join(''));
+      put(
+        $('ph'),
+        `<h1>${tr('Day {0}, {1}', s.day, PHASE_NAMES[f])}</h1><p><b>${N.n}</b>${s.stars ? tr(', franchise ×{0}', M.num(1 + 0.25 * s.stars, 2)) : ''}. ${N.d}</p><div class="row">${button('show', 'market', tr('Go shopping'), { k: 'brand g' })}${c ? button('claimAll', 0, tr(c === 1 ? 'Claim {0} achievement' : 'Claim {0} achievements', c), { k: 'g' }) : ''}</div>`,
+      );
+      put(
+        $('pn'),
+        n
+          ? `<div><h2>${tr('Next stop: {0}', n.n)}</h2><span>${tr('You need {0}, a net worth of {1} and {2} reputation.', E(n.c), E(n.netWorth), M.num(n.r))}</span></div>${button('show', 'upgradeShop', tr('See upgrades'))}`
+          : `<div><h2>${tr("You're the king of cardboard")}</h2><span>${tr("What's left: the album, the rare achievements and a franchise.")}</span></div>${button('show', 'collection', tr('Open the album'))}`,
+      );
+      put(
+        $('packArt'),
+        [
+          [tr('Cash'), E(s.money)],
+          [tr('In cards'), E(inv)],
+          [tr('In the wallet'), E(s.wallet)],
+          [tr('Profit'), sg(s.stats.profit)],
+        ]
+          .map(([a, b]) => `<div class="kpi"><small>${a}</small><b>${b}</b></div>`)
+          .join(''),
+      );
+      put(
+        $('pt'),
+        [
+          [12, '1 min'],
+          [60, '5 min'],
+          [180, '15 min'],
+          [360, '30 min'],
+        ]
+          .map(([k, t]) => button('chart', k, t, { k: 'ch' + (F.chart === k ? ' on' : '') }))
+          .join(''),
+      );
+      put($('pg1'), E(M.netWorth()));
+      put($('gr1'), lineChart(s.worthHistory.slice(-F.chart)));
+      put(
+        $('pc'),
+        `<h2>${tr('Your album')}</h2><div class="price">${s.album.length}<small> ${tr('of {0} cards', D.TOTAL)}</small></div><i class="bar accent"><b style="width:${(s.album.length / D.TOTAL) * 100}%"></b></i><div class="minis gap">${s.album
+          .slice(-8)
+          .reverse()
+          .map(k => rawCard({ ed: k >= 5000 ? 1 : 0, c: Math.floor((k % 5000) / 10), v: k % 10 }))
+          .join('')}</div><div class="gap">${button('show', 'collection', tr('Open the album'))}</div>`,
+      );
+      put(
+        $('pu'),
+        s.recentSales
+          .slice(0, 7)
+          .map(
+            v =>
+              `<div class="li"><span class="row"><img src="${sprite(v.c)}" alt="" width="34" height="34" class="px"><span>${M.name(v)}${v.grade != null ? ` <b>${gradeShort(v.grade)}</b>` : ''}</span></span><b class="${v.g >= 0 ? 'good' : 'bad'}">${sg(v.g)}</b></div>`,
+          )
+          .join('') || `<div class="empty">${tr("You haven't sold anything yet. Everyone starts like this.")}</div>`,
+      );
+      put(
+        $('pb'),
+        [
+          [tr('Best sale'), sg(s.stats.bestSale), 'good'],
+          [tr('Worst sale'), sg(s.stats.worstSale), 'bad'],
+          [tr('Purchases'), M.num(s.stats.purchases)],
+          [tr('Sales'), M.num(s.stats.sales)],
+          [tr('Fees'), E(s.stats.feesPaid), 'bad'],
+        ]
+          .map(([a, b, k]) => `<div class="li"><span>${a}</span><b class="${k || ''}">${b}</b></div>`)
+          .join(''),
+      );
+    },
+  };
 
-  const TIPOS = [['todo', tr('All')], ['suelta', tr('Raw')], ['slab', tr('Graded')], ['lotes', tr('Lots')]], ORD = [['nuevo', tr('New##plural')], ['barato', tr('Cheapest')], ['caro', tr('Priciest')]];
-  const riesgo = a => M.tiene('uv') ? `${tr('Fake risk:')} <b class="${a.riesgo > 30 ? 'roj' : a.riesgo > 9 ? 'ort' : 'ver'}">${pct(a.riesgo / 100)}</b>` : tr('Fake risk: ?');
-  const rangoTx = a => { if (!M.tiene('filtros')) return '?'; const r = a.it ? M.rango(a.it) : a.rango; return `${E(r[0])} – ${E(r[1])}`; };
-  const nuevaEn = a => M.tiene('codice') && (a.it ? !M.enCodice(a.it) : false);
-  function filtrados() {
-    const q = F.q.toLowerCase(), l = S().anuncios.filter(a => (F.mk < 0 || a.k === F.mk) && (F.tipo === 'todo' || F.tipo === 'suelta' && a.tipo === 'raw' || F.tipo === 'slab' && (a.tipo === 'slab' || a.tipo === 'bolsa') || F.tipo === 'lotes' && a.its && a.tipo !== 'bolsa') && (!q || (a.tit + ' ' + a.por + ' ' + (a.it ? M.nombre(a.it) + ' ' + rareza(a.it) + ' ' + D.CR[a.it.c].tn + ' ' + D.COLECCIONES[D.CR[a.it.c].set].n : D.LOTES[a.tipo].n)).toLowerCase().includes(q)));
-    return F.orden === 'barato' ? l.sort((a, b) => a.pide - b.pide) : F.orden === 'caro' ? l.sort((a, b) => b.pide - a.pide) : l;
+  const TYPES = [
+      ['all', tr('All')],
+      ['rawCard', tr('Raw')],
+      ['slab', tr('Graded')],
+      ['lots', tr('Lots')],
+    ],
+    SORTS = [
+      ['newest', tr('New##plural')],
+      ['cheapest', tr('Cheapest')],
+      ['priciest', tr('Priciest')],
+    ];
+  const risk = a =>
+    M.has('uv')
+      ? `${tr('Fake risk:')} <b class="${a.risk > 30 ? 'bad' : a.risk > 9 ? 'mark' : 'good'}">${pct(a.risk / 100)}</b>`
+      : tr('Fake risk: ?');
+  const rangeText = a => {
+    if (!M.has('filters')) return '?';
+    const r = a.it ? M.range(a.it) : a.range;
+    return `${E(r[0])} – ${E(r[1])}`;
+  };
+  const missingFromAlbum = a => M.has('album') && (a.it ? !M.inAlbum(a.it) : false);
+  function filteredListings() {
+    const q = F.q.toLowerCase(),
+      l = S().listings.filter(
+        a =>
+          (F.mk < 0 || a.k === F.mk) &&
+          (F.type === 'all' ||
+            (F.type === 'rawCard' && a.type === 'raw') ||
+            (F.type === 'slab' && (a.type === 'slab' || a.type === 'bag')) ||
+            (F.type === 'lots' && a.its && a.type !== 'bag')) &&
+          (!q ||
+            (
+              a.title +
+              ' ' +
+              a.sellerName +
+              ' ' +
+              (a.it
+                ? M.name(a.it) + ' ' + rarity(a.it) + ' ' + D.CR[a.it.c].tn + ' ' + D.SETS[D.CR[a.it.c].set].n
+                : D.LOT_TYPES[a.type].n)
+            )
+              .toLowerCase()
+              .includes(q)),
+      );
+    return F.sortBy === 'cheapest'
+      ? l.sort((a, b) => a.ask - b.ask)
+      : F.sortBy === 'priciest'
+        ? l.sort((a, b) => b.ask - a.ask)
+        : l;
   }
-  const anHtml = a => { const m = D.MERCADOS[a.k], i = a.it; return `<div class="manta" style="--c:${m.col}">${a.ganga ? `<span class="chapa">${tr('Bargain')}</span>` : ''}<button class="clic" data-action="ver1" data-id="${a.id}" aria-label="${tr('View {0}', esc(a.tit))}">${i ? carta(i) : loteCard(a)}</button></div><div class="tx"><small class="de"><i style="background:${m.col}"></i>${m.n}, @${a.por}</small><h3>${a.tit}</h3><small>${i ? `<b>${rareza(i)}</b>, ${i.nota == null ? estado(i).toLowerCase() : tr('graded')}` : D.LOTES[a.tipo].n}${nuevaEn(a) ? `, <b class="ver">${tr('missing')}</b>` : ''}</small><div class="tarj"><span class="precio">${E(a.pide)}</span>${a.antes ? `<s>${E(a.antes)}</s>` : ''}</div><small>${tr('Estimate')} <b>${rangoTx(a)}</b><br>${riesgo(a)}</small><div class="acc">${bot('ver1', a.id, tr('Look'), { k: 'liso' })}${bot('comprar', a.id, tr('Buy'), { c: a.pide })}</div></div>`; };
-  const reloj = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-  V.mercado = { t: `<div class="tit"><div><h1 id="mt"></h1><p id="ms"></p></div><div class="giro"><div id="gt"></div><i class="barra"><b id="gb"></b></i></div><button class="b g" data-action="refrescar" id="rf"></button></div><div class="puestos" id="fm"></div><div class="barraf"><div class="tablas" id="ff"></div><div class="tablas" id="fo"></div><div id="fp"></div></div><div class="rej" id="feed"></div><div id="fv"></div>`, p() {
-    const s = S(), l = filtrados(), n = k => s.anuncios.filter(a => a.k === k).length;
-    pon($('fm'), `<button class="${F.mk < 0 ? 'on' : ''}" data-action="fmk" data-id="-1"><b>${tr('All##markets')}</b><small>${s.anuncios.length}</small></button>` + D.MERCADOS.map((m, k) => `<button class="${F.mk === k ? 'on' : ''}" style="--c:${m.col}" data-action="fmk" data-id="${k}" ${M.abierto(k) ? '' : 'disabled'}><b>${m.n}</b><small>${M.abierto(k) ? n(k) : `${m.rep} rep`}</small></button>`).join(''));
-    pon($('ff'), TIPOS.map(([k, t]) => bot('ftipo', k, t, { k: 'ch' + (F.tipo === k ? ' on' : '') })).join('')); pon($('fo'), ORD.map(([k, t]) => bot('ford', k, t, { k: 'ch' + (F.orden === k ? ' on' : '') })).join(''));
-    const sin = [['filtros', tr('filters')], ['uv', tr('lamp')], ['lupa', tr('magnifying glass')]].filter(x => !M.tiene(x[0])).map(x => x[1]); pon($('fp'), sin.length ? `<small>${tr('You could use: {0}', sin.join(', '))}</small>` : '');
-    pon($('mt'), F.q ? tr('Results for “{0}”', esc(F.q)) : F.mk < 0 ? tr('Street market') : D.MERCADOS[F.mk].n); const g = s.anuncios.filter(a => a.ganga).length; pon($('ms'), `${tr(l.length === 1 ? '{0} listing' : '{0} listings', l.length)}${g ? `, <b class="ort">${tr(g === 1 ? '{0} bargain in sight' : '{0} bargains in sight', g)}</b>` : ''}${F.q ? ` <button class="txt" data-action="quitaQ">${tr('Clear search')}</button>` : ''}`);
-    const mano = M.aMano(), t = Math.ceil(s.rot); pon($('gt'), t > 0 ? `<b>${tr('New stock in {0}', reloj(t))}</b><small>${tr('While you\'re here, it waits until you leave')}</small>` : `<b>${tr('New stock is waiting')}</b><small>${tr('It will rotate as soon as you leave.')}</small>`); $('gb').style.width = (1 - s.rot / M.ROTA) * 100 + '%';
-    pon($('rf'), !mano ? tr('Manual rotation: get the Whistle') : s.refresco > 0 ? tr('Rotate again in {0}s', Math.ceil(s.refresco)) : tr('Rotate now')); $('rf').disabled = !mano || s.refresco > 0;
-    sinc($('feed'), l, a => a.id, anHtml, a => 'an' + (a.ganga ? ' ganga' : ''));
-    pon($('fv'), l.length ? '' : `<div class="vacio pan">${tr('Nothing with those filters. Change them or come back after the market rotates.')}</div>`);
-  } };
-  V.ofertas = { t: `<div class="tit"><div><h1>${tr('Daily deals')}</h1><p>${tr('Four checked, authentic, discounted cards. New ones every morning.')}</p></div><b id="od"></b></div><div class="rej" id="ol"></div>`, p() { const s = S(); pon($('od'), tr('Refreshes in {0}m {1}s', Math.floor((M.DIA - s.hora) / 60), Math.floor((M.DIA - s.hora) % 60))); sinc($('ol'), s.ofertasDia, d => d.id, d => `<div class="manta" style="--c:#ff5a3c"><span class="chapa">−${pct(1 - d.pide / d.antes)}</span>${zoom(d.it)}</div><div class="tx"><h3>${M.nombre(d.it)}</h3><small><b>${rareza(d.it)}</b>, ${d.it.nota != null ? M.notaTxt(d.it) : estado(d.it).toLowerCase()}</small><div class="tarj"><span class="precio">${E(d.pide)}</span><s>${E(d.antes)}</s></div><small>${tr('Worth')} <b>${E(M.valor(d.it))}</b><br><b class="ver">${tr('Authenticity guaranteed')}</b></small><div class="acc">${bot('deal', d.id, tr('Buy'), { c: d.pide })}</div></div>`, 'an'); if (!s.ofertasDia.length) pon($('ol'), ''); } };
-  const URR = `<svg viewBox="0 0 96 84" aria-hidden="true"><path d="M58 60L95 74l-3 7-40-8z" fill="#17336b"/><path d="M58 58l34 10-2 5-36-6z" fill="#2f63c4"/><path d="M20 84q-4-34 24-40 28 4 28 40z" fill="#12141c"/><path d="M27 84q0-24 17-26 17 2 17 26z" fill="#f4f6fb"/><path d="M58 50q18 10 12 34h-9q6-18-3-34z" fill="#24509f"/><path d="M61 56q7 8 6 18l-5 1q1-10-1-19z" fill="#fff"/><path d="M22 30Q22 6 45 6t23 24q0 20-23 20T22 30z" fill="#1b1e2a"/><path d="M50 7q18 3 18 23 0 14-12 18 8-20-6-41z" fill="#2a3350"/><circle cx="37" cy="25" r="6" fill="#fff"/><circle cx="56" cy="25" r="6" fill="#fff"/><circle cx="38" cy="26" r="3"/><circle cx="55" cy="26" r="3"/><path d="M29 17l14 5M64 17l-14 5" stroke="#07080c" stroke-width="3.4" stroke-linecap="round"/><path d="M39 31q8-4 15 0L36 58q-1-16 3-27z" fill="#3a3f4f"/><path d="M39 31q8-4 15 0L42 48q-3-9-3-17z" fill="#5c6376"/><circle cx="56" cy="25" r="8.6" fill="none" stroke="#f5ab00" stroke-width="2.2"/><path d="M64 29q7 14-1 27" stroke="#f5ab00" stroke-width="1.6" fill="none"/><circle cx="35" cy="59" r="5" fill="#ffc83d"/><path d="M33 57h4" stroke="#fff3c4" stroke-width="1.6"/></svg>`;
-  V.subastas = { t: `<div class="tit"><div><h1>${tr('The Magpie')}</h1><p>${tr('Fast auctions. Watch who sweats, wait for your moment and don\'t feed the magpie.')}</p></div></div><div class="foso"><div class="pan lts"><h3>${tr('Live lots')} <span id="ln"></span></h3><div class="lw" id="ll"></div></div><div class="pan pit" id="pit"><div class="top"><div id="lc"></div><div class="crece" id="li"></div><div class="urraca"><p id="lu"></p>${URR}</div></div><div class="pj"><div id="lp"></div><div><small>${tr('Closes in')}</small><div class="mg" id="lt"></div></div></div><h4 class="cab4">${tr('In the pit')}</h4><div id="lr"></div><h4 class="cab4">${tr('Bids')}</h4><div class="pujas" id="lf"></div><div class="dos" style="grid-template-columns:2fr 1fr" id="lb"></div><div class="fila sep"><label class="fila su">${tr('Jump bid')} <input id="salto" inputmode="numeric" size="8" placeholder="${tr('amount')}"></label>${bot('salto', 0, tr('Jump'), { k: 'ch' })}<small>${tr('A big jump scares off the sweating ones.')}</small></div><div class="fila sep" id="ltope"><label class="fila su">${tr('Proxy ceiling')} <input id="tope" inputmode="numeric" size="8" placeholder="${tr('maximum')}"></label>${bot('tope', 0, tr('Set'), { k: 'ch' })}<small id="lto"></small></div><p class="su sep" id="lx"></p></div><div class="pan vacio" id="pv">${tr('The Magpie is looking for stock. Back in a few seconds.')}</div></div>`, p() {
-    const s = S(); let l = s.lotes.find(x => x.id === F.lsel); if (!l && s.lotes[0]) { l = s.lotes[0]; F.lsel = l.id; } pon($('ln'), s.lotes.length); $('pit').hidden = !l; $('pv').hidden = !!l;
-    sinc($('ll'), s.lotes, x => x.id, x => `<button class="lt ${x.id === F.lsel ? 'on' : ''}" data-action="lsel" data-id="${x.id}">${carta(x.it)}<span><b>${M.nombre(x.it)}</b><small>${rareza(x.it)}</small><br><b>${E(x.precio)}</b></span><span>${tr('{0}s', Math.max(0, Math.ceil(x.t)))}<br><small class="${x.lider === 'tu' ? 'ver' : ''}">${x.lider === 'tu' ? tr('Winning') : tr('Open')}</small></span></button>`); if (!l) return;
-    const tu = l.lider === 'tu', m = M.minPuja(l); pon($('lc'), zoom(l.it)); pon($('li'), `<h2>${M.nombre(l.it)}</h2><span class="su">${rareza(l.it)}, ${l.it.nota != null ? M.notaTxt(l.it) : estado(l.it)}</span><p class="sep">${tr('Est. value')} <b class="ver">${E(l.val)}</b><br><small>${tr('{0} watching, {1} with a paddle up', l.mira, l.riv.filter(r => r.st !== 'fuera').length)}<br>${tr('Authenticity: {0}', M.tiene('uv') ? l.sos ? `<b class="roj">${tr('suspicious')}</b>` : `<b class="ver">${tr('looks clean')}</b>` : tr('you need the lamp'))}</small></p>`);
-    pon($('lu'), l.dice); pon($('lp'), `<small>${tr(l.n === 1 ? 'Highest bid, {0} bid' : 'Highest bid, {0} bids', l.n || 0)}</small><div class="mg ${tu ? 'ver' : ''}">${E(l.precio)}</div><b class="${tu ? 'ver' : 'roj'}">${tu ? tr('It\'s yours') : l.lider ? tr('{0} has it', l.lider) : tr('Starting price')}</b>`); pon($('lt'), `0:${String(Math.max(0, Math.ceil(l.t))).padStart(2, '0')}`);
-    pon($('lr'), l.riv.map(r => `<span class="riv ${r.n === l.lider ? 'lider' : r.st}">${r.n}, ${r.n === l.lider ? tr('winning') : { dentro: tr('lurking'), sudando: tr('sweating'), fuera: tr('out') }[r.st]}</span>`).join('')); pon($('lf'), l.pujas.map(p => `<div class="li ${p.q === 'tu' ? 'tu' : ''}"><span>${p.q === 'tu' ? tr('You') : p.q}</span><b>${E(p.p)}</b></div>`).join('') || `<div class="vacio">${tr('Nobody dares yet.')}</div>`);
-    pon($('lb'), (tu ? `<button class="b g" disabled>${tr('You\'re winning. Hold on.')}</button>` : bot('pujar', l.id, tr('Bid {0}', E(m)), { k: 'rojo2 g', c: m })) + bot('ya', l.id, tr('Buy out {0}', E(l.ya)), { k: 'oro g', c: l.ya - (tu ? l.precio : 0) })); $('ltope').hidden = !M.tiene('autopuja'); pon($('lto'), l.tope ? tr('Active ceiling: {0}', E(l.tope)) : tr('Defends your bid while you look away.'));
-    const g = l.val - (tu ? l.precio : m); pon($('lx'), `${tr('Win now and you\'re')} <b class="${g >= 0 ? 'ver' : 'roj'}">${tr(g >= 0 ? '{0} under' : '{0} over', E(Math.abs(g)))}</b> ${tr('its value.')}`);
-  } };
-  V.tendencias = { t: `<div class="tit"><div><h1>${tr('Trends##title')}</h1><p>${tr('Prices breathe. Buy the dip and don\'t sell with sweaty hands.')}</p></div></div><div class="g2"><div class="pan"><h2>${tr('Biggest movers')}</h2><div id="tm"></div></div><div class="pila" style="align-content:start"><div class="pan" id="te"></div><div class="pan"><h2>${tr('News')}</h2><div id="tn"></div></div></div></div><div class="pan sep"><h2>${tr('Your cards, up and down')}</h2><div id="ty"></div></div>`, p() {
-    const s = S(), l = D.CR.map(c => [c, cambio(c.id)]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 14), f = c => `<div class="li"><span class="fila"><img src="${sprite(c.id)}" width="34" height="34" style="image-rendering:pixelated" alt=""><span><b>${c.n}</b><br><small>${D.COLECCIONES[c.set].n}, ${etiq(c.tags)}</small></span></span><span class="fila"><span class="${cambio(c.id) >= 0 ? 'ver' : 'roj'}">${mini(s.hist[c.id])}</span><b style="min-width:62px;text-align:right">${camb(c.id)}</b></span></div>`; pon($('tm'), l.map(x => f(x[0])).join(''));
-    const e = s.evento && D.EVENTOS[s.evento.k]; pon($('te'), `<h2>${tr('Event')}</h2>` + (e ? `<p class="sep"><b class="ort">${e.n}</b><br>${e.t.replace('{s}', D.COLECCIONES[s.evento.set].n)}</p><p class="su">${tr('{0} for {1}s.', e.urraca ? tr('More lots at the Magpie\'s') : tr('Prices ×{0}{1}', M.num(e.m, 2), e.tags.length ? tr(' on {0}', etiq(e.tags)) : ''), Math.ceil(s.evento.t))}</p>` : `<p class="su sep">${tr('Quiet market. It won\'t last.')}</p>`));
-    pon($('tn'), s.noticias.map(n => `<div class="li"><span>${n.t}</span><b class="${n.sube == null ? '' : n.sube ? 'ver' : 'roj'}">${n.sube == null ? '' : n.sube ? tr('Up') : tr('Down')}</b></div>`).join(''));
-    const mias = [...new Set(s.items.map(i => i.c))].sort((a, b) => cambio(b) - cambio(a)), z = mias.length > 8 ? [...mias.slice(0, 4), ...mias.slice(-4)] : mias; pon($('ty'), z.map(c => f(D.CR[c])).join('') || `<div class="vacio">${tr('You don\'t have any cards yet.')}</div>`);
-  } };
+  const listingHtml = a => {
+    const m = D.MARKETS[a.k],
+      i = a.it;
+    return `<div class="tray" style="--c:${m.col}">${a.bargain ? `<span class="flag">${tr('Bargain')}</span>` : ''}<button class="zoomable" data-action="viewListing" data-id="${a.id}" aria-label="${tr('View {0}', esc(a.title))}">${i ? card(i) : lotCard(a)}</button></div><div class="listingBody"><small class="origin"><i style="background:${m.col}"></i>${m.n}, @${a.sellerName}</small><h3>${a.title}</h3><small>${i ? `<b>${rarity(i)}</b>, ${i.grade == null ? conditionOf(i).toLowerCase() : tr('graded')}` : D.LOT_TYPES[a.type].n}${missingFromAlbum(a) ? `, <b class="good">${tr('missing')}</b>` : ''}</small><div class="priceLine"><span class="price">${E(a.ask)}</span>${a.before ? `<s>${E(a.before)}</s>` : ''}</div><small>${tr('Estimate')} <b>${rangeText(a)}</b><br>${risk(a)}</small><div class="acc">${button('viewListing', a.id, tr('Look'), { k: 'quiet' })}${button('buy', a.id, tr('Buy'), { c: a.ask })}</div></div>`;
+  };
+  const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  V.market = {
+    t: `<div class="title"><div><h1 id="mt"></h1><p id="ms"></p></div><div class="rotationInfo"><div id="gt"></div><i class="bar"><b id="gb"></b></i></div><button class="b g" data-action="rotateNow" id="rf"></button></div><div class="stalls" id="fm"></div><div class="filterBar"><div class="tabs" id="ff"></div><div class="tabs" id="fo"></div><div id="fp"></div></div><div class="cardGrid" id="feed"></div><div id="fv"></div>`,
+    p() {
+      const s = S(),
+        l = filteredListings(),
+        n = k => s.listings.filter(a => a.k === k).length;
+      put(
+        $('fm'),
+        `<button class="${F.mk < 0 ? 'on' : ''}" data-action="filterMarket" data-id="-1"><b>${tr('All##markets')}</b><small>${s.listings.length}</small></button>` +
+          D.MARKETS.map(
+            (m, k) =>
+              `<button class="${F.mk === k ? 'on' : ''}" style="--c:${m.col}" data-action="filterMarket" data-id="${k}" ${M.isMarketOpen(k) ? '' : 'disabled'}><b>${m.n}</b><small>${M.isMarketOpen(k) ? n(k) : `${m.rep} rep`}</small></button>`,
+          ).join(''),
+      );
+      put(
+        $('ff'),
+        TYPES.map(([k, t]) => button('filterType', k, t, { k: 'ch' + (F.type === k ? ' on' : '') })).join(''),
+      );
+      put(
+        $('fo'),
+        SORTS.map(([k, t]) => button('sortListings', k, t, { k: 'ch' + (F.sortBy === k ? ' on' : '') })).join(''),
+      );
+      const lacking = [
+        ['filters', tr('filters')],
+        ['uv', tr('lamp')],
+        ['magnifier', tr('magnifying glass')],
+      ]
+        .filter(x => !M.has(x[0]))
+        .map(x => x[1]);
+      put($('fp'), lacking.length ? `<small>${tr('You could use: {0}', lacking.join(', '))}</small>` : '');
+      put($('mt'), F.q ? tr('Results for “{0}”', esc(F.q)) : F.mk < 0 ? tr('Street market') : D.MARKETS[F.mk].n);
+      const g = s.listings.filter(a => a.bargain).length;
+      put(
+        $('ms'),
+        `${tr(l.length === 1 ? '{0} listing' : '{0} listings', l.length)}${g ? `, <b class="mark">${tr(g === 1 ? '{0} bargain in sight' : '{0} bargains in sight', g)}</b>` : ''}${F.q ? ` <button class="txt" data-action="clearSearch">${tr('Clear search')}</button>` : ''}`,
+      );
+      const manual = M.manualRotation(),
+        t = Math.ceil(s.rotation);
+      put(
+        $('gt'),
+        t > 0
+          ? `<b>${tr('New stock in {0}', clock(t))}</b><small>${tr("While you're here, it waits until you leave")}</small>`
+          : `<b>${tr('New stock is waiting')}</b><small>${tr('It will rotate as soon as you leave.')}</small>`,
+      );
+      $('gb').style.width = (1 - s.rotation / M.ROTATION_SECONDS) * 100 + '%';
+      put(
+        $('rf'),
+        !manual
+          ? tr('Manual rotation: get the Whistle')
+          : s.cooldown > 0
+            ? tr('Rotate again in {0}s', Math.ceil(s.cooldown))
+            : tr('Rotate now'),
+      );
+      $('rf').disabled = !manual || s.cooldown > 0;
+      syncList(
+        $('feed'),
+        l,
+        a => a.id,
+        listingHtml,
+        a => 'listing' + (a.bargain ? ' bargain' : ''),
+      );
+      put(
+        $('fv'),
+        l.length
+          ? ''
+          : `<div class="empty panel">${tr('Nothing with those filters. Change them or come back after the market rotates.')}</div>`,
+      );
+    },
+  };
+  V.deals = {
+    t: `<div class="title"><div><h1>${tr('Daily deals')}</h1><p>${tr('Four checked, authentic, discounted cards. New ones every morning.')}</p></div><b id="od"></b></div><div class="cardGrid" id="ol"></div>`,
+    p() {
+      const s = S();
+      put(
+        $('od'),
+        tr(
+          'Refreshes in {0}m {1}s',
+          Math.floor((M.DAY_LENGTH - s.time) / 60),
+          Math.floor((M.DAY_LENGTH - s.time) % 60),
+        ),
+      );
+      syncList(
+        $('ol'),
+        s.dailyDeals,
+        d => d.id,
+        d =>
+          `<div class="tray" style="--c:#ff5a3c"><span class="flag">−${pct(1 - d.ask / d.before)}</span>${zoomable(d.it)}</div><div class="listingBody"><h3>${M.name(d.it)}</h3><small><b>${rarity(d.it)}</b>, ${d.it.grade != null ? M.gradeText(d.it) : conditionOf(d.it).toLowerCase()}</small><div class="priceLine"><span class="price">${E(d.ask)}</span><s>${E(d.before)}</s></div><small>${tr('Worth')} <b>${E(M.value(d.it))}</b><br><b class="good">${tr('Authenticity guaranteed')}</b></small><div class="acc">${button('deal', d.id, tr('Buy'), { c: d.ask })}</div></div>`,
+        'listing',
+      );
+      if (!s.dailyDeals.length) put($('ol'), '');
+    },
+  };
+  const MAGPIE_ART = `<svg viewBox="0 0 96 84" aria-hidden="true"><path d="M58 60L95 74l-3 7-40-8z" fill="#17336b"/><path d="M58 58l34 10-2 5-36-6z" fill="#2f63c4"/><path d="M20 84q-4-34 24-40 28 4 28 40z" fill="#12141c"/><path d="M27 84q0-24 17-26 17 2 17 26z" fill="#f4f6fb"/><path d="M58 50q18 10 12 34h-9q6-18-3-34z" fill="#24509f"/><path d="M61 56q7 8 6 18l-5 1q1-10-1-19z" fill="#fff"/><path d="M22 30Q22 6 45 6t23 24q0 20-23 20T22 30z" fill="#1b1e2a"/><path d="M50 7q18 3 18 23 0 14-12 18 8-20-6-41z" fill="#2a3350"/><circle cx="37" cy="25" r="6" fill="#fff"/><circle cx="56" cy="25" r="6" fill="#fff"/><circle cx="38" cy="26" r="3"/><circle cx="55" cy="26" r="3"/><path d="M29 17l14 5M64 17l-14 5" stroke="#07080c" stroke-width="3.4" stroke-linecap="round"/><path d="M39 31q8-4 15 0L36 58q-1-16 3-27z" fill="#3a3f4f"/><path d="M39 31q8-4 15 0L42 48q-3-9-3-17z" fill="#5c6376"/><circle cx="56" cy="25" r="8.6" fill="none" stroke="#f5ab00" stroke-width="2.2"/><path d="M64 29q7 14-1 27" stroke="#f5ab00" stroke-width="1.6" fill="none"/><circle cx="35" cy="59" r="5" fill="#ffc83d"/><path d="M33 57h4" stroke="#fff3c4" stroke-width="1.6"/></svg>`;
+  V.auctions = {
+    t: `<div class="title"><div><h1>${tr('The Magpie')}</h1><p>${tr("Fast auctions. Watch who sweats, wait for your moment and don't feed the magpie.")}</p></div></div><div class="pitGrid"><div class="panel lotList"><h3>${tr('Live lots')} <span id="ln"></span></h3><div class="lotWrap" id="ll"></div></div><div class="panel pit" id="pit"><div class="top"><div id="lc"></div><div class="grow" id="li"></div><div class="magpie"><p id="lu"></p>${MAGPIE_ART}</div></div><div class="bidSummary"><div id="lp"></div><div><small>${tr('Closes in')}</small><div class="bigNumber" id="lotRow"></div></div></div><h4 class="subhead">${tr('In the pit')}</h4><div id="lr"></div><h4 class="subhead">${tr('Bids')}</h4><div class="bids" id="lf"></div><div class="twoCols" style="grid-template-columns:2fr 1fr" id="lb"></div><div class="row gap"><label class="row soft">${tr('Jump bid')} <input id="jump" inputmode="numeric" size="8" placeholder="${tr('amount')}"></label>${button('jump', 0, tr('Jump'), { k: 'ch' })}<small>${tr('A big jump scares off the sweating ones.')}</small></div><div class="row gap" id="ltope"><label class="row soft">${tr('Proxy ceiling')} <input id="ceiling" inputmode="numeric" size="8" placeholder="${tr('maximum')}"></label>${button('ceiling', 0, tr('Set'), { k: 'ch' })}<small id="lto"></small></div><p class="soft gap" id="lx"></p></div><div class="panel empty" id="pv">${tr('The Magpie is looking for stock. Back in a few seconds.')}</div></div>`,
+    p() {
+      const s = S();
+      let l = s.lots.find(x => x.id === F.selectedLot);
+      if (!l && s.lots[0]) {
+        l = s.lots[0];
+        F.selectedLot = l.id;
+      }
+      put($('ln'), s.lots.length);
+      $('pit').hidden = !l;
+      $('pv').hidden = !!l;
+      syncList(
+        $('ll'),
+        s.lots,
+        x => x.id,
+        x =>
+          `<button class="lotRow ${x.id === F.selectedLot ? 'on' : ''}" data-action="selectedLot" data-id="${x.id}">${card(x.it)}<span><b>${M.name(x.it)}</b><small>${rarity(x.it)}</small><br><b>${E(x.price)}</b></span><span>${tr('{0}s', Math.max(0, Math.ceil(x.t)))}<br><small class="${x.leader === 'you' ? 'good' : ''}">${x.leader === 'you' ? tr('Winning') : tr('Open')}</small></span></button>`,
+      );
+      if (!l) return;
+      const you = l.leader === 'you',
+        m = M.minBid(l);
+      put($('lc'), zoomable(l.it));
+      put(
+        $('li'),
+        `<h2>${M.name(l.it)}</h2><span class="soft">${rarity(l.it)}, ${l.it.grade != null ? M.gradeText(l.it) : conditionOf(l.it)}</span><p class="gap">${tr('Est. value')} <b class="good">${E(l.valueThen)}</b><br><small>${tr('{0} watching, {1} with a paddle up', l.watching, l.rivals.filter(r => r.st !== 'out').length)}<br>${tr('Authenticity: {0}', M.has('uv') ? (l.suspicious ? `<b class="bad">${tr('suspicious')}</b>` : `<b class="good">${tr('looks clean')}</b>`) : tr('you need the lamp'))}</small></p>`,
+      );
+      put($('lu'), l.says);
+      put(
+        $('lp'),
+        `<small>${tr(l.n === 1 ? 'Highest bid, {0} bid' : 'Highest bid, {0} bids', l.n || 0)}</small><div class="bigNumber ${you ? 'good' : ''}">${E(l.price)}</div><b class="${you ? 'good' : 'bad'}">${you ? tr("It's yours") : l.leader ? tr('{0} has it', l.leader) : tr('Starting price')}</b>`,
+      );
+      put($('lotRow'), `0:${String(Math.max(0, Math.ceil(l.t))).padStart(2, '0')}`);
+      put(
+        $('lr'),
+        l.rivals
+          .map(
+            r =>
+              `<span class="rivals ${r.n === l.leader ? 'leader' : r.st}">${r.n}, ${r.n === l.leader ? tr('winning') : { lurking: tr('lurking'), sweating: tr('sweating'), out: tr('out') }[r.st]}</span>`,
+          )
+          .join(''),
+      );
+      put(
+        $('lf'),
+        l.bids
+          .map(
+            p =>
+              `<div class="li ${p.q === 'you' ? 'you' : ''}"><span>${p.q === 'you' ? tr('You') : p.q}</span><b>${E(p.p)}</b></div>`,
+          )
+          .join('') || `<div class="empty">${tr('Nobody dares yet.')}</div>`,
+      );
+      put(
+        $('lb'),
+        (you
+          ? `<button class="b g" disabled>${tr("You're winning. Hold on.")}</button>`
+          : button('bidOn', l.id, tr('Bid {0}', E(m)), { k: 'brand g', c: m })) +
+          button('buyOut', l.id, tr('Buy out {0}', E(l.buyout)), { k: 'gold g', c: l.buyout - (you ? l.price : 0) }),
+      );
+      $('ltope').hidden = !M.has('proxyBid');
+      put($('lto'), l.ceiling ? tr('Active ceiling: {0}', E(l.ceiling)) : tr('Defends your bid while you look away.'));
+      const g = l.valueThen - (you ? l.price : m);
+      put(
+        $('lx'),
+        `${tr("Win now and you're")} <b class="${g >= 0 ? 'good' : 'bad'}">${tr(g >= 0 ? '{0} under' : '{0} over', E(Math.abs(g)))}</b> ${tr('its value.')}`,
+      );
+    },
+  };
+  V.trends = {
+    t: `<div class="title"><div><h1>${tr('Trends##title')}</h1><p>${tr("Prices breathe. Buy the dip and don't sell with sweaty hands.")}</p></div></div><div class="g2"><div class="panel"><h2>${tr('Biggest movers')}</h2><div id="tm"></div></div><div class="stack" style="align-content:start"><div class="panel" id="te"></div><div class="panel"><h2>${tr('News')}</h2><div id="tn"></div></div></div></div><div class="panel gap"><h2>${tr('Your cards, up and down')}</h2><div id="ty"></div></div>`,
+    p() {
+      const s = S(),
+        l = D.CR.map(c => [c, priceChange(c.id)])
+          .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+          .slice(0, 14),
+        f = c =>
+          `<div class="li"><span class="row"><img src="${sprite(c.id)}" width="34" height="34" style="image-rendering:pixelated" alt=""><span><b>${c.n}</b><br><small>${D.SETS[c.set].n}, ${tagList(c.tags)}</small></span></span><span class="row"><span class="${priceChange(c.id) >= 0 ? 'good' : 'bad'}">${mini(s.priceHistory[c.id])}</span><b style="min-width:62px;text-align:right">${changeHtml(c.id)}</b></span></div>`;
+      put($('tm'), l.map(x => f(x[0])).join(''));
+      const e = s.event && D.EVENTS[s.event.k];
+      put(
+        $('te'),
+        `<h2>${tr('Event')}</h2>` +
+          (e
+            ? `<p class="gap"><b class="mark">${e.n}</b><br>${e.t.replace('{s}', D.SETS[s.event.set].n)}</p><p class="soft">${tr('{0} for {1}s.', e.magpie ? tr("More lots at the Magpie's") : tr('Prices ×{0}{1}', M.num(e.m, 2), e.tags.length ? tr(' on {0}', tagList(e.tags)) : ''), Math.ceil(s.event.t))}</p>`
+            : `<p class="soft gap">${tr("Quiet market. It won't last.")}</p>`),
+      );
+      put(
+        $('tn'),
+        s.news
+          .map(
+            n =>
+              `<div class="li"><span>${n.t}</span><b class="${n.rising == null ? '' : n.rising ? 'good' : 'bad'}">${n.rising == null ? '' : n.rising ? tr('Up') : tr('Down')}</b></div>`,
+          )
+          .join(''),
+      );
+      const owned = [...new Set(s.items.map(i => i.c))].sort((a, b) => priceChange(b) - priceChange(a)),
+        z = owned.length > 8 ? [...owned.slice(0, 4), ...owned.slice(-4)] : owned;
+      put(
+        $('ty'),
+        z.map(c => f(D.CR[c])).join('') || `<div class="empty">${tr("You don't have any cards yet.")}</div>`,
+      );
+    },
+  };
 
-  const ETI = { venta: tr('Listed'), cert: tr('Being graded'), tienda: tr('In the shop'), vitrina: tr('In the showcase'), equipo: tr('From the team') };
-  function invLista() {
-    const l = S().items.filter(i => i.st !== 'equipo' && (F.inv === 'todo' ? i.st !== 'vitrina' && i.st !== 'tienda' : F.inv === 'suelta' ? i.nota == null && i.st === 'inv' : F.inv === 'slab' ? i.nota != null && i.st === 'inv' : i.st === 'vitrina')), k = { reciente: i => i.id, valor: M.valor, margen: i => M.valor(i) - (i.pagado || 0), rareza: i => D.CR[i.c].r * 1e9 + M.valor(i), estado: i => i.est }[F.iord], q = F.q.toLowerCase();
-    return l.filter(i => !q || M.nombre(i).toLowerCase().includes(q)).sort((a, b) => k(b) - k(a));
+  const PLACE_LABELS = {
+    listed: tr('Listed'),
+    grading: tr('Being graded'),
+    shop: tr('In the shop'),
+    showcase: tr('In the showcase'),
+    team: tr('From the team'),
+  };
+  function inventoryList() {
+    const l = S().items.filter(
+        i =>
+          i.st !== 'team' &&
+          (F.inv === 'all'
+            ? i.st !== 'showcase' && i.st !== 'shop'
+            : F.inv === 'rawCard'
+              ? i.grade == null && i.st === 'inv'
+              : F.inv === 'slab'
+                ? i.grade != null && i.st === 'inv'
+                : i.st === 'showcase'),
+      ),
+      k = {
+        recent: i => i.id,
+        value: M.value,
+        margin: i => M.value(i) - (i.paid || 0),
+        rarity: i => D.CR[i.c].r * 1e9 + M.value(i),
+        conditionOf: i => i.condition,
+      }[F.invSort],
+      q = F.q.toLowerCase();
+    return l.filter(i => !q || M.name(i).toLowerCase().includes(q)).sort((a, b) => k(b) - k(a));
   }
-  const casaTuya = i => { const t = D.CASAS.filter(c => M.tiene(c.mej)), v = M.valor(i); return t.find(c => c.id === 'noble' && v > 90) || t.find(c => c.id === 'rayo') || t[0]; };
-  const itHtml = i => { const v = M.valor(i), g = v - (i.pagado || 0), lib = i.st === 'inv', L = M.tiene('lupa'), c = casaTuya(i); return `<div class="ar1">${zoom(i)}<div class="crece"><h3 style="padding-right:38px">${M.nombre(i)}</h3><small><b>${rareza(i)}</b>, ${i.nota != null ? M.notaTxt(i) : estado(i)}<br>${i.de >= 0 ? tr('From {0}', D.MERCADOS[i.de].n) : { '-1': tr('Daily deal'), '-2': tr('From a pack'), '-3': tr('From the Magpie'), '-4': tr('From the team') }[i.de] || ''}</small><br>${!lib ? `<span class="et2">${ETI[i.st]}</span>` : ''}</div></div><div class="dat">${dd(tr('Paid'), E(i.pagado || 0))}${dd(tr('Value'), E(v), 'azt')}${dd(tr('Margin'), sg(g), g >= 0 ? 'ver' : 'roj')}${dd(tr('Market'), camb(i.c))}${dd(tr('Centring'), L ? cen(i) : '?')}${dd(tr('Lean'), L ? M.lado(i) : '?')}</div><div class="acc">${F.lote ? (lib ? bot('sel', i.id, F.sel.has(i.id) ? tr('Remove from bundle') : tr('Add to bundle'), { k: 'ch' + (F.sel.has(i.id) ? ' oro' : '') }) : '') : lib ? bot('vender', i.id, tr('Sell'), { k: 'ch azul' }) + bot('precio', i.id, tr('Set price'), { k: 'ch oro' }) + (i.nota == null && !i.sabe && c ? bot('certif', i.id, tr('Grade at {0}', c.n), { k: 'ch', c: c.fee + c.envio, x: c.id }) : '') + (S().nivel >= 2 && M.en('tienda').length < D.LOCALES[S().local].h ? bot('exponer', i.id, tr('To the shop'), { k: 'ch' }) : '') + (i.nota != null && M.tiene('recert') ? bot('romper', i.id, tr('Crack capsule'), { k: 'ch' }) : '') : i.st === 'venta' ? bot('quitaAn', i.id, tr('Take down listing'), { k: 'ch' }) : ''}</div>${lib || i.st === 'vitrina' ? `<button class="b cor ${i.st === 'vitrina' ? 'oro' : ''}" data-action="vitrina" data-id="${i.id}" title="${i.st === 'vitrina' ? tr('Take out of the showcase') : tr('Put in the showcase: won\'t be sold and takes no slot')}" aria-label="${tr('Showcase')}">${ico('corona')}</button>` : ''}`; };
-  V.inventario = { t: `<div class="tit"><div><h1>${tr('Inventory')}</h1><p id="iu"></p></div><div class="fila"><div class="tablas" id="i1"></div><div class="tablas" id="i2"></div></div></div><div class="pan mov"><small>${tr('Your market')}</small><div class="pista"><div id="im"></div></div></div><div class="fila" id="ia" style="margin-bottom:14px"></div><div class="inv" id="il"></div><div id="iv"></div>`, p() {
-    const l = invLista(), s = S(); pon($('iu'), tr('{0} of {1} slots. Showcase and shop don\'t count.', M.usados(), M.cap()));
-    pon($('i1'), [['todo', tr('All')], ['suelta', tr('Raw')], ['slab', tr('Graded')], ['vitrina', tr('Showcase')]].map(([k, t]) => bot('finv', k, t, { k: 'ch' + (F.inv === k ? ' on' : '') })).join('')); pon($('i2'), [['reciente', tr('Recent')], ['valor', tr('Value')], ['margen', tr('Margin')], ['rareza', tr('Rarity')], ['estado', tr('Condition')]].map(([k, t]) => bot('fiord', k, t, { k: 'ch' + (F.iord === k ? ' on' : '') })).join(''));
-    const mv = [...new Set(s.items.map(i => i.c))].slice(0, 12).map(c => `<span class="mv">${D.CR[c].n} ${camb(c)}</span>`).join(''); pon($('im'), mv ? mv : `<span class="su">${tr('No cards yet.')}</span>`);
-    const sel = s.items.filter(i => F.sel.has(i.id) && i.st === 'inv'), tot = sel.reduce((a, i) => a + M.valor(i), 0) * .72, bar = M.en('inv').filter(i => M.valor(i) < umbral());
-    pon($('ia'), F.lote ? `<b>${tr('Bundle of {0}: {1}', sel.length, E(tot))}</b>${bot('liquida', 0, tr('Sell bundle now'), { k: 'oro', no: sel.length < 3 })}${bot('selBar', 0, tr('Pick the cheap ones ({0})', bar.length))}${bot('modoLote', 0, tr('Cancel'))}<small>${tr('Sells instantly at 72% of value, no fee.')}</small>` : bot('modoLote', 0, tr('Sell as bundle'), { k: 'oro' }) + bot('todo', 0, tr('List everything')) + `<small>${tr('“List everything” puts all your free cards up for sale at value.')}</small>`);
-    sinc($('il'), l.slice(0, 120), i => i.id, itHtml, i => 'it' + (F.sel.has(i.id) && F.lote ? ' sel' : '')); pon($('iv'), l.length > 120 ? `<p class="vacio">${tr('And {0} more cards. Use the filters.', l.length - 120)}</p>` : l.length ? '' : `<div class="pan vacio">${tr('Nothing here. The market is full of people who don\'t know what they have.')}</div>`);
-  } };
-  const umbral = () => 4 + S().nivel ** 2 * 2;
-  V.online = { t: `<div class="tit"><div><h1>${tr('Online listings')}</h1><p>${tr('Near value, cards sell steadily. Above it, it\'s a lottery.')}</p></div></div><div class="g4" id="o1"></div><div class="inv sep" id="o2"></div><div id="o3"></div><div class="pan sep"><div class="fila entre"><h2>${tr('Awaiting payment')}</h2><small>${tr('Some pay at once, some think it over and some vanish.')}</small></div><div class="pila sep" id="o4"></div></div>`, p() {
-    const s = S(), l = M.en('venta'), c = M.comision(); pon($('o1'), `<div class="pan kpi"><small>${tr('Total sales')}</small><b class="ver">${E(s.stats.ganado)}</b><small>${tr(s.stats.ventas === 1 ? '{0} card' : '{0} cards', M.num(s.stats.ventas))}</small></div><div class="pan kpi"><small>${tr('Listed##amount')}</small><b class="azt">${E(l.reduce((a, i) => a + i.precio, 0))}</b><small>${tr(l.length === 1 ? '{0} listing' : '{0} listings', l.length)}</small></div><div class="pan kpi"><small>${tr('Pending')}</small><b class="ort">${E(s.pagos.reduce((a, p) => a + p.p, 0))}</b><small>${tr('{0} pending', s.pagos.length)}</small></div><div class="pan kpi"><small>${tr('Wallet')}</small><b>${E(s.monedero)}</b><small>${tr('{0} fee:', pct(c, 1))} <span class="roj">−${E(s.monedero * c)}</span></small>${bot('retirar', 0, s.monedero ? tr('Withdraw {0}', E(s.monedero * (1 - c))) : tr('Nothing to withdraw'), { k: 'verde sep', no: !s.monedero })}${M.tiene('retira') ? `<label class="fila sep"><input type="checkbox" id="autor" ${s.autoRetira ? 'checked' : ''}>${tr('Automatic')}</label>` : ''}</div>`);
-    sinc($('o2'), l, i => i.id, i => { const r = i.precio / M.valor(i); return `<div class="ar1">${zoom(i)}<div class="crece"><h3>${M.nombre(i)}</h3><small>${rareza(i)}, ${i.nota != null ? M.notaTxt(i) : estado(i)}</small><p>${tr('You ask')} <b class="ver">${E(i.precio)}</b> <small>${tr('and it\'s worth {0}', E(M.valor(i)))}</small></p><small>${tr('Sells with a')} <b>${pct(M.porMin(r))}</b> ${tr('chance per minute')}</small></div></div><i class="barra"><b></b></i><div class="fila entre"><small class="seg"></small>${bot('quitaAn', i.id, tr('Take down'), { k: 'ch' })}</div>`; }, 'it'); for (const i of l) { const e = $('o2')._m.get(String(i.id)); e.querySelector('.barra b').style.width = i.t / 2.4 + '%'; e.querySelector('.seg').textContent = tr('Expires in {0}s', Math.ceil(i.t)); }
-    pon($('o3'), l.length ? '' : `<div class="pan vacio sep">${tr('You have no active listings. {0}', bot('ver', 'inventario', tr('Go to inventory'), { k: 'azul' }))}</div>`);
-    sinc($('o4'), s.pagos.length ? s.pagos : [{ id: 'v' }], p => p.id, p => p.it ? `${carta(p.it)}<div><b>${M.nombre(p.it)}</b><br><small>${tr('@{0} says it\'s on the way', p.quien)}</small><i class="barra sep"><b></b></i></div><b>${E(p.p)}</b>` : `<span class="su">${tr('Nobody owes you anything.')}</span>`, p => p.it ? 'env' : ''); for (const p of s.pagos) $('o4')._m.get(String(p.id)).querySelector('b[style],.barra b').style.width = p.t / p.t0 * 100 + '%';
-  } };
-  V.tienda = { t: `<div id="t1"></div><div class="tit sep"><h2 id="t2"></h2><div class="fila">${bot('expMej', 0, tr('Fill with the best'), { k: 'azul' })}</div></div><div class="vits" id="t3"></div>`, p() {
-    const s = S(), L = D.LOCALES[s.local], n = D.LOCALES[s.local + 1], l = M.en('tienda'); pon($('t1'), `<div class="pan"><div class="heroe"><div class="fila"><span class="placa2">${ico('tienda')}</span><div><h1>${L.n}</h1><p class="su">${L.d}</p></div></div></div><div class="g4 sep dat2">${dd(tr('On display'), tr('{0} of {1}', l.length, L.h))}${dd(tr('Visits'), tr('{0} per minute', M.num(L.tr * (1 + M.promo()), 1)), 'azt')}${dd(tr('Markup'), '+' + pct(L.m), 'ver')}${dd(tr('Shop sales'), M.num(s.stats.tienda))}</div></div>${n ? `<div class="pan sep heroe"><div><small>${tr('Next premises')}</small><h2>${n.n}</h2><p class="su">${n.d}</p><small>${tr('{0} cases', n.h)} <b class="ver">(+${n.h - L.h})</b>${tr(', {0} visits per minute, +{1} markup', M.num(n.tr, 1), pct(n.m))}</small></div>${bot('local', 0, tr('Move in for {0}', E(n.c)), { k: 'azul', c: n.c })}</div>` : ''}`);
-    const vacias = faltan(L.h); pon($('t2'), tr('On display ({0} of {1})', l.length, L.h)); sinc($('t3'), [...l, ...Array.from({ length: Math.max(0, L.h - l.length) }, (_, j) => ({ id: 'v' + j, n: j }))], i => i.id, i => i.c == null ? hueco(vacias[i.n]) + `<span class="su">${tr('Free slot')}</span>` : `${zoom(i)}<span>${M.nombre(i)}<br><b class="ver">${E(M.valor(i) * (1 + L.m))}</b></span>${bot('descolgar', i.id, tr('Remove'), { k: 'ch' })}`, i => 'vit' + (i.c == null ? ' va' : ''));
-  } };
-  V.equipo = { t: `<div class="tit"><div><h1>${tr('Team')}</h1><p id="e0"></p></div></div><h2>${tr('Hire')}</h2><div class="tiers" id="e1"></div><h2>${tr('Staff')}</h2><div class="inv sep" id="e2"></div><div class="pan sep"><h2>${tr('Buying and grading rules')}</h2><div class="g3 sep"><label>${tr('Pay at most')} <b id="r1"></b> ${tr('of value')}<input type="range" id="reg-max" min="40" max="100" step="5"></label><label>${tr('Spend per card up to')} <b id="r2"></b> ${tr('of cash')}<input type="range" id="reg-tope" min="5" max="60" step="5"></label><label>${tr('Minimum rarity')}<br><select id="reg-minR">${D.RAREZAS.map((r, i) => `<option value="${i}">${r.n}</option>`).join('')}</select></label><label>${tr('The appraiser sends cards worth over')}<br><input id="reg-certMin" inputmode="numeric" size="8"></label><label>${tr('Preferred grading house')}<br><select id="reg-casa">${D.CASAS.map(c => `<option value="${c.id}">${c.n}</option>`).join('')}</select></label><label class="fila"><input type="checkbox" id="reg-nuevas">${tr('Move cards missing from my album to my inventory')}</label></div></div><div class="pan sep"><h2>${tr('Cards moving through the shop')}</h2><div class="fila sep" id="e3" style="flex-wrap:nowrap;overflow-x:auto"></div></div><div class="pan sep"><h2>${tr('Team stock')} <small id="e5"></small></h2><div class="vits sep" id="e4"></div></div>`, m() { const r = S().reglas; for (const k of ['max', 'tope', 'minR', 'certMin', 'casa']) $('reg-' + k).value = r[k]; $('reg-nuevas').checked = r.nuevas; }, p() {
-    const s = S(), cupo = M.nivel().equipo, r = s.reglas; pon($('e0'), `${tr('{0} of {1} positions filled. Team profit:', s.equipo.length, cupo)} <b class="ver">${sg(s.stats.equipoBenef)}</b>`); pon($('r1'), pct(r.max / 100)); pon($('r2'), pct(r.tope / 100));
-    pon($('e1'), Object.entries(D.EQUIPO).map(([k, e]) => { const c = M.costeEquipo(k); return `<div class="pan mej"><h3>${e.n}</h3><small>${e.d}</small>${s.equipo.length >= cupo ? `<button class="b" disabled>${tr('No positions: level up')}</button>` : bot('contratar', k, tr('Hire for {0}', E(c)), { k: 'azul', c })}</div>`; }).join(''));
-    sinc($('e2'), s.equipo.length ? s.equipo : [{ id: 'v' }], e => e.id, e => { if (!e.k) return `<span class="su">${tr('You\'re on your own. A scout and a seller together work while you sleep.')}</span>`; const n = D.RANGOS[e.rango + 1]; return `<div class="fila entre"><div><h3>${e.n} <span class="ort">${'★'.repeat(e.rango + 1)}</span></h3><small>${D.EQUIPO[e.k].n}, ${D.RANGOS[e.rango].n.toLowerCase()}</small></div>${bot('despedir', e.id, tr('Fire'), { k: 'ch' })}</div><small>${D.EQUIPO[e.k].hace}</small><i class="barra"><b></b></i><small>${e.ult}</small><div class="dat">${dd(tr('Profit'), sg(e.benef), e.benef >= 0 ? 'ver' : 'roj')}${dd(tr('Tasks'), M.num(e.tareas))}${dd(tr('Mistakes'), e.fallos)}</div>${n ? bot('formar', e.id, tr('Train to {0} for {1}', n.n.toLowerCase(), E(n.c)), { c: n.c }) : ''}`; }, 'it'); for (const e of s.equipo) $('e2')._m.get(String(e.id)).querySelector('.barra b').style.width = Math.min(100, e.t / M.tEquipo(e) * 100) + '%';
-    pon($('e3'), s.cinta.map(c => `<div class="vit" style="min-width:96px;min-height:0">${carta({ ...c, nota: undefined })}<b class="${c.m === 'out' ? 'ver' : 'azt'}">${c.m === 'out' ? tr('Out') : tr('In')}</b></div>`).join('') || `<span class="su">${tr('Nothing yet.')}</span>`);
-    const al = M.en('equipo'); pon($('e5'), tr('{0} cards, {1}', al.length, E(al.reduce((a, i) => a + M.valor(i), 0)))); sinc($('e4'), al.slice(0, 40), i => i.id, i => `${zoom(i)}<span>${M.nombre(i)}<br><b>${E(M.valor(i))}</b></span>${bot('rescatar', i.id, tr('Keep it'), { k: 'ch' })}`, 'vit');
-  } };
-  V.cert = { t: `<div class="tit"><div><h1>${tr('Grading##title')}</h1><p>${tr('Three houses with different price, speed, prestige and chaos. Pick your poison.')}</p></div></div><div class="g3" id="c1"></div><div class="pan sep"><div class="fila entre"><h2 id="c2"></h2><div id="c3"></div></div><div class="pila sep" id="c4"></div></div><div class="pan sep"><h2>${tr('Candidates in your inventory')}</h2><div class="pila sep" id="c5"></div></div><div class="pan sep"><h2>${tr('Hall of fame')}</h2><div class="vits sep" id="c6"></div></div>`, p() {
-    const s = S(), L = M.tiene('lupa'); pon($('c1'), D.CASAS.map(c => { const si = M.tiene(c.mej), m = D.MEJORAS.find(m => m.id === c.mej); return `<div class="pan"><div class="fila entre"><h2>${c.n}</h2><span class="et2" ${si ? 'style="background:var(--vfondo);color:var(--ver)"' : ''}>${si ? tr('Member') : tr('Membership: level {0}', m.lv)}</span></div><p class="su" style="min-height:40px">${c.d}</p><div class="dat2 sep">${dd(tr('Fee'), E(c.fee))}${dd(tr('Shipping'), E(c.envio), 'ort')}${dd(tr('Takes'), tr('{0}s', c.t * (M.tiene('insta') ? .5 : 1)))}${dd(tr('Resale'), `×${M.num(c.m, 2)}`, c.m >= 1 ? 'ver' : 'ort')}</div><div class="fila entre sep"><small>${tr('Chaos: {0}', pct(c.caos))}</small><b>Total ${E(c.fee + c.envio)}</b></div></div>`; }).join(''));
-    pon($('c2'), tr('Submissions in progress ({0})', s.cert.length)); const n = listas(); pon($('c3'), n ? (M.tiene('masivo') ? bot('revTodo', 0, tr('Reveal all ({0})', n), { k: 'azul' }) : `<b class="ver">${tr('{0} ready', n)}</b>`) : '');
-    sinc($('c4'), s.cert.length ? s.cert.slice().sort((a, b) => (b.t >= b.t0) - (a.t >= a.t0)) : [{ id: 'v' }], j => j.id, j => { if (!j.casa) return `<span class="su">${tr('Nothing sent. You can grade any raw card from your inventory.')}</span>`; const i = s.items.find(x => x.id === j.id), ya = j.t >= j.t0; return `${carta(i)}<div><b>${M.nombre(i)}</b><br><small>${tr('At {0}, you\'ve spent {1}', D.CASAS.find(c => c.id === j.casa).n, E(i.pagado || 0))}</small><i class="barra sep ${ya ? 'v' : ''}"><b></b></i></div>${ya ? bot('revelar', j.id, tr('Reveal'), { k: 'oro' }) : bot('cancelaC', j.id, tr('Cancel'), { k: 'ch', t: tr('You lose the fee') })}`; }, j => j.casa ? 'env' + (j.t >= j.t0 ? ' lista' : '') : ''); for (const j of s.cert) $('c4')._m.get(String(j.id)).querySelector('.barra b').style.width = Math.min(100, j.t / j.t0 * 100) + '%';
-    const cand = M.en('inv').filter(i => i.nota == null && !i.sabe && i.est >= 64).sort((a, b) => M.valor(b) - M.valor(a)).slice(0, 6), casas = D.CASAS.filter(c => M.tiene(c.mej)); sinc($('c5'), cand.length ? cand : [{ id: 'v' }], i => i.id, i => i.c == null ? `<span class="su">${tr('No cards in good shape. Look for “Pristine” and “Gem candidate”.')}</span>` : `${zoom(i)}<div><b>${M.nombre(i)}</b><br><small>${tr('{0}, centring {1}, worth {2}', estado(i), L ? cen(i) : '?', E(M.valor(i)))}</small></div><div class="fila">${casas.map(c => bot('certif', i.id, c.n, { k: 'ch', c: c.fee + c.envio, x: c.id })).join('') || `<small>${tr('You need a membership')}</small>`}</div>`, i => i.c == null ? '' : 'env');
-    pon($('c6'), s.fama.map(f => `<div class="vit">${carta(f)}<span>${D.CR[f.c].n}<br><b class="ver">${E(f.val)}</b></span></div>`).join('') || `<span class="su">${tr('Your 24 best grades will go here.')}</span>`);
-  } };
-  const REST = { limpiar: [tr('Clean'), tr('Removes dust and prints. Small gain, but safe.'), .75, .3], planchar: [tr('Press'), tr('Flattens creases. Big gain; miss and you damage it.'), 1.25, .2], pulir: [tr('Polish'), tr('Raises the print quality of shiny cards.'), 1.05, .24] };
-  let juego = null;
-  V.trast = { t: `<div class="tit"><div><h1>${tr('Back room')}</h1><p>${tr('Restore raw cards before grading them. Each can take 30 points of improvement in its life.')}</p></div></div><div class="g2"><div class="pan" id="x1"></div><div class="pan"><h2>${tr('Choose a card')}</h2><div class="pila sep" id="x2"></div></div></div>`, p() {
-    const l = M.en('inv').filter(i => i.nota == null && !i.sabe && (i.res || 0) < 30).sort((a, b) => M.valor(b) - M.valor(a)).slice(0, 14); let i = S().items.find(x => x.id === F.trast && x.st === 'inv' && x.nota == null); if (!i && !juego) { i = l[0]; F.trast = i ? i.id : 0; }
-    sinc($('x2'), l, x => x.id, x => `${carta(x)}<div><b>${M.nombre(x)}</b><br><small>${estado(x)}, ${E(M.valor(x))}</small></div>${bot('trast', x.id, x.id === F.trast ? tr('Chosen') : tr('Choose'), { k: 'ch' + (x.id === F.trast ? ' on' : '') })}`, 'env'); if (juego) return;
-    pon($('x1'), !i ? `<div class="vacio">${tr('You have no raw cards to restore.')}</div>` : `<div class="dl" style="padding:0"><div class="ar1">${zoom(i)}<div class="crece"><h2>${M.nombre(i)}</h2><div class="dat2 sep">${dd(tr('Condition'), `${estado(i)} (${i.est}/100)`)}${dd(tr('Print'), `${i.imp}/100`)}${dd(tr('Value'), E(M.valor(i)), 'azt')}${dd(tr('Restored'), tr('{0} of 30', i.res || 0))}</div></div></div>${Object.entries(REST).map(([k, r]) => { const c = M.costeRest(i, k), no = k === 'pulir' && (!i.v || i.est < 64) || (i.res || 0) >= 30; return `<div class="li"><span><b>${r[0]}</b><br><small>${r[1]}${k === 'pulir' && no ? tr(' Needs a shiny card, “Near mint” or better.') : ''}</small></span>${bot('rest', k, E(c), { k: 'oro', c: no ? null : c, no })}</div>`; }).join('')}</div>`);
-  } };
-  function empiezaRest(k) {
-    const i = S().items.find(x => x.id === F.trast); if (!i || juego) return; const r = REST[k], z = .12 + Math.random() * (.76 - r[3]); juego = { k, id: i.id, z, a: r[3], v: r[2], t0: performance.now() };
-    const el = $('x1'); el._h = ''; el.innerHTML = `<div class="dl" style="padding:0"><div class="ar1">${carta(i)}<div class="crece"><h2>${r[0]} ${M.nombre(i)}</h2><p class="su">${tr('Stop the marker inside the green zone. The bright centre is a perfect result.')}</p></div></div><div class="mini"><i style="left:${z * 100}%;width:${r[3] * 100}%"></i><i style="left:${(z + r[3] * .36) * 100}%;width:${r[3] * 28}%"></i><b id="aguja"></b></div>${bot('parar', 0, tr('Stop'), { k: 'azul g' })}</div>`;
-    const anda = () => { if (!juego) return; if (!$('aguja')) { juego = null; return; } const x = (performance.now() - juego.t0) / 1000 * juego.v % 2; juego.x = x > 1 ? 2 - x : x; $('aguja').style.left = juego.x * 98.5 + '%'; requestAnimationFrame(anda); }; anda();
+  const bestHouse = i => {
+    const t = D.HOUSES.filter(c => M.has(c.membership)),
+      v = M.value(i);
+    return t.find(c => c.id === 'noble' && v > 90) || t.find(c => c.id === 'bolt') || t[0];
+  };
+  const itemHtml = i => {
+    const v = M.value(i),
+      g = v - (i.paid || 0),
+      isFree = i.st === 'inv',
+      L = M.has('magnifier'),
+      c = bestHouse(i);
+    return `<div class="cardRow">${zoomable(i)}<div class="grow"><h3 style="padding-right:38px">${M.name(i)}</h3><small><b>${rarity(i)}</b>, ${i.grade != null ? M.gradeText(i) : conditionOf(i)}<br>${i.origin >= 0 ? tr('From {0}', D.MARKETS[i.origin].n) : { '-1': tr('Daily deal'), '-2': tr('From a pack'), '-3': tr('From the Magpie'), '-4': tr('From the team') }[i.origin] || ''}</small><br>${!isFree ? `<span class="chipTag">${PLACE_LABELS[i.st]}</span>` : ''}</div></div><div class="dataRow">${dd(tr('Paid'), E(i.paid || 0))}${dd(tr('Value'), E(v))}${dd(tr('Margin'), sg(g), g >= 0 ? 'good' : 'bad')}${dd(tr('Market'), changeHtml(i.c))}${dd(tr('Centring'), L ? centring(i) : '?')}${dd(tr('Lean'), L ? M.lean(i) : '?')}</div><div class="acc">${F.bundle ? (isFree ? button('sel', i.id, F.sel.has(i.id) ? tr('Remove from bundle') : tr('Add to bundle'), { k: 'ch' + (F.sel.has(i.id) ? ' gold' : '') }) : '') : isFree ? button('sell', i.id, tr('Sell'), { k: 'ch primary' }) + button('price', i.id, tr('Set price'), { k: 'ch gold' }) + (i.grade == null && !i.known && c ? button('sendToGrade', i.id, tr('Grade at {0}', c.n), { k: 'ch', c: c.fee + c.shipping, x: c.id }) : '') + (S().level >= 2 && M.itemsIn('shop').length < D.PREMISES[S().premises].h ? button('putOnDisplay', i.id, tr('To the shop'), { k: 'ch' }) : '') + (i.grade != null && M.has('recert') ? button('crack', i.id, tr('Crack capsule'), { k: 'ch' }) : '') : i.st === 'listed' ? button('unlist', i.id, tr('Take down listing'), { k: 'ch' }) : ''}</div>${isFree || i.st === 'showcase' ? `<button class="b corner ${i.st === 'showcase' ? 'gold' : ''}" data-action="showcase" data-id="${i.id}" title="${i.st === 'showcase' ? tr('Take out of the showcase') : tr("Put in the showcase: won't be sold and takes no slot")}" aria-label="${tr('Showcase')}">${icon('crown')}</button>` : ''}`;
+  };
+  V.inventory = {
+    t: `<div class="title"><div><h1>${tr('Inventory')}</h1><p id="iu"></p></div><div class="row"><div class="tabs" id="i1"></div><div class="tabs" id="i2"></div></div></div><div class="panel trendBar"><small>${tr('Your market')}</small><div class="track"><div id="im"></div></div></div><div class="row" id="ia" style="margin-bottom:16px"></div><div class="inv" id="il"></div><div id="iv"></div>`,
+    p() {
+      const l = inventoryList(),
+        s = S();
+      put($('iu'), tr("{0} of {1} slots. Showcase and shop don't count.", M.usedSlots(), M.capacity()));
+      put(
+        $('i1'),
+        [
+          ['all', tr('All')],
+          ['rawCard', tr('Raw')],
+          ['slab', tr('Graded')],
+          ['showcase', tr('Showcase')],
+        ]
+          .map(([k, t]) => button('filterInventory', k, t, { k: 'ch' + (F.inv === k ? ' on' : '') }))
+          .join(''),
+      );
+      put(
+        $('i2'),
+        [
+          ['recent', tr('Recent')],
+          ['value', tr('Value')],
+          ['margin', tr('Margin')],
+          ['rarity', tr('Rarity')],
+          ['conditionOf', tr('Condition')],
+        ]
+          .map(([k, t]) => button('sortInventory', k, t, { k: 'ch' + (F.invSort === k ? ' on' : '') }))
+          .join(''),
+      );
+      const mv = [...new Set(s.items.map(i => i.c))]
+        .slice(0, 12)
+        .map(c => `<span class="mv">${D.CR[c].n} ${changeHtml(c)}</span>`)
+        .join('');
+      put($('im'), mv ? mv : `<span class="soft">${tr('No cards yet.')}</span>`);
+      const sel = s.items.filter(i => F.sel.has(i.id) && i.st === 'inv'),
+        total = sel.reduce((a, i) => a + M.value(i), 0) * 0.72,
+        bar = M.itemsIn('inv').filter(i => M.value(i) < bulkThreshold());
+      put(
+        $('ia'),
+        F.bundle
+          ? `<b>${tr('Bundle of {0}: {1}', sel.length, E(total))}</b>${button('sellSelection', 0, tr('Sell bundle now'), { k: 'gold', no: sel.length < 3 })}${button('selectBulk', 0, tr('Pick the cheap ones ({0})', bar.length))}${button('bundleMode', 0, tr('Cancel'))}<small>${tr('Sells instantly at 72% of value, no fee.')}</small>`
+          : button('bundleMode', 0, tr('Sell as bundle'), { k: 'gold' }) +
+              button('all', 0, tr('List everything')) +
+              `<small>${tr('“List everything” puts all your free cards up for sale at value.')}</small>`,
+      );
+      syncList(
+        $('il'),
+        l.slice(0, 120),
+        i => i.id,
+        itemHtml,
+        i => 'it' + (F.sel.has(i.id) && F.bundle ? ' sel' : ''),
+      );
+      put(
+        $('iv'),
+        l.length > 120
+          ? `<p class="empty">${tr('And {0} more cards. Use the filters.', l.length - 120)}</p>`
+          : l.length
+            ? ''
+            : `<div class="panel empty">${tr("Nothing here. The market is full of people who don't know what they have.")}</div>`,
+      );
+    },
+  };
+  const bulkThreshold = () => 4 + S().level ** 2 * 2;
+  V.online = {
+    t: `<div class="title"><div><h1>${tr('Online listings')}</h1><p>${tr("Near value, cards sell steadily. Above it, it's a lottery.")}</p></div></div><div class="g4" id="o1"></div><div class="inv gap" id="o2"></div><div id="o3"></div><div class="panel gap"><div class="row spread"><h2>${tr('Awaiting payment')}</h2><small>${tr('Some pay at once, some think it over and some vanish.')}</small></div><div class="stack gap" id="o4"></div></div>`,
+    p() {
+      const s = S(),
+        l = M.itemsIn('listed'),
+        c = M.sellingFee();
+      put(
+        $('o1'),
+        `<div class="panel kpi"><small>${tr('Total sales')}</small><b class="good">${E(s.stats.earned)}</b><small>${tr(s.stats.sales === 1 ? '{0} card' : '{0} cards', M.num(s.stats.sales))}</small></div><div class="panel kpi"><small>${tr('Listed##amount')}</small><b>${E(l.reduce((a, i) => a + i.price, 0))}</b><small>${tr(l.length === 1 ? '{0} listing' : '{0} listings', l.length)}</small></div><div class="panel kpi"><small>${tr('Pending')}</small><b class="mark">${E(s.payments.reduce((a, p) => a + p.p, 0))}</b><small>${tr('{0} pending', s.payments.length)}</small></div><div class="panel kpi"><small>${tr('Wallet')}</small><b>${E(s.wallet)}</b><small>${tr('{0} fee:', pct(c, 1))} <span class="bad">−${E(s.wallet * c)}</span></small>${button('withdraw', 0, s.wallet ? tr('Withdraw {0}', E(s.wallet * (1 - c))) : tr('Nothing to withdraw'), { k: 'primary gap', no: !s.wallet })}${M.has('autoWithdraw') ? `<label class="row gap"><input type="checkbox" id="autoWithdrawBox" ${s.withdrawAutomatically ? 'checked' : ''}>${tr('Automatic')}</label>` : ''}</div>`,
+      );
+      syncList(
+        $('o2'),
+        l,
+        i => i.id,
+        i => {
+          const r = i.price / M.value(i);
+          return `<div class="cardRow">${zoomable(i)}<div class="grow"><h3>${M.name(i)}</h3><small>${rarity(i)}, ${i.grade != null ? M.gradeText(i) : conditionOf(i)}</small><p>${tr('You ask')} <b class="good">${E(i.price)}</b> <small>${tr("and it's worth {0}", E(M.value(i)))}</small></p><small>${tr('Sells with a')} <b>${pct(M.chancePerMinute(r))}</b> ${tr('chance per minute')}</small></div></div><i class="bar"><b></b></i><div class="row spread"><small class="countdown"></small>${button('unlist', i.id, tr('Take down'), { k: 'ch' })}</div>`;
+        },
+        'it',
+      );
+      for (const i of l) {
+        const e = $('o2')._m.get(String(i.id));
+        e.querySelector('.bar b').style.width = i.t / 2.4 + '%';
+        e.querySelector('.countdown').textContent = tr('Expires in {0}s', Math.ceil(i.t));
+      }
+      put(
+        $('o3'),
+        l.length
+          ? ''
+          : `<div class="panel empty gap">${tr('You have no active listings. {0}', button('show', 'inventory', tr('Go to inventory'), { k: 'primary' }))}</div>`,
+      );
+      syncList(
+        $('o4'),
+        s.payments.length ? s.payments : [{ id: 'v' }],
+        p => p.id,
+        p =>
+          p.it
+            ? `${card(p.it)}<div><b>${M.name(p.it)}</b><br><small>${tr("@{0} says it's on the way", p.who)}</small><i class="bar gap"><b></b></i></div><b>${E(p.p)}</b>`
+            : `<span class="soft">${tr('Nobody owes you anything.')}</span>`,
+        p => (p.it ? 'entryRow' : ''),
+      );
+      for (const p of s.payments)
+        $('o4')._m.get(String(p.id)).querySelector('.bar b').style.width = (p.t / p.t0) * 100 + '%';
+    },
+  };
+  V.shop = {
+    t: `<div id="t1"></div><div class="title gap"><h2 id="t2"></h2><div class="row">${button('displayBest', 0, tr('Fill with the best'), { k: 'primary' })}</div></div><div class="tiles" id="t3"></div>`,
+    p() {
+      const s = S(),
+        L = D.PREMISES[s.premises],
+        n = D.PREMISES[s.premises + 1],
+        l = M.itemsIn('shop');
+      put(
+        $('t1'),
+        `<div class="panel"><div class="split"><div class="row"><span class="badge">${icon('shop')}</span><div><h1>${L.n}</h1><p class="soft">${L.d}</p></div></div></div><div class="g4 gap dataGrid">${dd(tr('On display'), tr('{0} of {1}', l.length, L.h))}${dd(tr('Visits'), tr('{0} per minute', M.num(L.tr * (1 + M.promo()), 1)))}${dd(tr('Markup'), '+' + pct(L.m), 'good')}${dd(tr('Shop sales'), M.num(s.stats.shopSales))}</div></div>${n ? `<div class="panel gap split"><div><small>${tr('Next premises')}</small><h2>${n.n}</h2><p class="soft">${n.d}</p><small>${tr('{0} cases', n.h)} <b class="good">(+${n.h - L.h})</b>${tr(', {0} visits per minute, +{1} markup', M.num(n.tr, 1), pct(n.m))}</small></div>${button('premises', 0, tr('Move in for {0}', E(n.c)), { k: 'primary', c: n.c })}</div>` : ''}`,
+      );
+      const emptyIds = missingCards(L.h);
+      put($('t2'), tr('On display ({0} of {1})', l.length, L.h));
+      syncList(
+        $('t3'),
+        [...l, ...Array.from({ length: Math.max(0, L.h - l.length) }, (_, j) => ({ id: 'v' + j, n: j }))],
+        i => i.id,
+        i =>
+          i.c == null
+            ? emptySlot(emptyIds[i.n]) + `<span class="soft">${tr('Free slot')}</span>`
+            : `${zoomable(i)}<span>${M.name(i)}<br><b class="good">${E(M.value(i) * (1 + L.m))}</b></span>${button('takeOffDisplay', i.id, tr('Remove'), { k: 'ch' })}`,
+        i => 'tile' + (i.c == null ? ' free' : ''),
+      );
+    },
+  };
+  V.team = {
+    t: `<div class="title"><div><h1>${tr('Team')}</h1><p id="e0"></p></div></div><h2>${tr('Hire')}</h2><div class="tierGrid" id="e1"></div><h2>${tr('Staff')}</h2><div class="inv gap" id="e2"></div><div class="panel gap"><h2>${tr('Buying and grading rules')}</h2><div class="g3 gap"><label>${tr('Pay at most')} <b id="r1"></b> ${tr('of value')}<input type="range" id="rule-max" min="40" max="100" step="5"></label><label>${tr('Spend per card up to')} <b id="r2"></b> ${tr('of cash')}<input type="range" id="rule-ceiling" min="5" max="60" step="5"></label><label>${tr('Minimum rarity')}<br><select id="rule-minR">${D.RARITIES.map((r, i) => `<option value="${i}">${r.n}</option>`).join('')}</select></label><label>${tr('The appraiser sends cards worth over')}<br><input id="rule-gradingMin" inputmode="numeric" size="8"></label><label>${tr('Preferred grading house')}<br><select id="rule-house">${D.HOUSES.map(c => `<option value="${c.id}">${c.n}</option>`).join('')}</select></label><label class="row"><input type="checkbox" id="rule-keepNew">${tr('Move cards missing from my album to my inventory')}</label></div></div><div class="panel gap"><h2>${tr('Cards moving through the shop')}</h2><div class="row gap" id="e3" style="flex-wrap:nowrap;overflow-x:auto"></div></div><div class="panel gap"><h2>${tr('Team stock')} <small id="e5"></small></h2><div class="tiles gap" id="e4"></div></div>`,
+    m() {
+      const r = S().rules;
+      for (const k of ['max', 'ceiling', 'minR', 'gradingMin', 'house']) $('rule-' + k).value = r[k];
+      $('rule-keepNew').checked = r.keepNew;
+    },
+    p() {
+      const s = S(),
+        positions = M.level().team,
+        r = s.rules;
+      put(
+        $('e0'),
+        `${tr('{0} of {1} positions filled. Team profit:', s.team.length, positions)} <b class="good">${sg(s.stats.teamProfit)}</b>`,
+      );
+      put($('r1'), pct(r.max / 100));
+      put($('r2'), pct(r.ceiling / 100));
+      put(
+        $('e1'),
+        Object.entries(D.ROLES)
+          .map(([k, e]) => {
+            const c = M.hireCost(k);
+            return `<div class="panel upgradeCard"><h3>${e.n}</h3><small>${e.d}</small>${s.team.length >= positions ? `<button class="b" disabled>${tr('No positions: level up')}</button>` : button('hire', k, tr('Hire for {0}', E(c)), { k: 'primary', c })}</div>`;
+          })
+          .join(''),
+      );
+      syncList(
+        $('e2'),
+        s.team.length ? s.team : [{ id: 'v' }],
+        e => e.id,
+        e => {
+          if (!e.k)
+            return `<span class="soft">${tr("You're on your own. A scout and a seller together work while you sleep.")}</span>`;
+          const n = D.RANKS[e.rank + 1];
+          return `<div class="row spread"><div><h3>${e.n} <span class="mark">${'★'.repeat(e.rank + 1)}</span></h3><small>${D.ROLES[e.k].n}, ${D.RANKS[e.rank].n.toLowerCase()}</small></div>${button('dismiss', e.id, tr('Fire'), { k: 'ch' })}</div><small>${D.ROLES[e.k].doing}</small><i class="bar"><b></b></i><small>${e.last}</small><div class="dataRow">${dd(tr('Profit'), sg(e.profit), e.profit >= 0 ? 'good' : 'bad')}${dd(tr('Tasks'), M.num(e.tasks))}${dd(tr('Mistakes'), e.mistakes)}</div>${n ? button('train', e.id, tr('Train to {0} for {1}', n.n.toLowerCase(), E(n.c)), { c: n.c }) : ''}`;
+        },
+        'it',
+      );
+      for (const e of s.team)
+        $('e2')._m.get(String(e.id)).querySelector('.bar b').style.width =
+          Math.min(100, (e.t / M.taskTime(e)) * 100) + '%';
+      put(
+        $('e3'),
+        s.trades
+          .map(
+            c =>
+              `<div class="tile" style="min-width:96px;min-height:0">${card({ ...c, grade: undefined })}<b class="${c.m === 'out' ? 'good' : 'azt'}">${c.m === 'out' ? tr('Out') : tr('In')}</b></div>`,
+          )
+          .join('') || `<span class="soft">${tr('Nothing yet.')}</span>`,
+      );
+      const teamCards = M.itemsIn('team');
+      put($('e5'), tr('{0} cards, {1}', teamCards.length, E(teamCards.reduce((a, i) => a + M.value(i), 0))));
+      syncList(
+        $('e4'),
+        teamCards.slice(0, 40),
+        i => i.id,
+        i =>
+          `${zoomable(i)}<span>${M.name(i)}<br><b>${E(M.value(i))}</b></span>${button('rescue', i.id, tr('Keep it'), { k: 'ch' })}`,
+        'tile',
+      );
+    },
+  };
+  V.grading = {
+    t: `<div class="title"><div><h1>${tr('Grading##title')}</h1><p>${tr('Three houses with different price, speed, prestige and chaos. Pick your poison.')}</p></div></div><div class="g3" id="c1"></div><div class="panel gap"><div class="row spread"><h2 id="c2"></h2><div id="c3"></div></div><div class="stack gap" id="c4"></div></div><div class="panel gap"><h2>${tr('Candidates in your inventory')}</h2><div class="stack gap" id="c5"></div></div><div class="panel gap"><h2>${tr('Hall of fame')}</h2><div class="tiles gap" id="c6"></div></div>`,
+    p() {
+      const s = S(),
+        L = M.has('magnifier');
+      put(
+        $('c1'),
+        D.HOUSES.map(c => {
+          const yes = M.has(c.membership),
+            m = D.UPGRADES.find(m => m.id === c.membership);
+          return `<div class="panel"><div class="row spread"><h2>${c.n}</h2><span class="chipTag" ${yes ? 'style="background:var(--good);color:var(--good)"' : ''}>${yes ? tr('Member') : tr('Membership: level {0}', m.lv)}</span></div><p class="soft" style="min-height:40px">${c.d}</p><div class="dataGrid gap">${dd(tr('Fee'), E(c.fee))}${dd(tr('Shipping'), E(c.shipping), 'mark')}${dd(tr('Takes'), tr('{0}s', c.t * (M.has('insta') ? 0.5 : 1)))}${dd(tr('Resale'), `×${M.num(c.m, 2)}`, c.m >= 1 ? 'good' : 'mark')}</div><div class="row spread gap"><small>${tr('Chaos: {0}', pct(c.chaos))}</small><b>Total ${E(c.fee + c.shipping)}</b></div></div>`;
+        }).join(''),
+      );
+      put($('c2'), tr('Submissions in progress ({0})', s.grading.length));
+      const n = readyCount();
+      put(
+        $('c3'),
+        n
+          ? M.has('bulkReveal')
+            ? button('revealAll', 0, tr('Reveal all ({0})', n), { k: 'primary' })
+            : `<b class="good">${tr('{0} ready', n)}</b>`
+          : '',
+      );
+      syncList(
+        $('c4'),
+        s.grading.length ? s.grading.slice().sort((a, b) => (b.t >= b.t0) - (a.t >= a.t0)) : [{ id: 'v' }],
+        j => j.id,
+        j => {
+          if (!j.house)
+            return `<span class="soft">${tr('Nothing sent. You can grade any raw card from your inventory.')}</span>`;
+          const i = s.items.find(x => x.id === j.id),
+            ready = j.t >= j.t0;
+          return `${card(i)}<div><b>${M.name(i)}</b><br><small>${tr("At {0}, you've spent {1}", D.HOUSES.find(c => c.id === j.house).n, E(i.paid || 0))}</small><i class="bar gap ${ready ? 'accent' : ''}"><b></b></i></div>${ready ? button('reveal', j.id, tr('Reveal'), { k: 'gold' }) : button('cancelGrading', j.id, tr('Cancel'), { k: 'ch', t: tr('You lose the fee') })}`;
+        },
+        j => (j.house ? 'entryRow' : ''),
+      );
+      for (const j of s.grading)
+        $('c4')._m.get(String(j.id)).querySelector('.bar b').style.width = Math.min(100, (j.t / j.t0) * 100) + '%';
+      const candidates = M.itemsIn('inv')
+          .filter(i => i.grade == null && !i.known && i.condition >= 64)
+          .sort((a, b) => M.value(b) - M.value(a))
+          .slice(0, 6),
+        memberHouses = D.HOUSES.filter(c => M.has(c.membership));
+      syncList(
+        $('c5'),
+        candidates.length ? candidates : [{ id: 'v' }],
+        i => i.id,
+        i =>
+          i.c == null
+            ? `<span class="soft">${tr('No cards in good shape. Look for “Pristine” and “Gem candidate”.')}</span>`
+            : `${zoomable(i)}<div><b>${M.name(i)}</b><br><small>${tr('{0}, centring {1}, worth {2}', conditionOf(i), L ? centring(i) : '?', E(M.value(i)))}</small></div><div class="row">${memberHouses.map(c => button('sendToGrade', i.id, c.n, { k: 'ch', c: c.fee + c.shipping, x: c.id })).join('') || `<small>${tr('You need a membership')}</small>`}</div>`,
+        i => (i.c == null ? '' : 'entryRow'),
+      );
+      put(
+        $('c6'),
+        s.hallOfFame
+          .map(
+            f =>
+              `<div class="tile">${card(f)}<span>${D.CR[f.c].n}<br><b class="good">${E(f.valueThen)}</b></span></div>`,
+          )
+          .join('') || `<span class="soft">${tr('Your 24 best grades will go here.')}</span>`,
+      );
+    },
+  };
+  const RESTORE = {
+    clean: [tr('Clean'), tr('Removes dust and prints. Small gain, but safe.'), 0.75, 0.3],
+    press: [tr('Press'), tr('Flattens creases. Big gain; miss and you damage it.'), 1.25, 0.2],
+    polish: [tr('Polish'), tr('Raises the print quality of shiny cards.'), 1.05, 0.24],
+  };
+  let minigame = null;
+  V.backRoom = {
+    t: `<div class="title"><div><h1>${tr('Back room')}</h1><p>${tr('Restore raw cards before grading them. Each can take 30 points of improvement in its life.')}</p></div></div><div class="g2"><div class="panel" id="x1"></div><div class="panel"><h2>${tr('Choose a card')}</h2><div class="stack gap" id="x2"></div></div></div>`,
+    p() {
+      const l = M.itemsIn('inv')
+        .filter(i => i.grade == null && !i.known && (i.restored || 0) < 30)
+        .sort((a, b) => M.value(b) - M.value(a))
+        .slice(0, 14);
+      let i = S().items.find(x => x.id === F.backRoom && x.st === 'inv' && x.grade == null);
+      if (!i && !minigame) {
+        i = l[0];
+        F.backRoom = i ? i.id : 0;
+      }
+      syncList(
+        $('x2'),
+        l,
+        x => x.id,
+        x =>
+          `${card(x)}<div><b>${M.name(x)}</b><br><small>${conditionOf(x)}, ${E(M.value(x))}</small></div>${button('backRoom', x.id, x.id === F.backRoom ? tr('Chosen') : tr('Choose'), { k: 'ch' + (x.id === F.backRoom ? ' on' : '') })}`,
+        'entryRow',
+      );
+      if (minigame) return;
+      put(
+        $('x1'),
+        !i
+          ? `<div class="empty">${tr('You have no raw cards to restore.')}</div>`
+          : `<div class="dl" style="padding:0"><div class="cardRow">${zoomable(i)}<div class="grow"><h2>${M.name(i)}</h2><div class="dataGrid gap">${dd(tr('Condition'), `${conditionOf(i)} (${i.condition}/100)`)}${dd(tr('Print'), `${i.print}/100`)}${dd(tr('Value'), E(M.value(i)))}${dd(tr('Restored'), tr('{0} of 30', i.restored || 0))}</div></div></div>${Object.entries(
+              RESTORE,
+            )
+              .map(([k, r]) => {
+                const c = M.restoreCost(i, k),
+                  no = (k === 'polish' && (!i.v || i.condition < 64)) || (i.restored || 0) >= 30;
+                return `<div class="li"><span><b>${r[0]}</b><br><small>${r[1]}${k === 'polish' && no ? tr(' Needs a shiny card, “Near mint” or better.') : ''}</small></span>${button('restoreCard', k, E(c), { k: 'gold', c: no ? null : c, no })}</div>`;
+              })
+              .join('')}</div>`,
+      );
+    },
+  };
+  function startRestore(k) {
+    const i = S().items.find(x => x.id === F.backRoom);
+    if (!i || minigame) return;
+    const r = RESTORE[k],
+      z = 0.12 + Math.random() * (0.76 - r[3]);
+    minigame = { k, id: i.id, z, a: r[3], v: r[2], t0: performance.now() };
+    const el = $('x1');
+    el._h = '';
+    el.innerHTML = `<div class="dl" style="padding:0"><div class="cardRow">${card(i)}<div class="grow"><h2>${r[0]} ${M.name(i)}</h2><p class="soft">${tr('Stop the marker inside the green zone. The bright centre is a perfect result.')}</p></div></div><div class="mini"><i style="left:${z * 100}%;width:${r[3] * 100}%"></i><i style="left:${(z + r[3] * 0.36) * 100}%;width:${r[3] * 28}%"></i><b id="needle"></b></div>${button('stopNeedle', 0, tr('Stop'), { k: 'primary g' })}</div>`;
+    const moveNeedle = () => {
+      if (!minigame) return;
+      if (!$('needle')) {
+        minigame = null;
+        return;
+      }
+      const x = (((performance.now() - minigame.t0) / 1000) * minigame.v) % 2;
+      minigame.x = x > 1 ? 2 - x : x;
+      $('needle').style.left = minigame.x * 98.5 + '%';
+      requestAnimationFrame(moveNeedle);
+    };
+    moveNeedle();
   }
-  function paraRest() { if (!juego) return; const { x, z, a, k, id } = juego; juego = null; const p = x >= z + a * .36 && x <= z + a * .64 ? 2 : x >= z && x <= z + a ? 1 : 0, q = A.restaurar(id, k, p); if (q != null) { nota(p === 2 ? tr('Perfect: +{0} points.', q) : p ? tr('Well done: +{0} points.', q) : q < 0 ? tr('Your hand slipped: {0} points.', q) : tr('Barely noticeable.'), p ? 'bien' : q < 0 ? 'mal' : ''); suena(p === 2 ? [660, 880, 1100] : p ? [520, 660] : [200, 150]); } $('x1')._h = null; }
-  V.sobres = { t: `<div class="tit"><div><h1>${tr('Pack machine')}</h1><p>${tr('Six cards: four regular, one uncommon or better, and one shiny rare or better. Authentic and in good shape.')}</p></div></div><div class="maq" id="s1"></div><div class="pan sep"><h2>${tr('Odds')}</h2><div id="s2" style="overflow-x:auto"></div></div>`, p() {
-    pon($('s1'), D.COLECCIONES.map((c, k) => { const top = D.CR.find(x => x.set === k && x.r === 5), p = M.precioSobre(k), t = S().codice.filter(x => D.CODICE[k].k.includes(x)).length; return `<div class="pan sob"><span class="pk" style="--h:${[40, 10, 200, 110, 250, 290][k]}"><span>${c.n}</span><img src="${sprite(top.id)}" alt=""><small>${tr('6 cards')}</small></span><small>${tr('{0} of {1} in your album', t, D.CODICE[k].k.length)}</small>${bot('sobre', k, tr('Open for {0}', E(p)), { k: 'oro', c: p })}</div>`; }).join(''));
-    const o = M.oddsSobre(); pon($('s2'), `<table style="border-spacing:18px 5px;margin-left:-18px;text-align:left"><tr><th>${tr('Rarity')}</th><th>${tr('Cards 1 to 4')}</th><th>${tr('Fifth')}</th><th>${tr('Sixth')}</th></tr>${D.RAREZAS.map((r, i) => `<tr><td><b>${r.n}</b></td>${o.map(x => `<td>${pct(x[i], 1)}</td>`).join('')}</tr>`).join('')}</table>`);
-  } };
-  V.coleccion = { t: `<div class="tit"><div><h1>${tr('Card album')}</h1><p>${tr('Every card that has passed through your hands. A complete set is worth 10% more.')}</p></div></div><div class="pan" id="k1"></div><div class="pan vitrina sep" id="k2"></div><div class="tablas sep" id="k3"></div><div class="pan sep" id="k4"></div>`, p() {
-    const s = S(), n = s.codice.length, vi = M.en('vitrina'); pon($('k1'), `<small>Total</small><div class="precio ort">${tr('{0} of {1}', n, D.TOTAL)} <small>(${pct(n / D.TOTAL)})</small></div><i class="barra accent"><b style="width:${n / D.TOTAL * 100}%"></b></i>`);
-    const cs = vi.map(i => zoom(i)).join('') + faltan(Math.max(0, 9 - vi.length)).map(hueco).join(''); pon($('k2'), `<div class="fila entre"><div><h2>${tr('Showcase')}</h2><small>${tr('Your gems. They aren\'t sold, take no slots, and come with you if you open a franchise.')}</small></div><b class="ver">${E(vi.reduce((a, i) => a + M.valor(i), 0))}</b></div><div class="cinta2">${cs}</div>${vi.length ? '' : `<p class="su">${tr('Press the crown on a card in your inventory to show it off here')}</p>`}`);
-    const C = D.CODICE, t = k => C[k].k.filter(x => s.codice.includes(x)).length; pon($('k3'), C.map((c, k) => bot('cod', k, `${c.n}${c.ed ? tr(' 1st ed.') : ''} ${t(k)}/${c.k.length}`, { k: 'ch' + (F.cod === k ? ' on' : '') })).join(''));
-    const c = C[F.cod], h = t(F.cod); pon($('k4'), `<div class="fila entre"><h2>${c.n}${c.ed ? tr(', first edition') : ''}</h2><b class="${h === c.k.length ? 'ver' : 'su'}">${h === c.k.length ? tr('Complete: +10% value') : tr('{0} of {1}, {2}', h, c.k.length, pct(h / c.k.length))}</b></div><div class="cod">${c.k.map(k => { const x = { ed: k >= 5000 ? 1 : 0, c: Math.floor(k % 5000 / 10), v: k % 10 }, si = s.codice.includes(k); return `<div class="${si ? '' : 'fal'}">${si ? suelta(x) : hueco(x.c)}<span>${M.nombre({ ...x, ed: 0 })}</span><small>${si ? `×${s.veces[k] || 1}${s.mejorNota[k] ? tr(', grade {0}', nt(s.mejorNota[k])) : ''}` : tr('Missing')}</small></div>`; }).join('')}</div>`);
-  } };
-  V.stats = { t: `<div class="tit"><div><h1>${tr('Statistics')}</h1><p>${tr('Numbers don\'t lie. Listings do.')}</p></div></div><div class="g3" id="z1"></div>`, p() { const s = S(), t = s.stats, g = (h, l) => `<div class="pan"><h2>${h}</h2>${l.map(([a, b, k]) => `<div class="li"><span>${a}</span><b class="${k || ''}">${b}</b></div>`).join('')}</div>`; pon($('z1'), g(tr('Money'), [[tr('Earned'), E(t.ganado), 'ver'], [tr('Spent'), E(t.gastado), 'roj'], [tr('Sales profit'), sg(t.benef), t.benef >= 0 ? 'ver' : 'roj'], [tr('Peak net worth'), E(t.netoMax)], [tr('Fees paid'), E(t.comisiones), 'roj'], [tr('Spent on grading'), E(t.certGasto), 'roj'], [tr('Team profit'), sg(t.equipoBenef)]]) + g(tr('Market'), [[tr('Purchases'), M.num(t.compras)], [tr('Sales'), M.num(t.ventas)], [tr('Offers accepted'), t.ofertas], [tr('Sellers offended'), t.insultos], [tr('Buyers who bolted'), t.plantones, 'roj'], [tr('Fakes suffered'), t.falsas, 'roj'], [tr('Auctions won'), t.subastas]]) + g(tr('Cards'), [[tr('Graded'), M.num(t.certs)], [tr('Grade 10s'), t.dieces, 'ort'], [tr('Black seals'), t.negros, 'ort'], [tr('Mythics'), M.num(t.miticas)], [tr('Lots opened'), M.num(t.lotes)], [tr('Storage units opened'), t.trasteros], [tr('Packs opened'), t.sobres], [tr('Restorations'), t.restaura]])); } };
-  V.logros = { t: `<div class="tit"><div><h1>${tr('Achievements')}</h1><p id="g0"></p></div><div id="g1"></div></div><div id="g2"></div>`, p() { const s = S(); pon($('g0'), tr('{0} of {1} earned', s.logros.length, D.LOGROS.length)); const c = porCobrar(); pon($('g1'), c ? bot('cobraTodo', 0, tr('Claim all ({0})', c), { k: 'oro' }) : ''); pon($('g2'), [tr('Bronze'), tr('Silver'), tr('Gold##short')].map((n, g) => { const l = D.LOGROS.map((x, k) => [x, k]).filter(x => x[0].g === g); return `<h2 class="ort">${n} <small>${tr('{0} of {1}', l.filter(x => s.logros.includes(x[1])).length, l.length)}</small></h2><div class="tiers">${l.map(([x, k]) => { const si = s.logros.includes(k), co = s.cobrados.includes(k); return `<div class="pan mej ${co ? 'si' : si ? 'may' : ''}"><h3>${x.n}</h3><small>${x.oculto && !si ? tr('Hidden: earn it to see it.') : x.d}</small><div class="fila entre"><b class="ver">${E(x.eur)}</b>${si && !co ? bot('cobrar', k, tr('Claim'), { k: 'ch oro' }) : `<small>${co ? tr('Earned') : tr('Locked')}</small>`}</div></div>`; }).join('')}</div>`; }).join('')); } };
-  V.mejoras = { t: `<div id="m1"></div><div id="m2" class="sep"></div>`, p() {
-    const s = S(), N = M.nivel(), n = D.NIVELES[s.nivel], nn = M.neto(), ok = (a, b, t) => `<span class="et2" style="${a >= b ? 'background:var(--vfondo);color:var(--ver)' : ''}">${t}</span>`, est = M.estrellasPosibles();
-    pon($('m1'), `<div class="pan may"><div class="heroe"><div class="fila"><span class="placa2">${ico('corona')}</span><div><small>${tr('Business level {0}', s.nivel)}</small><h1>${N.n}</h1><p class="su">${N.d}</p></div></div>${n ? `<div style="text-align:right"><small>${tr('Next:')} <b>${n.n}</b></small><div class="fila sep">${ok(s.dinero, n.c, tr('Costs {0}', E(n.c)))}${ok(nn, n.neto, tr('Net worth {0}', E(n.neto)))}${ok(s.rep, n.r, tr('Reputation {0}', M.num(n.r)))}</div><div class="sep">${bot('nivel', 0, tr('Level up'), { k: 'rojo2', no: s.rep < n.r || nn < n.neto || s.dinero < n.c })}</div></div>` : ''}</div><div class="g4 sep dat2">${dd(tr('Extra listings'), '+' + N.feed)}${dd(tr('Inventory'), tr('{0} slots', M.cap()))}${dd(tr('Daily reputation'), '+' + N.rep)}${dd(tr('Team positions'), N.equipo)}</div></div>${s.nivel === 6 ? `<div class="pan ptros sep heroe"><div><h2>${tr('Open a franchise')}</h2><p class="su">${tr('Sell the business and start another with +25% value on every card per star. You keep your album, achievements, showcase and hall of fame.')}</p><small>${tr('First star at a net worth of €5M, then €20M, €45M…')}</small></div>${bot('franq', 0, est ? tr(est === 1 ? 'Hand over for {0} star' : 'Hand over for {0} stars', est) : tr('You need €5M'), { k: 'oro', no: !est })}</div>` : ''}`);
-    pon($('m2'), D.NIVELES.map((L, k) => `<h2 class="sep">${tr('Level {0}: {1} {2}', k + 1, L.n, s.nivel > k ? '' : `<small>${tr('Locked##level')}</small>`)}</h2><div class="tiers">${D.MEJORAS.filter(m => m.lv === k + 1).map(m => { const t = M.tiene(m.id); return `<div class="pan mej ${t ? 'si' : s.nivel > k ? '' : 'no'}"><div class="fila entre" style="flex-wrap:nowrap"><h3>${m.n}</h3><small>${E(m.c)}</small></div><small>${m.d}</small>${t ? `<button class="b" disabled>${tr('Owned')}</button>` : s.nivel <= k ? `<button class="b" disabled>${tr('Reach level {0}', k + 1)}</button>` : s.rep < m.rep ? `<button class="b" disabled>${tr('Needs {0} reputation', m.rep)}</button>` : bot('mejora', m.id, tr('Buy for {0}', E(m.c)), { k: 'oro', c: m.c })}</div>`; }).join('')}</div>`).join(''));
-  } };
-  const LENG = window.I18n;
-  const cuando = ts => new Date(ts).toLocaleString(LENG.lang === 'es' ? 'es-ES' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
-  function fichaHtml(f) {
-    const s = S(), yo = f.n === ranura, d = yo ? { niv: M.nivel().n, dia: s.dia, neto: M.neto(), alb: s.codice.length, est: s.estrellas } : f;
-    const txt = f.vacia ? tr('Empty') : f.rota ? tr('This game can\'t be read') : tr('{0}, day {1}, {2}, {3} of {4} cards', d.niv, d.dia, E(d.neto), d.alb, D.TOTAL) + (d.est ? tr(', franchise ×{0}', M.num(1 + .25 * d.est, 2)) : '');
-    return `<div class="li"><span><b>${tr('Game {0}', f.n)}</b><br><small>${txt}${f.ts ? '<br>' + tr('Last played {0}', cuando(f.ts)) : ''}</small></span><span class="fila botr">${yo ? `<span class="et2">${tr('Playing')}</span>` : (f.vacia ? '' : bot('borraRan', f.n, tr('Delete'), { k: 'ch rojo' })) + (f.rota ? '' : bot('ranura', f.n, f.vacia ? tr('New game') : tr('Play'), { k: 'ch' }))}</span></div>`;
+  function stopRestore() {
+    if (!minigame) return;
+    const { x, z, a, k, id } = minigame;
+    minigame = null;
+    const p = x >= z + a * 0.36 && x <= z + a * 0.64 ? 2 : x >= z && x <= z + a ? 1 : 0,
+      q = A.restore(id, k, p);
+    if (q != null) {
+      toast(
+        p === 2
+          ? tr('Perfect: +{0} points.', q)
+          : p
+            ? tr('Well done: +{0} points.', q)
+            : q < 0
+              ? tr('Your hand slipped: {0} points.', q)
+              : tr('Barely noticeable.'),
+      );
+      playSound(p === 2 ? [660, 880, 1100] : p ? [520, 660] : [200, 150]);
+    }
+    $('x1')._h = null;
   }
-  V.ajustes = { t: `<div class="tit"><h1>${tr('Settings')}</h1></div><div class="g2 iguales"><div class="pila"><div class="pan"><h2>${tr('Language')}</h2><p class="su">${tr('Automatic follows your system language.')}</p><select class="sep" id="lang" aria-label="${tr('Language')}"><option value="">${tr('Automatic ({0})', LENG.LISTA[LENG.sistema])}</option>${Object.entries(LENG.LISTA).map(([k, n]) => `<option value="${k}" lang="${k}">${n}</option>`).join('')}</select></div><div class="pan"><h2>${tr('Look and sound')}</h2><div class="tablas sep" id="a1"></div><div class="sep" id="a2"></div></div><div class="pan"><h2>${tr('Time')}</h2><p class="su">${tr('Press the clock in the header or the space bar. The game also stops while the Magpie is explaining something.')}</p><div class="sep" id="a3"></div></div></div><div class="pila"><div class="pan"><h2>Tutorial</h2><p class="su">${tr('Replays your first purchase with the Magpie, plus the notes for each section. Your progress is safe.')}</p><div class="sep">${bot('tutorial', 0, tr('Replay tutorial'))}</div></div><div class="pan"><h2>${tr('Saved games')}</h2><p class="su">${tr('Three separate games, saved in this browser every few seconds.')}</p><div class="sep" id="a4"></div><p class="su sep">${tr('These buttons act on the game you are playing. Use the code to move it to another browser.')}</p><div class="fila sep">${bot('copiar', 0, tr('Copy save'), { k: 'azul' })}${bot('importar', 0, tr('Load code'))}${bot('borrar', 0, tr('Start over'), { k: 'rojo' })}</div></div><div class="pan creditos"><h2>${tr('Credits')}</h2><div class="li"><span>${tr('Created by')}</span><a href="https://github.com/Kaysera14" target="_blank" rel="noopener">Kaysera14</a></div><div class="li"><span>${tr('Source code')}</span><a href="https://github.com/Kaysera14/chollopolis" target="_blank" rel="noopener">github.com/Kaysera14/chollopolis</a></div><div class="li"><span>${tr('Typefaces')}</span><span class="su">${tr('Figtree and Baloo 2, SIL OFL licence')}</span></div><p class="su sep">${tr('Inspired by FeeBay Simulator by Lake Country Games. This is an independent project, not affiliated with them. All brands, characters and cards are made up.')}</p></div></div></div>`, m() { $('lang').value = LENG.pref; leeFichas(); }, p() { pon($('a4'), fichas.map(fichaHtml).join('')); pon($('a1'), [['', tr('Automatic')], ['claro', tr('Day')], ['oscuro', tr('Night')]].map(([k, t]) => bot('modo', k, t, { k: S().modo === k ? 'on' : '' })).join('')); pon($('a2'), bot('sonido', 0, S().silencio ? tr('Turn sound on') : tr('Turn sound off'))); pon($('a3'), bot('pausa', 0, S().pausa ? tr('Resume') : tr('Pause'), { k: S().pausa ? 'azul' : '' })); } };
+  V.packs = {
+    t: `<div class="title"><div><h1>${tr('Pack machine')}</h1><p>${tr('Six cards: four regular, one uncommon or better, and one shiny rare or better. Authentic and in good shape.')}</p></div></div><div class="packShelf" id="s1"></div><div class="panel gap"><h2>${tr('Odds')}</h2><div id="s2" style="overflow-x:auto"></div></div>`,
+    p() {
+      put(
+        $('s1'),
+        D.SETS.map((c, k) => {
+          const top = D.CR.find(x => x.set === k && x.r === 5),
+            p = M.packPrice(k),
+            t = S().album.filter(x => D.ALBUM_SETS[k].k.includes(x)).length;
+          return `<div class="panel packTile"><span class="packArt" style="--h:${[40, 10, 200, 110, 250, 290][k]}"><span>${c.n}</span><img src="${sprite(top.id)}" alt=""><small>${tr('6 cards')}</small></span><small>${tr('{0} of {1} in your album', t, D.ALBUM_SETS[k].k.length)}</small>${button('pack', k, tr('Open for {0}', E(p)), { k: 'gold', c: p })}</div>`;
+        }).join(''),
+      );
+      const o = M.packOdds();
+      put(
+        $('s2'),
+        `<table style="border-spacing:18px 5px;margin-left:-18px;text-align:left"><tr><th>${tr('Rarity')}</th><th>${tr('Cards 1 to 4')}</th><th>${tr('Fifth')}</th><th>${tr('Sixth')}</th></tr>${D.RARITIES.map((r, i) => `<tr><td><b>${r.n}</b></td>${o.map(x => `<td>${pct(x[i], 1)}</td>`).join('')}</tr>`).join('')}</table>`,
+      );
+    },
+  };
+  V.collection = {
+    t: `<div class="title"><div><h1>${tr('Card album')}</h1><p>${tr('Every card that has passed through your hands. A complete set is worth 10% more.')}</p></div></div><div class="panel" id="k1"></div><div class="panel showcase gap" id="k2"></div><div class="tabs gap" id="k3"></div><div class="panel gap" id="k4"></div>`,
+    p() {
+      const s = S(),
+        n = s.album.length,
+        vi = M.itemsIn('showcase');
+      put(
+        $('k1'),
+        `<small>Total</small><div class="price mark">${tr('{0} of {1}', n, D.TOTAL)} <small>(${pct(n / D.TOTAL)})</small></div><i class="bar accent"><b style="width:${(n / D.TOTAL) * 100}%"></b></i>`,
+      );
+      const cs =
+        vi.map(i => zoomable(i)).join('') +
+        missingCards(Math.max(0, 9 - vi.length))
+          .map(emptySlot)
+          .join('');
+      put(
+        $('k2'),
+        `<div class="row spread"><div><h2>${tr('Showcase')}</h2><small>${tr("Your gems. They aren't sold, take no slots, and come with you if you open a franchise.")}</small></div><b class="good">${E(vi.reduce((a, i) => a + M.value(i), 0))}</b></div><div class="strip">${cs}</div>${vi.length ? '' : `<p class="soft">${tr('Press the crown on a card in your inventory to show it off here')}</p>`}`,
+      );
+      const C = D.ALBUM_SETS,
+        t = k => C[k].k.filter(x => s.album.includes(x)).length;
+      put(
+        $('k3'),
+        C.map((c, k) =>
+          button('albumSet', k, `${c.n}${c.ed ? tr(' 1st ed.') : ''} ${t(k)}/${c.k.length}`, {
+            k: 'ch' + (F.albumSet === k ? ' on' : ''),
+          }),
+        ).join(''),
+      );
+      const c = C[F.albumSet],
+        h = t(F.albumSet);
+      put(
+        $('k4'),
+        `<div class="row spread"><h2>${c.n}${c.ed ? tr(', first edition') : ''}</h2><b class="${h === c.k.length ? 'good' : 'soft'}">${h === c.k.length ? tr('Complete: +10% value') : tr('{0} of {1}, {2}', h, c.k.length, pct(h / c.k.length))}</b></div><div class="albumSet">${c.k
+          .map(k => {
+            const x = { ed: k >= 5000 ? 1 : 0, c: Math.floor((k % 5000) / 10), v: k % 10 },
+              yes = s.album.includes(k);
+            return `<div class="${yes ? '' : 'missing'}">${yes ? rawCard(x) : emptySlot(x.c)}<span>${M.name({ ...x, ed: 0 })}</span><small>${yes ? `×${s.timesOwned[k] || 1}${s.bestGrade[k] ? tr(', grade {0}', gradeShort(s.bestGrade[k])) : ''}` : tr('Missing')}</small></div>`;
+          })
+          .join('')}</div>`,
+      );
+    },
+  };
+  V.stats = {
+    t: `<div class="title"><div><h1>${tr('Statistics')}</h1><p>${tr("Numbers don't lie. Listings do.")}</p></div></div><div class="g3" id="z1"></div>`,
+    p() {
+      const s = S(),
+        t = s.stats,
+        g = (h, l) =>
+          `<div class="panel"><h2>${h}</h2>${l.map(([a, b, k]) => `<div class="li"><span>${a}</span><b class="${k || ''}">${b}</b></div>`).join('')}</div>`;
+      put(
+        $('z1'),
+        g(tr('Money'), [
+          [tr('Earned'), E(t.earned), 'good'],
+          [tr('Spent'), E(t.spent), 'bad'],
+          [tr('Sales profit'), sg(t.profit), t.profit >= 0 ? 'good' : 'bad'],
+          [tr('Peak net worth'), E(t.peakNetWorth)],
+          [tr('Fees paid'), E(t.feesPaid), 'bad'],
+          [tr('Spent on grading'), E(t.gradingSpend), 'bad'],
+          [tr('Team profit'), sg(t.teamProfit)],
+        ]) +
+          g(tr('Market'), [
+            [tr('Purchases'), M.num(t.purchases)],
+            [tr('Sales'), M.num(t.sales)],
+            [tr('Offers accepted'), t.offersAccepted],
+            [tr('Sellers offended'), t.insults],
+            [tr('Buyers who bolted'), t.noShows, 'bad'],
+            [tr('Fakes suffered'), t.fakesFound, 'bad'],
+            [tr('Auctions won'), t.auctionsWon],
+          ]) +
+          g(tr('Cards'), [
+            [tr('Graded'), M.num(t.cardsGraded)],
+            [tr('Grade 10s'), t.tens, 'mark'],
+            [tr('Black seals'), t.blackSeals, 'mark'],
+            [tr('Mythics'), M.num(t.mythics)],
+            [tr('Lots opened'), M.num(t.lotsOpened)],
+            [tr('Storage units opened'), t.storageUnits],
+            [tr('Packs opened'), t.packsOpened],
+            [tr('Restorations'), t.restorations],
+          ]),
+      );
+    },
+  };
+  V.achievements = {
+    t: `<div class="title"><div><h1>${tr('Achievements')}</h1><p id="g0"></p></div><div id="g1"></div></div><div id="g2"></div>`,
+    p() {
+      const s = S();
+      put($('g0'), tr('{0} of {1} earned', s.achievements.length, D.ACHIEVEMENTS.length));
+      const c = unclaimedCount();
+      put($('g1'), c ? button('claimAll', 0, tr('Claim all ({0})', c), { k: 'gold' }) : '');
+      put(
+        $('g2'),
+        [tr('Bronze'), tr('Silver'), tr('Gold##short')]
+          .map((n, g) => {
+            const l = D.ACHIEVEMENTS.map((x, k) => [x, k]).filter(x => x[0].g === g);
+            return `<h2 class="mark">${n} <small>${tr('{0} of {1}', l.filter(x => s.achievements.includes(x[1])).length, l.length)}</small></h2><div class="tierGrid">${l
+              .map(([x, k]) => {
+                const yes = s.achievements.includes(k),
+                  co = s.claimed.includes(k);
+                return `<div class="panel upgradeCard ${co ? 'yes' : yes ? 'highlight' : ''}"><h3>${x.n}</h3><small>${x.secret && !yes ? tr('Hidden: earn it to see it.') : x.d}</small><div class="row spread"><b class="good">${E(x.eur)}</b>${yes && !co ? button('claim', k, tr('Claim'), { k: 'ch gold' }) : `<small>${co ? tr('Earned') : tr('Locked')}</small>`}</div></div>`;
+              })
+              .join('')}</div>`;
+          })
+          .join(''),
+      );
+    },
+  };
+  V.upgradeShop = {
+    t: `<div id="m1"></div><div id="m2" class="gap"></div>`,
+    p() {
+      const s = S(),
+        N = M.level(),
+        n = D.LEVELS[s.level],
+        nn = M.netWorth(),
+        ok = (a, b, t) =>
+          `<span class="chipTag" style="${a >= b ? 'background:var(--good);color:var(--good)' : ''}">${t}</span>`,
+        stars = M.starsAvailable();
+      put(
+        $('m1'),
+        `<div class="panel highlight"><div class="split"><div class="row"><span class="badge">${icon('crown')}</span><div><small>${tr('Business level {0}', s.level)}</small><h1>${N.n}</h1><p class="soft">${N.d}</p></div></div>${n ? `<div style="text-align:right"><small>${tr('Next:')} <b>${n.n}</b></small><div class="row gap">${ok(s.money, n.c, tr('Costs {0}', E(n.c)))}${ok(nn, n.netWorth, tr('Net worth {0}', E(n.netWorth)))}${ok(s.rep, n.r, tr('Reputation {0}', M.num(n.r)))}</div><div class="gap">${button('level', 0, tr('Level up'), { k: 'brand', no: s.rep < n.r || nn < n.netWorth || s.money < n.c })}</div></div>` : ''}</div><div class="g4 gap dataGrid">${dd(tr('Extra listings'), '+' + N.feed)}${dd(tr('Inventory'), tr('{0} slots', M.capacity()))}${dd(tr('Daily reputation'), '+' + N.rep)}${dd(tr('Team positions'), N.team)}</div></div>${s.level === 6 ? `<div class="panel goalBox gap split"><div><h2>${tr('Open a franchise')}</h2><p class="soft">${tr('Sell the business and start another with +25% value on every card per star. You keep your album, achievements, showcase and hall of fame.')}</p><small>${tr('First star at a net worth of €5M, then €20M, €45M…')}</small></div>${button('franchise', 0, stars ? tr(stars === 1 ? 'Hand over for {0} star' : 'Hand over for {0} stars', stars) : tr('You need €5M'), { k: 'gold', no: !stars })}</div>` : ''}`,
+      );
+      put(
+        $('m2'),
+        D.LEVELS.map(
+          (L, k) =>
+            `<h2 class="gap">${tr('Level {0}: {1} {2}', k + 1, L.n, s.level > k ? '' : `<small>${tr('Locked##level')}</small>`)}</h2><div class="tierGrid">${D.UPGRADES.filter(
+              m => m.lv === k + 1,
+            )
+              .map(m => {
+                const t = M.has(m.id);
+                return `<div class="panel upgradeCard ${t ? 'yes' : s.level > k ? '' : 'no'}"><div class="row spread" style="flex-wrap:nowrap"><h3>${m.n}</h3><small>${E(m.c)}</small></div><small>${m.d}</small>${t ? `<button class="b" disabled>${tr('Owned')}</button>` : s.level <= k ? `<button class="b" disabled>${tr('Reach level {0}', k + 1)}</button>` : s.rep < m.rep ? `<button class="b" disabled>${tr('Needs {0} reputation', m.rep)}</button>` : button('buyUpgrade', m.id, tr('Buy for {0}', E(m.c)), { k: 'gold', c: m.c })}</div>`;
+              })
+              .join('')}</div>`,
+        ).join(''),
+      );
+    },
+  };
+  const I18N = window.I18n;
+  const formatDate = ts =>
+    new Date(ts).toLocaleString(I18N.lang === 'es' ? 'es-ES' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
+  function slotHtml(f) {
+    const s = S(),
+      isCurrent = f.n === slot,
+      d = isCurrent
+        ? { levelName: M.level().n, day: s.day, netWorth: M.netWorth(), alb: s.album.length, stars: s.stars }
+        : f;
+    const txt = f.empty
+      ? tr('Empty')
+      : f.unreadable
+        ? tr("This game can't be read")
+        : tr('{0}, day {1}, {2}, {3} of {4} cards', d.levelName, d.day, E(d.netWorth), d.alb, D.TOTAL) +
+          (d.stars ? tr(', franchise ×{0}', M.num(1 + 0.25 * d.stars, 2)) : '');
+    return `<div class="li"><span><b>${tr('Game {0}', f.n)}</b><br><small>${txt}${f.ts ? '<br>' + tr('Last played {0}', formatDate(f.ts)) : ''}</small></span><span class="row rowActions">${isCurrent ? `<span class="chipTag">${tr('Playing')}</span>` : (f.empty ? '' : button('deleteSlot', f.n, tr('Delete'), { k: 'ch danger' })) + (f.unreadable ? '' : button('slot', f.n, f.empty ? tr('New game') : tr('Play'), { k: 'ch' }))}</span></div>`;
+  }
+  V.settings = {
+    t: `<div class="title"><h1>${tr('Settings')}</h1></div><div class="g2 even"><div class="stack"><div class="panel"><h2>${tr('Language')}</h2><p class="soft">${tr('Automatic follows your system language.')}</p><select class="gap" id="lang" aria-label="${tr('Language')}"><option value="">${tr('Automatic ({0})', I18N.LANGUAGES[I18N.system])}</option>${Object.entries(
+      I18N.LANGUAGES,
+    )
+      .map(([k, n]) => `<option value="${k}" lang="${k}">${n}</option>`)
+      .join(
+        '',
+      )}</select></div><div class="panel"><h2>${tr('Look and sound')}</h2><div class="tabs gap" id="a1"></div><div class="gap" id="a2"></div></div><div class="panel"><h2>${tr('Time')}</h2><p class="soft">${tr('Press the clock in the header or the space bar. The game also stops while the Magpie is explaining something.')}</p><div class="gap" id="a3"></div></div></div><div class="stack"><div class="panel"><h2>Tutorial</h2><p class="soft">${tr('Replays your first purchase with the Magpie, plus the notes for each section. Your progress is safe.')}</p><div class="gap">${button('tutorial', 0, tr('Replay tutorial'))}</div></div><div class="panel"><h2>${tr('Saved games')}</h2><p class="soft">${tr('Three separate games, saved in this browser every few seconds.')}</p><div class="gap" id="a4"></div><p class="soft gap">${tr('These buttons act on the game you are playing. Use the code to move it to another browser.')}</p><div class="row gap">${button('copySave', 0, tr('Copy save'), { k: 'primary' })}${button('openLoadCode', 0, tr('Load code'))}${button('eraseSave', 0, tr('Start over'), { k: 'danger' })}</div></div><div class="panel credits"><h2>${tr('Credits')}</h2><div class="li"><span>${tr('Created by')}</span><a href="https://github.com/Kaysera14" target="_blank" rel="noopener">Kaysera14</a></div><div class="li"><span>${tr('Source code')}</span><a href="https://github.com/Kaysera14/chollopolis" target="_blank" rel="noopener">github.com/Kaysera14/chollopolis</a></div><div class="li"><span>${tr('Typefaces')}</span><span class="soft">${tr('Figtree and Baloo 2, SIL OFL licence')}</span></div><p class="soft gap">${tr('Inspired by FeeBay Simulator by Lake Country Games. This is an independent project, not affiliated with them. All brands, characters and cards are made up.')}</p></div></div></div>`,
+    m() {
+      $('lang').value = I18N.pref;
+      readSlots();
+    },
+    p() {
+      put($('a4'), slotSummaries.map(slotHtml).join(''));
+      put(
+        $('a1'),
+        [
+          ['', tr('Automatic')],
+          ['light', tr('Day')],
+          ['dark', tr('Night')],
+        ]
+          .map(([k, t]) => button('mode', k, t, { k: S().mode === k ? 'on' : '' }))
+          .join(''),
+      );
+      put($('a2'), button('sound', 0, S().muted ? tr('Turn sound on') : tr('Turn sound off')));
+      put($('a3'), button('pause', 0, S().pause ? tr('Resume') : tr('Pause'), { k: S().pause ? 'primary' : '' }));
+    },
+  };
 
-  function ver(v) { if (!V[v] || !abierta(v)) v = 'panel'; if (v !== vista) scrollTo(0, 0); vista = v; juego = null; ultima[grupoDe(v)[0]] = v; M.mirar(v === 'mercado'); const e = $('vista'); e.innerHTML = limpia(V[v].t); V[v].m?.(); pinta(); Tutorial.abre(v); }
-  let cajaAnt = null;
-  function pinta() {
-    const s = S(); pon($('caja'), E(s.dinero)); pon($('neto'), E(M.neto())); pon($('rep'), M.num(Math.floor(s.rep))); pon($('dia'), tr('Day {0}', s.dia) + ','); const qu = s.pausa; pon($('fase'), qu ? tr('paused') : FASE[M.fase()]); $('pausa').setAttribute('aria-pressed', qu); $('pausa').title = qu ? tr('Resume (space)') : tr('Pause (space)'); pon($('pico'), ico(qu ? 'play' : 'pausa')); $('diab').style.width = s.hora / M.DIA * 100 + '%';
-    if (cajaAnt != null && Math.abs(s.dinero - cajaAnt) >= Math.max(1, cajaAnt * .004)) { const d = document.createElement('span'); d.className = 'sube' + (s.dinero < cajaAnt ? ' roj' : ''); d.textContent = sg(s.dinero - cajaAnt); const p = $('caja').parentNode; p.querySelectorAll('.sube').forEach(x => x.remove()); p.append(d); setTimeout(() => d.remove(), 1100); } cajaAnt = s.dinero;
-    const ev = s.evento && D.EVENTOS[s.evento.k]; pon($('evento'), ev ? `<button data-action="ver" data-id="tendencias"><b>${ev.n}</b><span>${ev.t.replace('{s}', D.COLECCIONES[s.evento.set].n)}</span><b>${Math.floor(s.evento.t / 60)}:${String(Math.floor(s.evento.t % 60)).padStart(2, '0')}</b></button>` : '');
-    const m = document.documentElement; if ((m.dataset.modo || '') !== s.modo) s.modo ? m.dataset.modo = s.modo : delete m.dataset.modo;
-    pintaNav(); pintaGuia(); V[vista].p(); for (const b of document.querySelectorAll('[data-cost]')) { const no = s.dinero < +b.dataset.cost; if (b.disabled !== no) b.disabled = no; }
+  function showView(v) {
+    if (!V[v] || !isViewOpen(v)) v = 'home';
+    if (v !== view) scrollTo(0, 0);
+    view = v;
+    minigame = null;
+    lastView[groupOf(v)[0]] = v;
+    M.setViewing(v === 'market');
+    const e = $('view');
+    e.innerHTML = tidy(V[v].t);
+    V[v].m?.();
+    render();
+    Tutorial.onView(v);
+  }
+  let lastCash = null;
+  function render() {
+    const s = S();
+    put($('cash'), E(s.money));
+    put($('netWorth'), E(M.netWorth()));
+    put($('rep'), M.num(Math.floor(s.rep)));
+    put($('day'), tr('Day {0}', s.day) + ',');
+    const paused = s.pause;
+    put($('phase'), paused ? tr('paused') : PHASE_NAMES[M.phase()]);
+    $('pause').setAttribute('aria-pressed', paused);
+    $('pause').title = paused ? tr('Resume (space)') : tr('Pause (space)');
+    put($('pico'), icon(paused ? 'play' : 'pause'));
+    $('dayBar').style.width = (s.time / M.DAY_LENGTH) * 100 + '%';
+    if (lastCash != null && Math.abs(s.money - lastCash) >= Math.max(1, lastCash * 0.004)) {
+      const d = document.createElement('span');
+      d.className = 'rising' + (s.money < lastCash ? ' bad' : '');
+      d.textContent = sg(s.money - lastCash);
+      const p = $('cash').parentNode;
+      p.querySelectorAll('.rising').forEach(x => x.remove());
+      p.append(d);
+      setTimeout(() => d.remove(), 1100);
+    }
+    lastCash = s.money;
+    const ev = s.event && D.EVENTS[s.event.k];
+    put(
+      $('event'),
+      ev
+        ? `<button data-action="show" data-id="trends"><b>${ev.n}</b><span>${ev.t.replace('{s}', D.SETS[s.event.set].n)}</span><b>${Math.floor(s.event.t / 60)}:${String(Math.floor(s.event.t % 60)).padStart(2, '0')}</b></button>`
+        : '',
+    );
+    const m = document.documentElement;
+    if ((m.dataset.mode || '') !== s.mode) s.mode ? (m.dataset.mode = s.mode) : delete m.dataset.mode;
+    renderNav();
+    renderGoal();
+    V[view].p();
+    for (const b of document.querySelectorAll('[data-cost]')) {
+      const no = s.money < +b.dataset.cost;
+      if (b.disabled !== no) b.disabled = no;
+    }
   }
 
-  // ── Avisos y sonido ──
-  function nota(t, k = '') { const c = $('tostadas'), d = document.createElement('div'); d.className = 'toast ' + k; d.textContent = frase(t); c.append(d); while (c.children.length > (innerWidth > 800 ? 2 : 1)) c.firstChild.remove(); setTimeout(() => d.remove(), 4200); }
-  let ctx, ult = 0; function suena(f, tipo = 'triangle', v = .045) { if (S().silencio || !ctx || document.hidden || ctx.currentTime - ult < .08) return; ult = ctx.currentTime; f.forEach((x, i) => { const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * .075; o.type = tipo; o.frequency.value = x; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0004, t + .18); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .19); }); }
-  function dialogo(h, an = 440, k = '') { const d = $('dlg'); d.className = k; d.style.setProperty('--an', an + 'px'); d.innerHTML = limpia(h); if (!d.open) d.showModal(); d.scrollTop = 0; for (const b of d.querySelectorAll('[data-cost]')) b.disabled = S().dinero < +b.dataset.cost; }
-  const cierra = () => $('dlg').open && $('dlg').close();
+  // ── Toasts and sound ──
+  function toast(t) {
+    const c = $('toasts'),
+      d = document.createElement('div');
+    d.className = 'toast';
+    d.textContent = sentence(t);
+    c.append(d);
+    while (c.children.length > (innerWidth > 800 ? 2 : 1)) c.firstChild.remove();
+    setTimeout(() => d.remove(), 4200);
+  }
+  let ctx,
+    last = 0;
+  function playSound(f, type = 'triangle', v = 0.045) {
+    if (S().muted || !ctx || document.hidden || ctx.currentTime - last < 0.08) return;
+    last = ctx.currentTime;
+    f.forEach((x, i) => {
+      const o = ctx.createOscillator(),
+        g = ctx.createGain(),
+        t = ctx.currentTime + i * 0.075;
+      o.type = type;
+      o.frequency.value = x;
+      g.gain.setValueAtTime(v, t);
+      g.gain.exponentialRampToValueAtTime(0.0004, t + 0.18);
+      o.connect(g).connect(ctx.destination);
+      o.start(t);
+      o.stop(t + 0.19);
+    });
+  }
+  function openDialog(h, width = 440, k = '') {
+    const d = $('dlg');
+    d.className = k;
+    d.style.setProperty('--width', width + 'px');
+    d.innerHTML = tidy(h);
+    if (!d.open) d.showModal();
+    d.scrollTop = 0;
+    for (const b of d.querySelectorAll('[data-cost]')) b.disabled = S().money < +b.dataset.cost;
+  }
+  const closeDialog = () => $('dlg').open && $('dlg').close();
 
-  function verAnuncio(id, msg = '') {
-    const a = S().anuncios.find(x => x.id === id); if (!a) return dialogo(`<div class="dl"><h2>${tr('This listing is gone')}</h2><p class="su">${msg || tr('It expired, or someone was faster.')}</p>${bot('cerrar', 0, tr('Back'), { k: 'azul' })}</div>`); const i = a.it, L = M.tiene('lupa'), p0 = Math.round(a.pide * .78);
-    dialogo(`<div class="dl"><div class="ar1">${i ? carta(i) : loteCard(a)}<div class="crece"><small>${D.MERCADOS[a.k].n}</small><h2>${a.tit}</h2><small>${tr('Sold by @{0}', a.por)}</small><p class="sep">${a.d}</p><div class="precio">${E(a.pide)}${a.antes ? `<s>${E(a.antes)}</s>` : ''}</div></div></div><div class="dat2">${dd(tr('Estimated value'), rangoTx(a), 'azt')}${i ? dd(tr('Condition'), estado(i)) + dd(tr('Rarity'), rareza(i)) + dd(tr('Centring'), L ? `${cen(i)}, ${M.lado(i)}` : tr('You need the magnifying glass')) + dd(tr('Hint'), L ? i.est >= 92 ? tr('Perfect corners') : i.est >= 80 ? tr('Very clean') : i.est >= 64 ? tr('A few light scuffs') : i.est >= 45 ? tr('Whitened edges') : tr('Visible creases') : tr('You need the magnifying glass')) : dd(tr('Contents'), tr(a.its.length === 1 ? '{0} card' : '{0} cards', a.its.length))}${dd(tr('Fake risk'), M.tiene('uv') ? pct(a.riesgo / 100) : tr('You need the lamp##cap'))}</div>${msg ? `<b class="ort">${msg}</b>` : ''}${a.of < 2 && a.k !== 5 ? `<div class="of"><b class="ort">${tr('Make an offer')}</b><input class="oro-r" type="range" id="oferta" min="10" max="100" value="78" aria-label="${tr('Percentage offered')}"><div class="fila entre"><span>${tr('You offer')} <b id="ofv">${E(p0)}</b> <small>${tr('of {0}', E(a.pide))}</small></span>${bot('ofertar', a.id, tr('Send offer'), { k: 'oro ch' })}</div></div>` : `<small>${tr('This seller isn\'t taking any more offers.')}</small>`}<div class="dos">${bot('cerrar', 0, tr('Pass'))}${bot('comprarD', a.id, tr('Buy for {0}', E(a.pide)), { k: 'rojo2 g', c: a.pide })}</div></div>`, 470);
+  function showListing(id, msg = '') {
+    const a = S().listings.find(x => x.id === id);
+    if (!a)
+      return openDialog(
+        `<div class="dl"><h2>${tr('This listing is gone')}</h2><p class="soft">${msg || tr('It expired, or someone was faster.')}</p>${button('close', 0, tr('Back'), { k: 'primary' })}</div>`,
+      );
+    const i = a.it,
+      L = M.has('magnifier'),
+      p0 = Math.round(a.ask * 0.78);
+    openDialog(
+      `<div class="dl"><div class="cardRow">${i ? card(i) : lotCard(a)}<div class="grow"><small>${D.MARKETS[a.k].n}</small><h2>${a.title}</h2><small>${tr('Sold by @{0}', a.sellerName)}</small><p class="gap">${a.d}</p><div class="price">${E(a.ask)}${a.before ? `<s>${E(a.before)}</s>` : ''}</div></div></div><div class="dataGrid">${dd(tr('Estimated value'), rangeText(a))}${i ? dd(tr('Condition'), conditionOf(i)) + dd(tr('Rarity'), rarity(i)) + dd(tr('Centring'), L ? `${centring(i)}, ${M.lean(i)}` : tr('You need the magnifying glass')) + dd(tr('Hint'), L ? (i.condition >= 92 ? tr('Perfect corners') : i.condition >= 80 ? tr('Very clean') : i.condition >= 64 ? tr('A few light scuffs') : i.condition >= 45 ? tr('Whitened edges') : tr('Visible creases')) : tr('You need the magnifying glass')) : dd(tr('Contents'), tr(a.its.length === 1 ? '{0} card' : '{0} cards', a.its.length))}${dd(tr('Fake risk'), M.has('uv') ? pct(a.risk / 100) : tr('You need the lamp##cap'))}</div>${msg ? `<b class="mark">${msg}</b>` : ''}${a.of < 2 && a.k !== 5 ? `<div class="of"><b class="mark">${tr('Make an offer')}</b><input type="range" id="offer" min="10" max="100" value="78" aria-label="${tr('Percentage offered')}"><div class="row spread"><span>${tr('You offer')} <b id="ofv">${E(p0)}</b> <small>${tr('of {0}', E(a.ask))}</small></span>${button('makeOffer', a.id, tr('Send offer'), { k: 'gold ch' })}</div></div>` : `<small>${tr("This seller isn't taking any more offers.")}</small>`}<div class="twoCols">${button('close', 0, tr('Pass'))}${button('buyFromDialog', a.id, tr('Buy for {0}', E(a.ask)), { k: 'brand g', c: a.ask })}</div></div>`,
+      470,
+    );
   }
-  function verPrecio(id) { const i = S().items.find(x => x.id === id); if (!i) return; const v = M.valor(i); dialogo(`<div class="dl"><div class="ar1">${carta(i)}<div class="crece"><small>${tr('List for sale')}</small><h2>${M.nombre(i)}</h2><p>${tr('Worth')} <b class="azt">${E(v)}</b> <small>${tr('and you paid {0}', E(i.pagado || 0))}</small></p><div class="precio ver sep" id="pv1"></div></div></div><input type="range" id="prec" min="50" max="200" value="105" step="5" aria-label="${tr('Price relative to value')}"><div class="tablas">${[50, 75, 100, 130, 160, 200].map(p => bot('pre', p, pct(p / 100), { k: 'ch' })).join('')}</div><div class="box"><div class="fila entre"><b>${tr('Chance of sale')}</b><b class="ort" id="pv2"></b></div><small>${tr('The listing lasts 4 minutes. If nobody buys it, the card returns to your inventory.')}</small></div><div class="dos">${bot('cerrar', 0, tr('Cancel'))}${bot('anuncia', i.id, tr('Post listing'), { k: 'azul g' })}</div></div>`, 440); precio(); }
-  function precio() { const i = S().items.find(x => x.id === +$('dlg').querySelector('[data-action=anuncia]').dataset.id), r = $('prec').value / 100; pon($('pv1'), `${E(M.red(M.valor(i) * r))} <small>${tr('{0} of value', pct(r))}</small>`); pon($('pv2'), tr('{0} per minute', pct(M.porMin(r)))); }
-  function verZoom(id) { const s = S(), i = s.items.find(x => x.id === id) || s.lotes.find(l => l.it.id === id)?.it || s.ofertasDia.find(d => d.it.id === id)?.it; if (!i) return; const c = D.CR[i.c], k = M.clave(i); dialogo(`<div class="dl"><div style="position:relative" id="z3d">${carta(i)}</div><div class="box" style="width:100%"><h2>${M.nombre(i)}</h2><small>${c.tn}, ${D.COLECCIONES[c.set].n}, ${rareza(i)}</small><div class="dat2 sep">${dd(tr('Value'), E(M.valor(i)), 'azt')}${dd(tr('Market'), camb(i.c))}${dd(tr('Condition'), estado(i))}${dd(tr('Centring'), M.tiene('lupa') ? cen(i) : '?')}${dd(tr('Popularity'), c.pop + '/100')}${dd(tr('Scarcity'), 100 - c.oferta + '/100')}${dd(tr('Tags'), etiq(c.tags))}${dd(tr('You\'ve had'), '×' + (s.veces[k] || 0))}</div><div class="sep">${mini(s.hist[i.c])}</div></div>${bot('cerrar', 0, tr('Close'))}</div>`, 330, 'zoom'); $('z3d').querySelector('.in').insertAdjacentHTML('beforeend', '<i class="brillo"></i>'); }
-  document.addEventListener('pointermove', e => { const z = $('z3d'); if (!z || !$('dlg').open) return; const r = z.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, l = v => Math.max(-.3, Math.min(1.3, v)); z.style.setProperty('--ry', (l(x) - .5) * 26 + 'deg'); z.style.setProperty('--rx', (.5 - l(y)) * 22 + 'deg'); z.style.setProperty('--mx', x * 100 + '%'); z.style.setProperty('--my', y * 100 + '%'); });
-  function abrir(tit, sub, l, p, k, nuevas, auto) {
-    const v = l.reduce((a, i) => a + M.valorDe(i), 0), mejor = l.reduce((a, b) => M.valorDe(b) > M.valorDe(a) ? b : a), bar = l.filter(i => M.valorDe(i) < umbral()).map(i => i.id);
-    dialogo(`<div class="dl"><div class="fila entre"><div><small>${sub}</small><h2>${tit}</h2></div><div class="fila">${[[tr('Paid'), E(p), ''], [tr('Worth'), E(v), 'ver'], [tr('Net'), sg(v - p), v >= p ? 'ver' : 'roj']].map(x => `<div class="chip oculto" style="visibility:hidden"><small style="display:inline">${x[0]}</small> <span class="${x[2]}">${x[1]}</span></div>`).join('')}</div></div><div class="aper ${k}">${l.map(i => `<button class="vol ${D.CR[i.c].r >= 3 || i.v >= 3 ? 'top' : ''}" data-action="gira"><span class="gira">${carta(i)}<span class="dorso"><b>Ch</b></span></span><span class="leg">${D.CR[i.c].n}<br><b class="ver">${E(M.valorDe(i))}</b>${nuevas.includes(i.id) ? `<br><b class="ort">${tr('New')}</b>` : ''}</span></button>`).join('')}</div><div class="fila entre"><span id="mejorT" style="visibility:hidden">${tr('Best pull:')} <b class="ort">${M.nombre(mejor)}</b></span><div class="fila">${auto ? '' : bot('giraTodo', 0, tr('Flip all'))}${bar.length > 2 ? bot('barato', bar.join(','), tr('Sell off {0} cheap ones', bar.length)) : ''}${bot('cerrar', 0, tr('To inventory'), { k: 'azul' })}</div></div></div>`, l.length > 9 ? 860 : 700);
-    if (auto) [...$('dlg').querySelectorAll('.vol')].forEach((b, i) => setTimeout(() => gira(b), 350 + i * 170));
+  function showPriceDialog(id) {
+    const i = S().items.find(x => x.id === id);
+    if (!i) return;
+    const v = M.value(i);
+    openDialog(
+      `<div class="dl"><div class="cardRow">${card(i)}<div class="grow"><small>${tr('List for sale')}</small><h2>${M.name(i)}</h2><p>${tr('Worth')} <b>${E(v)}</b> <small>${tr('and you paid {0}', E(i.paid || 0))}</small></p><div class="price good gap" id="pv1"></div></div></div><input type="range" id="priceSlider" min="50" max="200" value="105" step="5" aria-label="${tr('Price relative to value')}"><div class="tabs">${[50, 75, 100, 130, 160, 200].map(p => button('presetPrice', p, pct(p / 100), { k: 'ch' })).join('')}</div><div class="box"><div class="row spread"><b>${tr('Chance of sale')}</b><b class="mark" id="pv2"></b></div><small>${tr('The listing lasts 4 minutes. If nobody buys it, the card returns to your inventory.')}</small></div><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('postListing', i.id, tr('Post listing'), { k: 'primary g' })}</div></div>`,
+      440,
+    );
+    price();
   }
-  function gira(b) { if (!b.isConnected || b.classList.contains('ya')) return; b.classList.add('ya'); suena(b.classList.contains('top') ? [660, 830, 1050] : [380]); const d = $('dlg'); if (!d.querySelector('.vol:not(.ya)')) { d.querySelector('[data-action=giraTodo]')?.remove(); d.querySelectorAll('.oculto,#mejorT').forEach(x => x.style.visibility = ''); } }
-  function verNota(d) {
-    const { i, n, casa } = d, g = d.val - (i.pagado || 0); dialogo(`<div class="dl rev"><small>${tr('Result from {0}', casa.n)}</small><h2>${M.nombre(i)}</h2><div id="rc">${suelta(i)}</div><div class="bigGrade" id="rn">?</div><div id="rx" style="width:100%;visibility:hidden"><p class="su" style="margin-bottom:9px">${n ? D.NOTA_TXT[n] + (i.mal != null ? tr('. They wrote a different name on the label.') : '') : tr('They couldn\'t authenticate it. It\'s a fake.')}</p><div class="dat2">${dd(tr('Spent so far'), E(i.pagado || 0))}${dd(tr('Worth now'), E(d.val), 'azt')}</div><div class="res sep ${g >= 0 ? 'ver' : 'roj'}">${tr('Potential {0}: {1}', g >= 0 ? tr('profit##poss') : tr('loss##poss'), sg(g))}</div></div>${bot('cerrar', 0, tr('Continue'), { k: 'azul g' })}</div>`, 370); let k = 0;
-    const e = $('rn'), t = setInterval(() => { if (!e.isConnected || !$('dlg').open) return clearInterval(t); if (++k < 13) { e.textContent = nt([5, 8, 6, 9, 7, 10, 4][k % 7]); suena([260 + k * 28]); return; } clearInterval(t); e.textContent = n ? nt(n) : tr('Fake'); if (n >= 9.5) e.classList.add('top'); if (!n) e.classList.add('roj'); $('rc').innerHTML = n ? carta(i) : suelta(i); $('rx').style.visibility = ''; suena(n === 11 ? [523, 659, 784, 1046, 1318] : n >= 9.5 ? [523, 659, 784, 1046] : n >= 7 ? [440, 550] : [220, 170]); }, 85);
+  function price() {
+    const i = S().items.find(x => x.id === +$('dlg').querySelector('[data-action=postListing]').dataset.id),
+      r = $('priceSlider').value / 100;
+    put($('pv1'), `${E(M.roundPrice(M.value(i) * r))} <small>${tr('{0} of value', pct(r))}</small>`);
+    put($('pv2'), tr('{0} per minute', pct(M.chancePerMinute(r))));
+  }
+  function showZoom(id) {
+    const s = S(),
+      i =
+        s.items.find(x => x.id === id) ||
+        s.lots.find(l => l.it.id === id)?.it ||
+        s.dailyDeals.find(d => d.it.id === id)?.it;
+    if (!i) return;
+    const c = D.CR[i.c],
+      k = M.cardKey(i);
+    openDialog(
+      `<div class="dl"><div style="position:relative" id="tiltCard">${card(i)}</div><div class="box" style="width:100%"><h2>${M.name(i)}</h2><small>${c.tn}, ${D.SETS[c.set].n}, ${rarity(i)}</small><div class="dataGrid gap">${dd(tr('Value'), E(M.value(i)))}${dd(tr('Market'), changeHtml(i.c))}${dd(tr('Condition'), conditionOf(i))}${dd(tr('Centring'), M.has('magnifier') ? centring(i) : '?')}${dd(tr('Popularity'), c.pop + '/100')}${dd(tr('Scarcity'), 100 - c.supply + '/100')}${dd(tr('Tags'), tagList(c.tags))}${dd(tr("You've had"), '×' + (s.timesOwned[k] || 0))}</div><div class="gap">${mini(s.priceHistory[i.c])}</div></div>${button('close', 0, tr('Close'))}</div>`,
+      330,
+      'zoom',
+    );
+    $('tiltCard').querySelector('.in').insertAdjacentHTML('beforeend', '<i class="shine"></i>');
+  }
+  document.addEventListener('pointermove', e => {
+    const z = $('tiltCard');
+    if (!z || !$('dlg').open) return;
+    const r = z.getBoundingClientRect(),
+      x = (e.clientX - r.left) / r.width,
+      y = (e.clientY - r.top) / r.height,
+      l = v => Math.max(-0.3, Math.min(1.3, v));
+    z.style.setProperty('--ry', (l(x) - 0.5) * 26 + 'deg');
+    z.style.setProperty('--rx', (0.5 - l(y)) * 22 + 'deg');
+    z.style.setProperty('--mx', x * 100 + '%');
+    z.style.setProperty('--my', y * 100 + '%');
+  });
+  function showPulls(title, sub, l, p, k, newCards, auto) {
+    const v = l.reduce((a, i) => a + M.marketValue(i), 0),
+      best = l.reduce((a, b) => (M.marketValue(b) > M.marketValue(a) ? b : a)),
+      bar = l.filter(i => M.marketValue(i) < bulkThreshold()).map(i => i.id);
+    openDialog(
+      `<div class="dl"><div class="row spread"><div><small>${sub}</small><h2>${title}</h2></div><div class="row">${[
+        [tr('Paid'), E(p), ''],
+        [tr('Worth'), E(v), 'good'],
+        [tr('Net'), sg(v - p), v >= p ? 'good' : 'bad'],
+      ]
+        .map(
+          x =>
+            `<div class="chip afterFlip" style="visibility:hidden"><small style="display:inline">${x[0]}</small> <span class="${x[2]}">${x[1]}</span></div>`,
+        )
+        .join(
+          '',
+        )}</div></div><div class="pulls ${k}">${l.map(i => `<button class="vol ${D.CR[i.c].r >= 3 || i.v >= 3 ? 'top' : ''}" data-action="flip"><span class="flip">${card(i)}<span class="cardBack"><b>Ch</b></span></span><span class="caption">${D.CR[i.c].n}<br><b class="good">${E(M.marketValue(i))}</b>${newCards.includes(i.id) ? `<br><b class="mark">${tr('New')}</b>` : ''}</span></button>`).join('')}</div><div class="row spread"><span id="bestPull" style="visibility:hidden">${tr('Best pull:')} <b class="mark">${M.name(best)}</b></span><div class="row">${auto ? '' : button('flipAll', 0, tr('Flip all'))}${bar.length > 2 ? button('sellBulk', bar.join(','), tr('Sell off {0} cheap ones', bar.length)) : ''}${button('close', 0, tr('To inventory'), { k: 'primary' })}</div></div></div>`,
+      l.length > 9 ? 860 : 700,
+    );
+    if (auto) [...$('dlg').querySelectorAll('.vol')].forEach((b, i) => setTimeout(() => flip(b), 350 + i * 170));
+  }
+  function flip(b) {
+    if (!b.isConnected || b.classList.contains('flipped')) return;
+    b.classList.add('flipped');
+    playSound(b.classList.contains('top') ? [660, 830, 1050] : [380]);
+    const d = $('dlg');
+    if (!d.querySelector('.vol:not(.flipped)')) {
+      d.querySelector('[data-action=flipAll]')?.remove();
+      d.querySelectorAll('.afterFlip,#bestPull').forEach(x => (x.style.visibility = ''));
+    }
+  }
+  function showGrade(d) {
+    const { i, n, house } = d,
+      g = d.valueThen - (i.paid || 0);
+    openDialog(
+      `<div class="dl revealView"><small>${tr('Result from {0}', house.n)}</small><h2>${M.name(i)}</h2><div id="rc">${rawCard(i)}</div><div class="bigGrade" id="rn">?</div><div id="rx" style="width:100%;visibility:hidden"><p class="soft" style="margin-bottom:9px">${n ? D.GRADE_TEXT[n] + (i.wrongName != null ? tr('. They wrote a different name on the label.') : '') : tr("They couldn't authenticate it. It's a fake.")}</p><div class="dataGrid">${dd(tr('Spent so far'), E(i.paid || 0))}${dd(tr('Worth now'), E(d.valueThen))}</div><div class="restored gap ${g >= 0 ? 'good' : 'bad'}">${tr('Potential {0}: {1}', g >= 0 ? tr('profit##poss') : tr('loss##poss'), sg(g))}</div></div>${button('close', 0, tr('Continue'), { k: 'primary g' })}</div>`,
+      370,
+    );
+    let k = 0;
+    const e = $('rn'),
+      t = setInterval(() => {
+        if (!e.isConnected || !$('dlg').open) return clearInterval(t);
+        if (++k < 13) {
+          e.textContent = gradeShort([5, 8, 6, 9, 7, 10, 4][k % 7]);
+          playSound([260 + k * 28]);
+          return;
+        }
+        clearInterval(t);
+        e.textContent = n ? gradeShort(n) : tr('Fake');
+        if (n >= 9.5) e.classList.add('top');
+        if (!n) e.classList.add('bad');
+        $('rc').innerHTML = n ? card(i) : rawCard(i);
+        $('rx').style.visibility = '';
+        playSound(
+          n === 11 ? [523, 659, 784, 1046, 1318] : n >= 9.5 ? [523, 659, 784, 1046] : n >= 7 ? [440, 550] : [220, 170],
+        );
+      }, 85);
   }
 
-  M.escucha((t, d) => {
-    const n = d.i && M.nombre(d.i);
-    if (t === 'aviso') nota(d.m, d.k); else if (t === 'compra') suena([330, 440]); else if (t === 'codice') { if (S().codice.length > 8 && D.CR[d.i.c].r >= 3) nota(tr('New in your album: {0}.', n), 'oro'); }
-    else if (t === 'lote') { const a = d.a, L = D.LOTES[a.tipo]; setTimeout(() => abrir(L.n, tr('Opening, {0}', D.MERCADOS[a.k].n), a.its, d.p, a.tipo === 'archivador' ? 'binder' : '', d.nuevas, true)); } else if (t === 'sobre') setTimeout(() => abrir(tr('Pack: {0}', D.COLECCIONES[d.set].n), tr('Tap the cards to flip them'), d.l, d.p, '', d.nuevas, false));
-    else if (t === 'espera') nota(tr('@{0} clicked buy on {1}. Waiting for payment.', d.quien, n)); else if (t === 'venta') { nota(tr('Sold {0} for {1}.##toast', n, E(d.p)), 'bien'); suena([660, 880]); } else if (t === 'ventaTienda') { nota(tr('In the shop: {0} for {1}.', n, E(d.p)), 'bien'); suena([700, 930]); }
-    else if (t === 'planton') { nota(tr('@{0} backed out. {1} is back with you.', d.quien, n), 'mal'); suena([260, 200]); } else if (t === 'devuelta') { nota(tr('{0} was returned: it was fake. You lose reputation.', n), 'mal'); suena([220, 150], 'sawtooth', .025); }
-    else if (t === 'retira') { nota(tr('You withdraw {0}. Chollópolis keeps {1}.', E(d.g), E(d.f)), 'bien'); suena([520, 660, 780]); } else if (t === 'liquida') { nota(tr('Bundle of {0} cards sold for {1}.', d.n, E(d.t)), 'bien'); suena([440, 520, 620]); }
-    else if (t === 'nota') { if (!d.callado) verNota(d); else if (d.n >= 9.5) nota(tr('{0} gets a {1}{2}.', n, nt(d.n), d.n === 11 ? tr(' with a black seal') : ''), 'oro'); } else if (t === 'lista') { if (!d.auto) nota(tr('{0} has its grade. Go and reveal it.', n), 'oro'); }
-    else if (t === 'superada') { nota(tr('{0} outbid you on {1}.', d.b.n, M.nombre(d.l.it)), 'mal'); suena([300, 230]); } else if (t === 'puja') suena([500]); else if (t === 'rota') { if (vista === 'mercado') suena([420, 560]); } else if (t === 'ganada') { nota(tr('You win the auction: {0} for {1}.', M.nombre(d.l.it), E(d.p)), 'oro'); suena([523, 659, 784]); }
-    else if (t === 'evento') { nota(d.t, 'oro'); suena([392, 494, 587]); } else if (t === 'logro') { nota(tr('Achievement: {0}. You have {1} to claim.', d.l.n, E(d.l.eur)), 'oro'); suena([660, 830, 990]); } else if (t === 'cobro') suena([700, 900]); else if (t === 'hito') { nota(d.m, 'bien'); suena([440, 550, 660]); }
-    else if (t === 'nivel') { suena([392, 523, 659, 784, 1046]); dialogo(`<div class="dl rev"><span class="placa2">${ico('corona')}</span><small>${tr('Business level {0}', S().nivel)}</small><h1>${d.n.n}</h1><p>${d.n.d}</p><p class="su">${[, , tr('You unlock the shop, the team, packs and the first memberships.'), tr('You unlock daily deals, the back room and the Magpie\'s auctions.'), tr('More staff, more listings and better cards.'), tr('You can delegate bids and grade at full speed.'), tr('You\'ve made it to the top. Time to plan a franchise.')][S().nivel]}</p>${bot('cerrar', 0, tr('Get to work'), { k: 'azul g' })}</div>`, 420); } else if (t === 'traspaso') { nota(tr('Franchise opened: +{0} stars.', d.k), 'oro'); ver('panel'); }
+  M.listen((t, d) => {
+    const n = d.i && M.name(d.i);
+    if (t === 'notice') toast(d.m);
+    else if (t === 'purchase') playSound([330, 440]);
+    else if (t === 'newInAlbum') {
+      if (S().album.length > 8 && D.CR[d.i.c].r >= 3) toast(tr('New in your album: {0}.', n));
+    } else if (t === 'lotOpened') {
+      const a = d.a,
+        L = D.LOT_TYPES[a.type];
+      setTimeout(() =>
+        showPulls(
+          L.n,
+          tr('Opening, {0}', D.MARKETS[a.k].n),
+          a.its,
+          d.p,
+          a.type === 'binder' ? 'pages' : '',
+          d.newCards,
+          true,
+        ),
+      );
+    } else if (t === 'packOpened')
+      setTimeout(() =>
+        showPulls(tr('Pack: {0}', D.SETS[d.set].n), tr('Tap the cards to flip them'), d.l, d.p, '', d.newCards, false),
+      );
+    else if (t === 'awaitingPayment') toast(tr('@{0} clicked buy on {1}. Waiting for payment.', d.who, n));
+    else if (t === 'sold') {
+      toast(tr('Sold {0} for {1}.##toast', n, E(d.p)));
+      playSound([660, 880]);
+    } else if (t === 'shopSale') {
+      toast(tr('In the shop: {0} for {1}.', n, E(d.p)));
+      playSound([700, 930]);
+    } else if (t === 'buyerVanished') {
+      toast(tr('@{0} backed out. {1} is back with you.', d.who, n));
+      playSound([260, 200]);
+    } else if (t === 'saleReturned') {
+      toast(tr('{0} was returned: it was fake. You lose reputation.', n));
+      playSound([220, 150], 'sawtooth', 0.025);
+    } else if (t === 'withdrawn') {
+      toast(tr('You withdraw {0}. Chollópolis keeps {1}.', E(d.g), E(d.f)));
+      playSound([520, 660, 780]);
+    } else if (t === 'bundleSold') {
+      toast(tr('Bundle of {0} cards sold for {1}.', d.n, E(d.t)));
+      playSound([440, 520, 620]);
+    } else if (t === 'graded') {
+      if (!d.silent) showGrade(d);
+      else if (d.n >= 9.5)
+        toast(tr('{0} gets a {1}{2}.', n, gradeShort(d.n), d.n === 11 ? tr(' with a black seal') : ''));
+    } else if (t === 'gradeReady') {
+      if (!d.auto) toast(tr('{0} has its grade. Go and reveal it.', n));
+    } else if (t === 'outbid') {
+      toast(tr('{0} outbid you on {1}.', d.b.n, M.name(d.l.it)));
+      playSound([300, 230]);
+    } else if (t === 'bidPlaced') playSound([500]);
+    else if (t === 'marketRotated') {
+      if (view === 'market') playSound([420, 560]);
+    } else if (t === 'auctionWon') {
+      toast(tr('You win the auction: {0} for {1}.', M.name(d.l.it), E(d.p)));
+      playSound([523, 659, 784]);
+    } else if (t === 'eventStarted') {
+      toast(d.t);
+      playSound([392, 494, 587]);
+    } else if (t === 'achievementEarned') {
+      toast(tr('Achievement: {0}. You have {1} to claim.', d.l.n, E(d.l.eur)));
+      playSound([660, 830, 990]);
+    } else if (t === 'achievementClaimed') playSound([700, 900]);
+    else if (t === 'milestone') {
+      toast(d.m);
+      playSound([440, 550, 660]);
+    } else if (t === 'levelUp') {
+      playSound([392, 523, 659, 784, 1046]);
+      openDialog(
+        `<div class="dl revealView"><span class="badge">${icon('crown')}</span><small>${tr('Business level {0}', S().level)}</small><h1>${d.n.n}</h1><p>${d.n.d}</p><p class="soft">${[, , tr('You unlock the shop, the team, packs and the first memberships.'), tr("You unlock daily deals, the back room and the Magpie's auctions."), tr('More staff, more listings and better cards.'), tr('You can delegate bids and grade at full speed.'), tr("You've made it to the top. Time to plan a franchise.")][S().level]}</p>${button('close', 0, tr('Get to work'), { k: 'primary g' })}</div>`,
+        420,
+      );
+    } else if (t === 'franchiseOpened') {
+      toast(tr('Franchise opened: +{0} stars.', d.k));
+      showView('home');
+    }
   });
 
-  // ── Guardado ──
-  // Tres ranuras. La 1 usa la clave de siempre, así que las partidas anteriores a las ranuras siguen ahí.
-  const RANURAS = 3, claveDe = n => CLAVE + (n > 1 ? '-' + n : ''), valida = n => Number.isInteger(n) && n >= 1 && n <= RANURAS;
-  let ranura = 1, fichas = [];
-  const guarda = () => { try { localStorage.setItem(claveDe(ranura), M.guarda()); } catch { } };
-  const lee1 = n => { try { return localStorage.getItem(claveDe(n)); } catch { return null; } };
-  const usa = n => { ranura = n; try { localStorage.setItem(CLAVE + '-ranura', n); } catch { } };
-  function abre(t) { // carga un texto guardado; si está roto lo aparta y empieza de cero
-    if (!t) { M.empieza(); return null; }
-    try { return M.carga(JSON.parse(t)); } catch { try { localStorage.setItem(claveDe(ranura) + '-rota', t); } catch { } M.empieza(); nota(tr('Your saved game couldn\'t be read.'), 'mal'); return null; }
+  // ── Saves ──
+  // Three slots. Slot 1 uses the original key, so saves from before slots existed are still there.
+  const SLOT_COUNT = 3,
+    slotKey = n => STORAGE_KEY + (n > 1 ? '-' + n : ''),
+    isSlot = n => Number.isInteger(n) && n >= 1 && n <= SLOT_COUNT;
+  let slot = 1,
+    slotSummaries = [];
+  const save = () => {
+    try {
+      localStorage.setItem(slotKey(slot), M.save());
+    } catch {}
+  };
+  const readSlot = n => {
+    try {
+      return localStorage.getItem(slotKey(n));
+    } catch {
+      return null;
+    }
+  };
+  const useSlot = n => {
+    slot = n;
+    try {
+      localStorage.setItem(STORAGE_KEY + '-ranura', n);
+    } catch {}
+  };
+  function loadText(t) {
+    // loads saved text; an unreadable save is kept aside and a new game starts
+    if (!t) {
+      M.newGame();
+      return null;
+    }
+    try {
+      return M.load(JSON.parse(t));
+    } catch {
+      try {
+        localStorage.setItem(slotKey(slot) + '-rota', t);
+      } catch {}
+      M.newGame();
+      toast(tr("Your saved game couldn't be read."));
+      return null;
+    }
   }
-  function leeFichas() { fichas = Array.from({ length: RANURAS }, (_, i) => { const n = i + 1; if (n === ranura) return { n }; const t = lee1(n); if (!t) return { n, vacia: true }; try { const d = JSON.parse(t), N = D.NIVELES[d.nivel - 1]; if (!N) throw 0; return { n, niv: N.n, dia: +d.dia || 1, neto: +(d.pat ?? d.dinero) || 0, alb: d.codice?.length || 0, ts: +d.ts || 0, est: +d.estrellas || 0 }; } catch { return { n, rota: true }; } }); }
-  function cambiaRanura(n) {
-    if (!valida(n) || n === ranura) return; guarda(); const { modo, silencio } = S(); usa(n); const nueva = !lee1(n), r = abre(lee1(n));
-    if (nueva) Object.assign(S(), { modo, silencio }); cajaAnt = null; F.sel.clear(); Object.assign(F, { lote: false, q: '', lsel: 0, trast: 0 }); $('q').value = ''; for (const k in ultima) delete ultima[k]; guarda(); ver(S().stats.compras ? 'panel' : 'mercado'); nota(tr('Now playing game {0}.', n), 'bien'); fuera(r);
+  function readSlots() {
+    slotSummaries = Array.from({ length: SLOT_COUNT }, (_, i) => {
+      const n = i + 1;
+      if (n === slot) return { n };
+      const t = readSlot(n);
+      if (!t) return { n, empty: true };
+      try {
+        let d = JSON.parse(t);
+        if (d.v === 2) d = window.migrateSave(d);
+        const N = D.LEVELS[d.level - 1];
+        if (!N) throw 0;
+        return {
+          n,
+          levelName: N.n,
+          day: +d.day || 1,
+          netWorth: +(d.worth ?? d.money) || 0,
+          alb: d.album?.length || 0,
+          ts: +d.ts || 0,
+          stars: +d.stars || 0,
+        };
+      } catch {
+        return { n, unreadable: true };
+      }
+    });
   }
-  const fuera = r => { if (r && r.g > 0) { const m = Math.round(r.seg / 60); dialogo(`<div class="dl rev"><small>${tr('You were away for {0}{1} min', m >= 60 ? Math.floor(m / 60) + ' h ' : '', m % 60)}</small><h2>${tr('Your team kept at it')}</h2><div class="bigGrade ver">+${E(r.g)}</div><p class="su">${tr('Without you they run at 30%, for 8 hours at most.')}</p>${bot('cerrar', 0, tr('Carry on'), { k: 'azul g' })}</div>`, 420); } };
-  function copia(t) { const man = () => { dialogo(`<div class="dl"><h2>${tr('Your save')}</h2><p class="su">${tr('Copy all of this text and keep it safe.')}</p><textarea id="cod" readonly></textarea>${bot('cerrar', 0, tr('Close'))}</div>`); $('cod').value = t; $('cod').select(); }; try { navigator.clipboard.writeText(t).then(() => nota(tr('Save copied.'), 'bien'), man); } catch { man(); } }
-  const cantidad = i => { const v = lee($(i).value); $(i).value = ''; return v > 0 ? v : 0; };
+  function switchSlot(n) {
+    if (!isSlot(n) || n === slot) return;
+    save();
+    const { mode, muted } = S();
+    useSlot(n);
+    const isNew = !readSlot(n),
+      r = loadText(readSlot(n));
+    if (isNew) Object.assign(S(), { mode, muted });
+    lastCash = null;
+    F.sel.clear();
+    Object.assign(F, { bundle: false, q: '', selectedLot: 0, backRoom: 0 });
+    $('q').value = '';
+    for (const k in lastView) delete lastView[k];
+    save();
+    showView(S().stats.purchases ? 'home' : 'market');
+    toast(tr('Now playing game {0}.', n));
+    showAwayReport(r);
+  }
+  const showAwayReport = r => {
+    if (r && r.g > 0) {
+      const m = Math.round(r.seg / 60);
+      openDialog(
+        `<div class="dl revealView"><small>${tr('You were away for {0}{1} min', m >= 60 ? Math.floor(m / 60) + ' h ' : '', m % 60)}</small><h2>${tr('Your team kept at it')}</h2><div class="bigGrade good">+${E(r.g)}</div><p class="soft">${tr('Without you they run at 30%, for 8 hours at most.')}</p>${button('close', 0, tr('Carry on'), { k: 'primary g' })}</div>`,
+        420,
+      );
+    }
+  };
+  function copyText(t) {
+    const showManually = () => {
+      openDialog(
+        `<div class="dl"><h2>${tr('Your save')}</h2><p class="soft">${tr('Copy all of this text and keep it safe.')}</p><textarea id="saveCode" readonly></textarea>${button('close', 0, tr('Close'))}</div>`,
+      );
+      $('saveCode').value = t;
+      $('saveCode').select();
+    };
+    try {
+      navigator.clipboard.writeText(t).then(() => toast(tr('Save copied.')), showManually);
+    } catch {
+      showManually();
+    }
+  }
+  const readAmount = i => {
+    const v = parseAmount($(i).value);
+    $(i).value = '';
+    return v > 0 ? v : 0;
+  };
 
   const X = {
-    ver, cerrar: cierra, grupo: k => { const g = NAV.find(x => x[0] === k), u = ultima[k]; ver(u && abierta(u) && g !== grupoDe(vista) ? u : g[2][0][0]); }, logo: () => { S().stats.logo++; ver('panel'); }, sonido: () => S().silencio = !S().silencio, pausa: () => { M.pausa(!S().pausa); suena(S().pausa ? [440, 330] : [330, 440]); }, saltaGuia: () => S().guia = 99, tutorial: () => M.cabe() ? Tutorial.repite() : nota(tr('Leave a free inventory slot to replay the tutorial.'), 'mal'), modo: k => S().modo = k,
-    graf: k => F.graf = +k, fmk: k => F.mk = +k, ftipo: k => F.tipo = k, ford: k => F.orden = k, quitaQ: () => { F.q = $('q').value = ''; }, refrescar: () => A.refrescar(),
-    ver1: k => verAnuncio(+k), comprar: k => A.comprar(+k), comprarD: k => { cierra(); A.comprar(+k); }, deal: k => { if (A.deal(+k)) nota(tr('Daily deal bought.'), 'bien'); },
-    ofertar(k) { const a = S().anuncios.find(x => x.id === +k); if (!a) return verAnuncio(+k); const p = M.red(a.pide * $('oferta').value / 100); if (p > S().dinero) return nota(tr('You don\'t have that much money.'), 'mal'); const r = A.ofertar(+k, p); if (r === 'si') { cierra(); nota(tr('@{0} accepts {1}.', a.por, E(p)), 'bien'); } else if (r === 'insulto') { verAnuncio(+k, tr('@{0} called you every name in the book and pulled the listing.', a.por)); suena([200, 150]); } else if (r) verAnuncio(+k, r === 'contra' ? tr('@{0} won\'t go that low, but will let it go for {1}.', a.por, E(a.pide)) : tr('@{0} says no, and to stop asking.', a.por)); },
-    zoom: k => verZoom(+k), gira: (_, b) => gira(b), giraTodo: () => $('dlg').querySelectorAll('.vol:not(.ya)').forEach((b, i) => setTimeout(() => gira(b), i * 110)), barato: k => { cierra(); A.liquidar(k.split(',').map(Number)); },
-    finv: k => F.inv = k, fiord: k => F.iord = k, vender: k => A.anunciar(+k, 1), precio: k => verPrecio(+k), pre: k => { $('prec').value = k; precio(); }, anuncia: k => { const r = $('prec').value / 100; cierra(); if (A.anunciar(+k, r)) nota(tr('Listing posted.')); }, todo: () => A.anunciarTodo(), quitaAn: k => A.retirarAnuncio(+k), retirar: () => A.retirarDinero(),
-    modoLote: () => { F.lote = !F.lote; F.sel.clear(); }, sel: k => F.sel.has(+k) ? F.sel.delete(+k) : F.sel.add(+k), selBar: () => M.en('inv').filter(i => M.valor(i) < umbral()).forEach(i => F.sel.add(i.id)), liquida: () => { if (A.liquidar([...F.sel])) { F.sel.clear(); F.lote = false; } },
-    vitrina: k => A.vitrina(+k), exponer: k => A.exponer(+k), expMej: () => A.exponerMejores(), descolgar: k => A.descolgar(+k), local: () => A.mejorarLocal(), certif: (k, b) => { if (A.certificar(+k, b.dataset.extra)) nota(tr('Card sent to {0}.', D.CASAS.find(c => c.id === b.dataset.extra).n)); }, cancelaC: k => A.cancelarCert(+k), revelar: k => A.revelar(+k), romper: k => A.romper(+k),
-    revTodo: () => { const l = S().cert.filter(j => j.t >= j.t0).map(j => A.revelar(j.id, true)), g = l.reduce((a, d) => a + d.val - (d.i.pagado || 0), 0); dialogo(`<div class="dl"><h2>${tr('{0} capsules opened', l.length)}</h2><div class="vits">${l.sort((a, b) => b.n - a.n).map(d => `<div class="vit">${d.n ? carta(d.i) : suelta(d.i)}<b class="${d.n >= 9 ? 'ort' : d.n ? '' : 'roj'}">${d.n ? nt(d.n) : tr('Fake')}</b></div>`).join('')}</div><div class="res ${g >= 0 ? 'ver' : 'roj'}">${tr('Potential balance: {0}', sg(g))}</div>${bot('cerrar', 0, tr('Continue'), { k: 'azul g' })}</div>`, 720); suena([523, 659, 784, 1046]); },
-    trast: k => { if (!juego) F.trast = +k; }, rest: k => empiezaRest(k), parar: paraRest, lsel: k => F.lsel = +k, pujar: k => A.pujar(+k), ya: k => A.comprarLote(+k), salto: () => { const v = cantidad('salto'); if (v) { if (v > S().dinero) nota(tr('You don\'t have that much money.'), 'mal'); else A.pujar(F.lsel, v); } }, tope: () => A.tope(F.lsel, cantidad('tope')),
-    contratar: k => A.contratar(k), formar: k => A.formar(+k), rescatar: k => A.rescatar(+k), despedir: k => { const e = S().equipo.find(x => x.id === +k); dialogo(`<div class="dl"><h2>${tr('Fire {0}?', e.n)}</h2><p class="su">${tr('You lose their training. There\'s no severance, but there will be looks.')}</p><div class="dos">${bot('cerrar', 0, tr('Cancel'))}${bot('despideYa', k, tr('Fire'), { k: 'rojo' })}</div></div>`, 380); }, despideYa: k => { cierra(); A.despedir(+k); },
-    sobre: k => A.sobre(+k), cod: k => F.cod = +k, cobrar: k => A.reclamar(+k), cobraTodo: () => A.reclamarTodo(), mejora: k => A.mejora(k), nivel: () => A.subirNivel(),
-    franq: () => dialogo(`<div class="dl"><h2>${tr('Hand over the business?')}</h2><p>${tr('You get {0} stars. You lose money, upgrades, premises, team and any cards not in the showcase.', M.estrellasPosibles())}</p><div class="dos">${bot('cerrar', 0, tr('Not yet'))}${bot('franqYa', 0, tr('Hand over'), { k: 'oro' })}</div></div>`, 420), franqYa: () => { cierra(); A.traspasar(); guarda(); },
-    copiar: () => copia(M.guarda()), importar: () => dialogo(`<div class="dl"><h2>${tr('Load save')}</h2><p class="su">${tr('Paste the code. It replaces your current game.')}</p><textarea id="cod" aria-label="${tr('Save code')}"></textarea><b class="roj" id="err"></b><div class="dos">${bot('cerrar', 0, tr('Cancel'))}${bot('importa', 0, tr('Load'), { k: 'azul' })}</div></div>`), importa: () => { try { const r = M.carga(JSON.parse($('cod').value)); cierra(); ver('panel'); nota(tr('Save loaded.'), 'bien'); fuera(r); guarda(); } catch { $('err').textContent = tr('That code isn\'t valid. Copy all of it and paste it again.'); } },
-    ranura: k => cambiaRanura(+k),
-    borraRan: k => dialogo(`<div class="dl"><h2>${tr('Delete game {0}?', k)}</h2><p>${tr('Everything goes: cards, album, achievements and franchises. This can\'t be undone.')}</p><div class="dos">${bot('cerrar', 0, tr('Cancel'))}${bot('borraRanYa', k, tr('Delete everything'), { k: 'rojo' })}</div></div>`, 400),
-    borraRanYa: k => { cierra(); if (!valida(+k) || +k === ranura) return; try { localStorage.removeItem(claveDe(+k)); } catch { } leeFichas(); nota(tr('Game {0} deleted.', k)); },
-    borrar: () => dialogo(`<div class="dl"><h2>${tr('Start game {0} over?', ranura)}</h2><p>${tr('Everything goes: cards, album, achievements and franchises. This can\'t be undone.')}</p><div class="dos">${bot('cerrar', 0, tr('Cancel'))}${bot('borra', 0, tr('Delete everything'), { k: 'rojo' })}</div></div>`, 400), borra: () => { cierra(); M.empieza(); cajaAnt = null; ver('panel'); guarda(); },
+    show: showView,
+    close: closeDialog,
+    openGroup: k => {
+      const g = NAV.find(x => x[0] === k),
+        u = lastView[k];
+      showView(u && isViewOpen(u) && g !== groupOf(view) ? u : g[2][0][0]);
+    },
+    logo: () => {
+      S().stats.logoClicks++;
+      showView('home');
+    },
+    sound: () => (S().muted = !S().muted),
+    pause: () => {
+      M.pause(!S().pause);
+      playSound(S().pause ? [440, 330] : [330, 440]);
+    },
+    skipGoals: () => (S().goal = 99),
+    tutorial: () => (M.fits() ? Tutorial.replay() : toast(tr('Leave a free inventory slot to replay the tutorial.'))),
+    mode: k => (S().mode = k),
+    chart: k => (F.chart = +k),
+    filterMarket: k => (F.mk = +k),
+    filterType: k => (F.type = k),
+    sortListings: k => (F.sortBy = k),
+    clearSearch: () => {
+      F.q = $('q').value = '';
+    },
+    rotateNow: () => A.rotateNow(),
+    viewListing: k => showListing(+k),
+    buy: k => A.buy(+k),
+    buyFromDialog: k => {
+      closeDialog();
+      A.buy(+k);
+    },
+    deal: k => {
+      if (A.deal(+k)) toast(tr('Daily deal bought.'));
+    },
+    makeOffer(k) {
+      const a = S().listings.find(x => x.id === +k);
+      if (!a) return showListing(+k);
+      const p = M.roundPrice((a.ask * $('offer').value) / 100);
+      if (p > S().money) return toast(tr("You don't have that much money."));
+      const r = A.makeOffer(+k, p);
+      if (r === 'yes') {
+        closeDialog();
+        toast(tr('@{0} accepts {1}.', a.sellerName, E(p)));
+      } else if (r === 'insulted') {
+        showListing(+k, tr('@{0} called you every name in the book and pulled the listing.', a.sellerName));
+        playSound([200, 150]);
+      } else if (r)
+        showListing(
+          +k,
+          r === 'counter'
+            ? tr("@{0} won't go that low, but will let it go for {1}.", a.sellerName, E(a.ask))
+            : tr('@{0} says no, and to stop asking.', a.sellerName),
+        );
+    },
+    zoom: k => showZoom(+k),
+    flip: (_, b) => flip(b),
+    flipAll: () =>
+      $('dlg')
+        .querySelectorAll('.vol:not(.flipped)')
+        .forEach((b, i) => setTimeout(() => flip(b), i * 110)),
+    sellBulk: k => {
+      closeDialog();
+      A.sellBundle(k.split(',').map(Number));
+    },
+    filterInventory: k => (F.inv = k),
+    sortInventory: k => (F.invSort = k),
+    sell: k => A.listForSale(+k, 1),
+    price: k => showPriceDialog(+k),
+    presetPrice: k => {
+      $('priceSlider').value = k;
+      price();
+    },
+    postListing: k => {
+      const r = $('priceSlider').value / 100;
+      closeDialog();
+      if (A.listForSale(+k, r)) toast(tr('Listing posted.'));
+    },
+    all: () => A.listAll(),
+    unlist: k => A.cancelListing(+k),
+    withdraw: () => A.withdrawMoney(),
+    bundleMode: () => {
+      F.bundle = !F.bundle;
+      F.sel.clear();
+    },
+    sel: k => (F.sel.has(+k) ? F.sel.delete(+k) : F.sel.add(+k)),
+    selectBulk: () =>
+      M.itemsIn('inv')
+        .filter(i => M.value(i) < bulkThreshold())
+        .forEach(i => F.sel.add(i.id)),
+    sellSelection: () => {
+      if (A.sellBundle([...F.sel])) {
+        F.sel.clear();
+        F.bundle = false;
+      }
+    },
+    showcase: k => A.showcase(+k),
+    putOnDisplay: k => A.putOnDisplay(+k),
+    displayBest: () => A.displayTheBest(),
+    takeOffDisplay: k => A.takeOffDisplay(+k),
+    premises: () => A.upgradePremises(),
+    sendToGrade: (k, b) => {
+      if (A.submitForGrading(+k, b.dataset.extra))
+        toast(tr('Card sent to {0}.', D.HOUSES.find(c => c.id === b.dataset.extra).n));
+    },
+    cancelGrading: k => A.cancelSubmission(+k),
+    reveal: k => A.reveal(+k),
+    crack: k => A.crack(+k),
+    revealAll: () => {
+      const l = S()
+          .grading.filter(j => j.t >= j.t0)
+          .map(j => A.reveal(j.id, true)),
+        g = l.reduce((a, d) => a + d.valueThen - (d.i.paid || 0), 0);
+      openDialog(
+        `<div class="dl"><h2>${tr('{0} capsules opened', l.length)}</h2><div class="tiles">${l
+          .sort((a, b) => b.n - a.n)
+          .map(
+            d =>
+              `<div class="tile">${d.n ? card(d.i) : rawCard(d.i)}<b class="${d.n >= 9 ? 'mark' : d.n ? '' : 'bad'}">${d.n ? gradeShort(d.n) : tr('Fake')}</b></div>`,
+          )
+          .join(
+            '',
+          )}</div><div class="restored ${g >= 0 ? 'good' : 'bad'}">${tr('Potential balance: {0}', sg(g))}</div>${button('close', 0, tr('Continue'), { k: 'primary g' })}</div>`,
+        720,
+      );
+      playSound([523, 659, 784, 1046]);
+    },
+    backRoom: k => {
+      if (!minigame) F.backRoom = +k;
+    },
+    restoreCard: k => startRestore(k),
+    stopNeedle: stopRestore,
+    selectedLot: k => (F.selectedLot = +k),
+    bidOn: k => A.bidOn(+k),
+    buyOut: k => A.buyOutLot(+k),
+    jump: () => {
+      const v = readAmount('jump');
+      if (v) {
+        if (v > S().money) toast(tr("You don't have that much money."));
+        else A.bidOn(F.selectedLot, v);
+      }
+    },
+    ceiling: () => A.ceiling(F.selectedLot, readAmount('ceiling')),
+    hire: k => A.hire(k),
+    train: k => A.train(+k),
+    rescue: k => A.rescue(+k),
+    dismiss: k => {
+      const e = S().team.find(x => x.id === +k);
+      openDialog(
+        `<div class="dl"><h2>${tr('Fire {0}?', e.n)}</h2><p class="soft">${tr("You lose their training. There's no severance, but there will be looks.")}</p><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('dismissNow', k, tr('Fire'), { k: 'danger' })}</div></div>`,
+        380,
+      );
+    },
+    dismissNow: k => {
+      closeDialog();
+      A.dismiss(+k);
+    },
+    pack: k => A.pack(+k),
+    albumSet: k => (F.albumSet = +k),
+    claim: k => A.claimAchievement(+k),
+    claimAll: () => A.claimAllAchievements(),
+    buyUpgrade: k => A.buyUpgrade(k),
+    level: () => A.levelUp(),
+    franchise: () =>
+      openDialog(
+        `<div class="dl"><h2>${tr('Hand over the business?')}</h2><p>${tr('You get {0} stars. You lose money, upgrades, premises, team and any cards not in the showcase.', M.starsAvailable())}</p><div class="twoCols">${button('close', 0, tr('Not yet'))}${button('franchiseNow', 0, tr('Hand over'), { k: 'gold' })}</div></div>`,
+        420,
+      ),
+    franchiseNow: () => {
+      closeDialog();
+      A.openFranchise();
+      save();
+    },
+    copySave: () => copyText(M.save()),
+    openLoadCode: () =>
+      openDialog(
+        `<div class="dl"><h2>${tr('Load save')}</h2><p class="soft">${tr('Paste the code. It replaces your current game.')}</p><textarea id="saveCode" aria-label="${tr('Save code')}"></textarea><b class="bad" id="err"></b><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('loadCode', 0, tr('Load'), { k: 'primary' })}</div></div>`,
+      ),
+    loadCode: () => {
+      try {
+        const r = M.load(JSON.parse($('saveCode').value));
+        closeDialog();
+        showView('home');
+        toast(tr('Save loaded.'));
+        showAwayReport(r);
+        save();
+      } catch {
+        $('err').textContent = tr("That code isn't valid. Copy all of it and paste it again.");
+      }
+    },
+    slot: k => switchSlot(+k),
+    deleteSlot: k =>
+      openDialog(
+        `<div class="dl"><h2>${tr('Delete game {0}?', k)}</h2><p>${tr("Everything goes: cards, album, achievements and franchises. This can't be undone.")}</p><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('deleteSlotNow', k, tr('Delete everything'), { k: 'danger' })}</div></div>`,
+        400,
+      ),
+    deleteSlotNow: k => {
+      closeDialog();
+      if (!isSlot(+k) || +k === slot) return;
+      try {
+        localStorage.removeItem(slotKey(+k));
+      } catch {}
+      readSlots();
+      toast(tr('Game {0} deleted.', k));
+    },
+    eraseSave: () =>
+      openDialog(
+        `<div class="dl"><h2>${tr('Start game {0} over?', slot)}</h2><p>${tr("Everything goes: cards, album, achievements and franchises. This can't be undone.")}</p><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('eraseNow', 0, tr('Delete everything'), { k: 'danger' })}</div></div>`,
+        400,
+      ),
+    eraseNow: () => {
+      closeDialog();
+      M.newGame();
+      lastCash = null;
+      showView('home');
+      save();
+    },
   };
   document.addEventListener('click', e => {
-    if (!ctx) try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { }
-    if (e.target === $('dlg')) return cierra(); const b = e.target.closest('[data-action]'); if (!b || b.disabled) return; if (e.detail) b.blur(); X[b.dataset.action]?.(b.dataset.id, b); pinta();
+    if (!ctx)
+      try {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+      } catch {}
+    if (e.target === $('dlg')) return closeDialog();
+    const b = e.target.closest('[data-action]');
+    if (!b || b.disabled) return;
+    if (e.detail) b.blur();
+    X[b.dataset.action]?.(b.dataset.id, b);
+    render();
   });
-  document.addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat && !$('dlg').open && !Tutorial.activo() && !e.target.closest('input,textarea,select,button,a')) { e.preventDefault(); X.pausa(); pinta(); } });
-  $('buscar').addEventListener('submit', e => { e.preventDefault(); F.q = $('q').value.trim(); if (F.q) S().stats.busca++; if (vista !== 'inventario') ver('mercado'); pinta(); });
-  document.addEventListener('input', e => { const t = e.target; if (t.id === 'oferta') { const a = S().anuncios.find(x => x.id === +$('dlg').querySelector('[data-action=ofertar]').dataset.id); if (a) $('ofv').textContent = E(M.red(a.pide * t.value / 100)); } else if (t.id === 'prec') precio(); else if (t.id === 'q' && !t.value) F.q = ''; else if (t.id === 'reg-max' || t.id === 'reg-tope') S().reglas[t.id.slice(4)] = +t.value; });
-  document.addEventListener('change', e => { const t = e.target, r = S().reglas; if (t.id === 'lang') { LENG.fija(t.value); guarda(); try { sessionStorage.setItem(CLAVE + '-vista', 'ajustes'); } catch { } location.reload(); } else if (t.id === 'autor') S().autoRetira = t.checked; else if (t.id === 'reg-nuevas') r.nuevas = t.checked; else if (t.id === 'reg-minR') r.minR = +t.value; else if (t.id === 'reg-casa') r.casa = t.value; else if (t.id === 'reg-certMin') { const v = lee(t.value); r.certMin = v >= 0 ? v : 40; t.value = r.certMin; } });
+  document.addEventListener('keydown', e => {
+    if (
+      e.code === 'Space' &&
+      !e.repeat &&
+      !$('dlg').open &&
+      !Tutorial.isActive() &&
+      !e.target.closest('input,textarea,select,button,a')
+    ) {
+      e.preventDefault();
+      X.pause();
+      render();
+    }
+  });
+  $('search').addEventListener('submit', e => {
+    e.preventDefault();
+    F.q = $('q').value.trim();
+    if (F.q) S().stats.searches++;
+    if (view !== 'inventory') showView('market');
+    render();
+  });
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.id === 'offer') {
+      const a = S().listings.find(x => x.id === +$('dlg').querySelector('[data-action=makeOffer]').dataset.id);
+      if (a) $('ofv').textContent = E(M.roundPrice((a.ask * t.value) / 100));
+    } else if (t.id === 'priceSlider') price();
+    else if (t.id === 'q' && !t.value) F.q = '';
+    else if (t.id === 'rule-max' || t.id === 'rule-ceiling') S().rules[t.id.slice(5)] = +t.value;
+  });
+  document.addEventListener('change', e => {
+    const t = e.target,
+      r = S().rules;
+    if (t.id === 'lang') {
+      I18N.setLanguage(t.value);
+      save();
+      try {
+        sessionStorage.setItem(STORAGE_KEY + '-view', 'settings');
+      } catch {}
+      location.reload();
+    } else if (t.id === 'autoWithdrawBox') S().withdrawAutomatically = t.checked;
+    else if (t.id === 'rule-keepNew') r.keepNew = t.checked;
+    else if (t.id === 'rule-minR') r.minR = +t.value;
+    else if (t.id === 'rule-house') r.house = t.value;
+    else if (t.id === 'rule-gradingMin') {
+      const v = parseAmount(t.value);
+      r.gradingMin = v >= 0 ? v : 40;
+      t.value = r.gradingMin;
+    }
+  });
 
-  // ── Arranque ──
-  function arranca(cal) {
-    let n = 1; try { n = +localStorage.getItem(CLAVE + '-ranura') || 1; } catch { } if (cal?.partida && valida(cal.ranura)) n = cal.ranura; usa(valida(n) ? n : 1);
-    let r = null; const t = cal?.partida || lee1(ranura), vieja = () => { try { return localStorage.getItem('chollopolis'); } catch { return null; } };
-    if (!t && ranura === 1 && vieja()) { M.empieza(500); setTimeout(() => nota(tr('Thanks for playing the first version: you start with an extra €500.'), 'oro'), 600); } else r = abre(t);
-    document.documentElement.lang = LENG.lang; $('q').placeholder = tr('Search'); $('q').setAttribute('aria-label', tr('Search listings')); $('nav').setAttribute('aria-label', tr('Sections')); $('engr').title = tr('Settings'); $('engr').setAttribute('aria-label', tr('Settings')); $('engr').innerHTML = ico('ajustes'); document.querySelectorAll('[data-label]').forEach(e => { e.textContent = { rep: tr('Reputation'), neto: tr('Net worth'), caja: tr('Cash') }[e.dataset.label]; });
-    let vuelta = ''; try { vuelta = sessionStorage.getItem(CLAVE + '-vista') || ''; sessionStorage.removeItem(CLAVE + '-vista'); } catch { }
-    ver(vuelta || cal?.vista || (S().stats.compras ? 'panel' : 'mercado')); fuera(r);
-    Tutorial.inicia({ ver, vista: () => vista, olvida: g => { delete ultima[g]; }, retrato: URR, limpia: () => { Object.assign(F, { mk: -1, tipo: 'todo', orden: 'nuevo', q: '', inv: 'todo', iord: 'reciente', lote: false }); $('q').value = ''; pinta(); }, fin: (ok, p) => { ver('mercado'); if (ok) nota(p ? tr('Tutorial complete: +{0}.', E(p)) : tr('Tutorial complete.'), 'bien'); guarda(); } }); let ant = Date.now(), k = 0;
-    setInterval(() => { const ya = Date.now(), dt = (ya - ant) / 1000; ant = ya; fuera(M.avanza(dt)); if (!document.hidden) pinta(); if (++k % 40 === 0) guarda(); }, 250);
-    addEventListener('pagehide', guarda); document.addEventListener('visibilitychange', () => document.hidden && guarda());
+  // ── Boot ──
+  function boot(snapshot) {
+    // snapshots taken by version 1.0 used Spanish names
+    const restored = snapshot?.partida ? { savedGame: snapshot.partida, slot: snapshot.ranura } : snapshot;
+    let n = 1;
+    try {
+      n = +localStorage.getItem(STORAGE_KEY + '-ranura') || 1;
+    } catch {}
+    if (restored?.savedGame && isSlot(restored.slot)) n = restored.slot;
+    useSlot(isSlot(n) ? n : 1);
+    let r = null;
+    const t = restored?.savedGame || readSlot(slot),
+      hasFirstVersionSave = () => {
+        try {
+          return localStorage.getItem('chollopolis');
+        } catch {
+          return null;
+        }
+      };
+    if (!t && slot === 1 && hasFirstVersionSave()) {
+      M.newGame(500);
+      setTimeout(() => toast(tr('Thanks for playing the first version: you start with an extra €500.')), 600);
+    } else r = loadText(t);
+    document.documentElement.lang = I18N.lang;
+    $('q').placeholder = tr('Search');
+    $('q').setAttribute('aria-label', tr('Search listings'));
+    $('nav').setAttribute('aria-label', tr('Sections'));
+    $('gear').title = tr('Settings');
+    $('gear').setAttribute('aria-label', tr('Settings'));
+    $('gear').innerHTML = icon('settings');
+    document.querySelectorAll('[data-label]').forEach(e => {
+      e.textContent = { rep: tr('Reputation'), netWorth: tr('Net worth'), cash: tr('Cash') }[e.dataset.label];
+    });
+    let returnView = '';
+    try {
+      returnView = sessionStorage.getItem(STORAGE_KEY + '-view') || '';
+      sessionStorage.removeItem(STORAGE_KEY + '-view');
+    } catch {}
+    showView(returnView || restored?.view || (S().stats.purchases ? 'home' : 'market'));
+    showAwayReport(r);
+    Tutorial.init({
+      show: showView,
+      view: () => view,
+      forgetView: g => {
+        delete lastView[g];
+      },
+      portrait: MAGPIE_ART,
+      resetFilters: () => {
+        Object.assign(F, {
+          mk: -1,
+          type: 'all',
+          sortBy: 'newest',
+          q: '',
+          inv: 'all',
+          invSort: 'recent',
+          bundle: false,
+        });
+        $('q').value = '';
+        render();
+      },
+      onFinish: (ok, p) => {
+        showView('market');
+        if (ok) toast(p ? tr('Tutorial complete: +{0}.', E(p)) : tr('Tutorial complete.'));
+        save();
+      },
+    });
+    let previous = Date.now(),
+      k = 0;
+    setInterval(() => {
+      const now = Date.now(),
+        dt = (now - previous) / 1000;
+      previous = now;
+      showAwayReport(M.advance(dt));
+      if (!document.hidden) render();
+      if (++k % 40 === 0) save();
+    }, 250);
+    addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', () => document.hidden && save());
   }
-  const hot = window.claude?.hot; hot?.snapshot?.(() => ({ partida: M.guarda(), vista, ranura })); if (hot?.ready) hot.ready(arranca); else arranca(hot?.data);
-}
+  const hot = window.claude?.hot;
+  hot?.snapshot?.(() => ({ savedGame: M.save(), view, slot }));
+  if (hot?.ready) hot.ready(boot);
+  else boot(hot?.data);
+})();

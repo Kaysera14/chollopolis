@@ -1,42 +1,74 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chollópolis</title>
-<meta name="description" content="Buy underpriced trading cards, spot the fakes, haggle, grade, auction and grow a street kiosk into a cardboard empire. A free browser tycoon game in English and Spanish.">
-<meta name="claude:search" content="Chollópolis is an incremental tycoon browser game, in English and Spanish, about reselling trading cards from a street kiosk. You hunt bargains, spot fakes, haggle, open lots and packs, get cards graded, bid at auctions and run a shop with staff. It has a guided tutorial, pause, day and night modes and 72 original pixel-art creatures. An idle and card-flipping simulator.">
-<meta property="og:title" content="Chollópolis">
-<meta property="og:description" content="A card-flipping tycoon game. Buy low, read the listing twice, sell high.">
-<meta property="og:type" content="website">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&family=Figtree:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css">
-</head>
-<body>
-<header id="cima">
-  <div class="cartel">
-    <button id="logo" data-action="logo" aria-label="Chollópolis">Chollópolis</button>
-    <nav id="nav" aria-label="Sections"></nav>
-    <div class="reg">
-      <button class="reloj" id="pausa" data-action="pausa" aria-pressed="false"><span id="pico"></span><span><span id="dia"></span> <span id="fase"></span></span><i class="barra"><b id="diab"></b></i></button>
-      <div class="chapita"><small data-label="rep">Reputation</small><span id="rep"></span></div>
-      <div class="chapita neto"><small data-label="neto">Net worth</small><span id="neto"></span></div>
-      <div class="chapita caja-r"><small data-label="caja">Cash</small><span id="caja"></span></div>
-      <button class="engr" id="engr" data-action="ver" data-id="ajustes" title="Settings" aria-label="Settings"></button>
-    </div>
-  </div>
-  <div class="segunda"><div id="subnav"></div><div id="evento"></div><form id="buscar" role="search"><input id="q" type="search" placeholder="Search" autocomplete="off" aria-label="Search listings"></form></div>
-</header>
-<main id="main"><div id="guia"></div><div id="vista"></div></main>
-<div id="tostadas" aria-live="polite"></div>
-<dialog id="dlg"></dialog>
-<script src="lang/es.js"></script>
-<script src="js/i18n.js"></script>
-<script src="js/data.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/sprites.js"></script>
-<script src="js/tutorial.js"></script>
-<script src="js/ui.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Chollópolis</title>
+    <meta
+      name="description"
+      content="Buy underpriced trading cards, spot the fakes, haggle, grade, auction and grow a street kiosk into a cardboard empire. A free browser tycoon game in English and Spanish."
+    />
+    <meta
+      name="claude:search"
+      content="Chollópolis is an incremental tycoon browser game, in English and Spanish, about reselling trading cards from a street kiosk. You hunt bargains, spot fakes, haggle, open lots and packs, get cards graded, bid at auctions and run a shop with staff. It has a guided tutorial, pause, day and night modes and 72 original pixel-art creatures. An idle and card-flipping simulator."
+    />
+    <meta property="og:title" content="Chollópolis" />
+    <meta
+      property="og:description"
+      content="A card-flipping tycoon game. Buy low, read the listing twice, sell high."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&family=Figtree:wght@400;500;600&display=swap"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <header id="header">
+      <div class="topBar">
+        <button id="logo" data-action="logo" aria-label="Chollópolis">Chollópolis</button>
+        <nav id="nav" aria-label="Sections"></nav>
+        <div class="status">
+          <button class="clock" id="pause" data-action="pause" aria-pressed="false">
+            <span id="pico"></span><span><span id="day"></span> <span id="phase"></span></span
+            ><i class="bar"><b id="dayBar"></b></i>
+          </button>
+          <div class="topStat"><small data-label="rep">Reputation</small><span id="rep"></span></div>
+          <div class="topStat netWorth"><small data-label="netWorth">Net worth</small><span id="netWorth"></span></div>
+          <div class="topStat cashBox"><small data-label="cash">Cash</small><span id="cash"></span></div>
+          <button
+            class="gear"
+            id="gear"
+            data-action="show"
+            data-id="settings"
+            title="Settings"
+            aria-label="Settings"
+          ></button>
+        </div>
+      </div>
+      <div class="subBar">
+        <div id="subnav"></div>
+        <div id="event"></div>
+        <form id="search" role="search">
+          <input id="q" type="search" placeholder="Search" autocomplete="off" aria-label="Search listings" />
+        </form>
+      </div>
+    </header>
+    <main id="main">
+      <div id="goal"></div>
+      <div id="view"></div>
+    </main>
+    <div id="toasts" aria-live="polite"></div>
+    <dialog id="dlg"></dialog>
+    <script src="lang/es.js"></script>
+    <script src="js/i18n.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/save-migration.js"></script>
+    <script src="js/engine.js"></script>
+    <script src="js/sprites.js"></script>
+    <script src="js/tutorial.js"></script>
+    <script src="js/ui.js"></script>
+  </body>
 </html>
