@@ -5,6 +5,33 @@
   const { tr } = window.I18n;
   window.CHANGELOG = [
     {
+      v: '1.4',
+      date: '2026-12-25',
+      title: tr('Familiar faces'),
+      groups: [
+        [
+          tr('New'),
+          [
+            tr('Sellers remember you: treat them well and they ask for less; offend them and they stop haggling.'),
+            tr('Now and then, a seller who likes you keeps a card for you.'),
+            tr(
+              'Most new fakes have something wrong in plain sight. Compare them with a genuine one and say what it is.',
+            ),
+            tr('Report the fakes you spot in the street market and earn reputation.'),
+            tr('A new achievement: Trained eye.'),
+          ],
+        ],
+        [
+          tr('Improved'),
+          [
+            tr('The team is grouped by role, with what each group adds up to.'),
+            tr('Stop the assistant with a switch, without losing its rules.'),
+          ],
+        ],
+        [tr('Fixed'), [tr('In the back room, “By hand” no longer looks switched off.')]],
+      ],
+    },
+    {
       v: '1.3.3',
       date: '2026-12-25',
       title: tr('Hands and head'),

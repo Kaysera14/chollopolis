@@ -1673,4 +1673,13 @@
   'Choose what it does': 'Elige qué hace',
   'Assistant at work': 'Ayudante en marcha',
   'Stops it and keeps its rules': 'Lo para y conserva sus reglas',
+  'Familiar faces': 'Caras conocidas',
+  'Sellers remember you: treat them well and they ask for less; offend them and they stop haggling.': 'Los vendedores te recuerdan: si los tratas bien, piden menos; si los ofendes, dejan de regatear.',
+  'Now and then, a seller who likes you keeps a card for you.': 'De vez en cuando, un vendedor que te aprecia te guarda un cromo.',
+  'Most new fakes have something wrong in plain sight. Compare them with a genuine one and say what it is.': 'La mayoría de los falsos nuevos llevan un fallo a la vista. Compáralos con uno auténtico y di cuál es.',
+  'Report the fakes you spot in the street market and earn reputation.': 'Denuncia los falsos que descubras en el mercadillo y gana reputación.',
+  'A new achievement: Trained eye.': 'Un logro nuevo: Ojo clínico.',
+  'The team is grouped by role, with what each group adds up to.': 'El equipo va agrupado por puestos, con lo que suma cada grupo.',
+  'Stop the assistant with a switch, without losing its rules.': 'Para al ayudante con un interruptor, sin perder sus reglas.',
+  'In the back room, “By hand” no longer looks switched off.': 'En la trastienda, «A mano» ya no parece apagado.',
 };
