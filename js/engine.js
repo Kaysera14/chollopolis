@@ -14,15 +14,16 @@
 
   // ───────── Estado ─────────
   const VERSION = 2, DIA = 480, ROTA = 120; // el mercado cambia entero cada 2 minutos
+  let leccion = false; // una explicación abierta detiene el tiempo
   let mirando = false; // con el mercado abierto en pantalla, la rotación espera
   function nuevo() {
     return {
       v: VERSION, dinero: 500, monedero: 0, rep: 0, nivel: 1, mej: [], local: 0, dia: 1, hora: 0, sig: 1, ts: Date.now(),
       items: [], anuncios: [], refresco: 0, rot: ROTA, pagos: [], cert: [], lotes: [], ofertasDia: [], subT: 0,
       equipo: [], reglas: { max: 80, minR: 0, minV: 3, tope: 25, nuevas: true, certMin: 40, casa: 'rayo' }, cinta: [],
-      codice: [], mejorNota: {}, veces: {}, vitrina: true, m: CR.map(() => 1), hist: CR.map(() => [1]), modaT: 0, evento: null, evT: 70, noticias: [],
-      sobres: 0, idioma: '', pausa: false, neto: [], beneficio: [], muestraT: 0, ventas: [], fama: [], logros: [], cobrados: [], estrellas: 0, empezado: 0, guia: 0, tuto: 0, tutoHecho: false, lecciones: [],
-      autoRetira: true, autoRevela: false, silencio: false, modo: '',
+      codice: [], mejorNota: {}, veces: {}, m: CR.map(() => 1), hist: CR.map(() => [1]), modaT: 0, evento: null, evT: 70, noticias: [],
+      sobres: 0, idioma: '', pausa: false, neto: [], beneficio: [], muestraT: 0, ventas: [], fama: [], logros: [], cobrados: [], estrellas: 0, guia: 0, tuto: 0, tutoHecho: false, lecciones: [],
+      autoRetira: true, silencio: false, modo: '',
       st: { compras: 0, ventas: 0, certs: 0, lotes: 0, tienda: 0, ofertas: 0, insultos: 0, evento: 0, busca: 0, sobres: 0, contratos: 0, restaura: 0, vitrina: 0, falsas: 0, liquida: 0, logo: 0, dieces: 0, negros: 0, subastas: 0, trasteros: 0, miticas: 0, netoMax: 500, mejor: 0, peor: 0, ganado: 0, gastado: 0, comisiones: 0, benef: 0, certGasto: 0, plantones: 0, equipoBenef: 0 },
     };
   }
@@ -37,7 +38,7 @@
   const mercado = i => S.m[i.c] * factorEv(i.c) * (S.evento && EVENTOS[S.evento.k].ed && i.ed ? EVENTOS[S.evento.k].m : 1);
   const multi = () => 1 + .25 * S.estrellas;
   const base = i => CR[i.c].base * VARIANTES[i.v].m * (i.ed ? 2.2 : 1) * (i.fir ? 1.8 : 1) * (serieHecha(i) ? 1.1 : 1) * multi();
-  const memoS = {}; const serieHecha = i => { const k = CR[i.c].set + (i.ed ? 6 : 0), h = memoS[k]; if (h && h.n === S.codice.length) return h.v; const v = D.CODICE[k].k.every(x => S.codice.includes(x)); memoS[k] = { n: S.codice.length, v }; return v; };
+  let memoS = {}, memoDe = null; const serieHecha = i => { if (memoDe !== S) { memoS = {}; memoDe = S; } const k = CR[i.c].set + (i.ed ? 6 : 0), h = memoS[k]; if (h && h.n === S.codice.length) return h.v; const v = D.CODICE[k].k.every(x => S.codice.includes(x)); memoS[k] = { n: S.codice.length, v }; return v; };
   function valorDe(i, falsa) { // valor de mercado; si es falsa y ya se sabe, no vale nada
     const b = base(i) * mercado(i); if (falsa) return red(b * .03);
     return red(b * (i.nota != null ? D.NOTAS[i.nota] * CASAS.find(c => c.id === i.casa).m : estado(i.est)[2] * (.82 + .2 * i.cen / 100)));
@@ -51,18 +52,21 @@
   const neto = () => S.dinero + S.monedero * (1 - comision()) + S.items.reduce((a, i) => a + valor(i), 0) + S.lotes.reduce((a, l) => a + (l.lider === 'tu' ? l.precio : 0), 0) + S.pagos.reduce((a, p) => a + valor(p.it), 0);
   const capFeed = () => 12 + nivel().feed, aMano = () => [...MEJORAS].reverse().find(m => m.rota && tiene(m.id)), espera = () => aMano()?.rota ?? 0;
   const fase = () => { const h = S.hora / DIA; return h < .28 ? 'Mañana' : h < .55 ? 'Tarde' : h < .78 ? 'Noche' : 'Madrugada'; };
-  const abierto = k => S.rep >= MERCADOS[k].rep || S.mk?.includes(k);
+  const abierto = k => S.rep >= MERCADOS[k].rep;
 
   // ───────── Generar cartas y anuncios ─────────
+  const suerte = tilt => .1 * (S.nivel - 1) + tilt;
+  const pesosRareza = (tilt, minR) => RAREZAS.map((r, i) => i < minR ? 0 : r.w * (1 + suerte(tilt) * 1.5) ** i);
+  const SOBRE_TILT = .05, SOBRE_MIN = [0, 0, 0, 0, 1, 2]; // rareza mínima de cada carta de un sobre
   function carta(tilt = 0, minR = 0, set) {
-    const t = .1 * (S.nivel - 1) + tilt, w = RAREZAS.map((r, i) => i < minR ? 0 : r.w * (1 + t * 1.5) ** i);
+    const t = suerte(tilt), w = pesosRareza(tilt, minR);
     const r = pesado(w), pos = CR.filter(c => c.r === r && (set == null || c.set === set)), c = elige(pos), vs = D.variantesDe(c.id);
     const v = vs[pesado(vs.map(k => VARIANTES[k].w * (k ? 1 + t : 1)))], cen = Math.round(100 - Math.abs(entre(-1, 1) + entre(-1, 1)) * 24);
-    return { id: S.sig++, c: c.id, v, ed: rnd() < (c.set ? .05 : .1) ? 1 : 0, fir: rnd() < .015 ? 1 : 0, est: Math.round(lim(entre(8, 66) + entre(0, 38), 5, 100)), cen, lado: cen > 96 ? 0 : 1 + Math.floor(rnd() * 6), imp: Math.round(entre(35, 100)), az: rnd(), az2: rnd(), st: 'inv', cuando: 0 };
+    return { id: S.sig++, c: c.id, v, ed: rnd() < (c.set ? .05 : .1) ? 1 : 0, fir: rnd() < .015 ? 1 : 0, est: Math.round(lim(entre(8, 66) + entre(0, 38), 5, 100)), cen, lado: cen > 96 ? 0 : 1 + Math.floor(rnd() * 6), imp: Math.round(entre(35, 100)), az: rnd(), az2: rnd(), st: 'inv' };
   }
-  function nota(i, casa, normal) {
+  function nota(i, casa) {
     const pot = CR[i.c].pot, p = i.est * .55 + i.cen * .2 + i.imp * .15 + pot * .1 + entre(-7, 7);
-    if (!normal && rnd() < casa.caos) { const n = rnd() < .42 ? elige([9.5, 10, 10]) : elige([1, 2, 3, 5, 7]); return n === 10 && casa.id === 'cubeta' && rnd() < (tiene('caos') ? .1 : .05) ? 11 : n; }
+    if (rnd() < casa.caos) { const n = rnd() < .42 ? elige([9.5, 10, 10]) : elige([1, 2, 3, 5, 7]); return n === 10 && casa.id === 'cubeta' && rnd() < (tiene('caos') ? .1 : .05) ? 11 : n; }
     let n = p >= 87 ? 10 : p >= 82 ? 9.5 : p >= 76 ? 9 : p >= 68 ? 8 : p >= 59 ? 7 : p >= 50 ? 6 : p >= 41 ? 5 : p >= 33 ? 4 : p >= 25 ? 3 : p >= 17 ? 2 : 1;
     if (i.cen < 70) n = Math.min(n, 9); if (i.cen < 60) n = Math.min(n, 8);
     if (n === 10 && rnd() < (tiene('caos') ? .08 : .04)) n = 11; return n;
@@ -101,10 +105,11 @@
   function llega(n = 1) { for (let j = 0; j < n; j++) S.anuncios.unshift(anuncio(mkAzar())); const m = capFeed(); if (S.anuncios.length > m) S.anuncios.length = m; marcaGangas(); }
   function rota() { S.anuncios = []; S.rot = ROTA; llega(capFeed()); if (enTuto()) montaGuion(); emite('rota'); }
   // ── Tutorial: una ganga honrada y una estafa de manual, siempre las mismas
+  let reserva = null; // mercado apartado mientras se repite el tutorial
   const TUTO_FIN = 99, enTuto = () => S.tuto < TUTO_FIN;
   function montaGuion() {
     S.anuncios = S.anuncios.filter(a => !a.guion);
-    const pieza = (c, v, est, falsa, guion) => ({ id: S.sig++, c, v, ed: 0, fir: 0, est, cen: 94, lado: 3, imp: 85, az: .5, az2: .5, st: 'inv', cuando: 0, de: 0, falsa, guion });
+    const pieza = (c, v, est, falsa, guion) => ({ id: S.sig++, c, v, ed: 0, fir: 0, est, cen: 94, lado: 3, imp: 85, az: .5, az2: .5, st: 'inv', de: 0, falsa, guion });
     const pon = (it, x) => S.anuncios.unshift(viste({ id: S.sig++, k: 0, tipo: 'carta', of: 0, um: .3, it, ...x }));
     const e = pieza(9, 4, 96, 1, 0); pon(e, { guion: 'estafa', vt: 'estafador', riesgo: 78, pide: 35 });
     if (!S.items.some(i => i.guion) && S.tuto <= 3) { const g = pieza(44, 1, 84, 0, 1); pon(g, { guion: 'ganga', vt: 'despistado', riesgo: 2, pide: red(valorDe(g) * .45) }); }
@@ -117,12 +122,12 @@
 
   // ───────── Dinero ─────────
   const paga = c => { if (!(c >= 0) || S.dinero < c) return false; S.dinero -= c; S.st.gastado += c; return true; };
-  function cobra(it, p, por) { // registra una venta ya cobrada (p es lo que recibes)
+  function cobra(it, p) { // registra una venta ya cobrada (p es lo que recibes)
     const g = p - (it.pagado || 0); S.st.ventas++; S.st.ganado += p; S.st.benef += g; S.st.mejor = Math.max(S.st.mejor, g); S.st.peor = Math.min(S.st.peor, g);
-    S.rep += lim(Math.log10(p + 1) * .32, .15, 1.6); S.ventas.unshift({ c: it.c, v: it.v, ed: it.ed, nota: it.nota, p: red(p), g: +g.toFixed(2), por }); S.ventas.length = Math.min(S.ventas.length, 12);
+    S.rep += lim(Math.log10(p + 1) * .32, .15, 1.6); S.ventas.unshift({ c: it.c, v: it.v, ed: it.ed, nota: it.nota, p: red(p), g: +g.toFixed(2) }); S.ventas.length = Math.min(S.ventas.length, 12);
   }
   function entra(i, pagado) {
-    i.pagado = pagado; i.st = 'inv'; i.cuando = S.dia; const k = clave(i); if (!i.falsa && !S.codice.includes(k)) { S.codice.push(k); emite('codice', { i }); }
+    i.pagado = pagado; i.st = 'inv'; const k = clave(i); if (!i.falsa && !S.codice.includes(k)) { S.codice.push(k); emite('codice', { i }); }
     if (!i.falsa) { S.veces[k] = (S.veces[k] || 0) + 1; apuntaNota(i); if (CR[i.c].r === 5) S.st.miticas++; } S.items.push(i);
   }
   function apuntaNota(i) { if (i.nota == null || i.falsa) return; const k = clave(i); S.mejorNota[k] = Math.max(S.mejorNota[k] || 0, i.nota); }
@@ -130,15 +135,16 @@
   const prob = r => .95 / 60 * Math.exp(-3.1 * (r - 1)) * (tiene('mega') ? 1.5 : 1) * (tiene('algo') ? 1.6 : 1) * (1 + .06 * S.nivel) * (fase() === 'Madrugada' ? .75 : 1);
   const porMin = r => 1 - Math.exp(-prob(r) * 60);
   function descubre(i) { i.sabe = 1; S.st.falsas++; }
-  const cierra = (a, p) => { S.st.compras++; if (S.evento) S.st.evento++; saca(S.anuncios, a.id); if (a.it) { entra(a.it, p); return; } const t = a.its.reduce((s, i) => s + valorDe(i), 0) || 1; const nuevas = a.its.filter(i => !enCodice(i)).map(i => i.id); a.its.forEach(i => entra(i, red(p * valorDe(i) / t))); S.st.lotes++; if (a.tipo === 'trastero') S.st.trasteros++; emite('lote', { a, p, nuevas }); };
+  const estrenos = l => { const v = new Set(); return l.filter(i => !enCodice(i) && !v.has(clave(i)) && v.add(clave(i))).map(i => i.id); };
+  const cierra = (a, p) => { S.st.compras++; if (S.evento) S.st.evento++; saca(S.anuncios, a.id); if (a.it) { entra(a.it, p); return; } const t = a.its.reduce((s, i) => s + valorDe(i), 0) || 1; const nuevas = estrenos(a.its); a.its.forEach(i => entra(i, red(p * valorDe(i) / t))); S.st.lotes++; if (a.tipo === 'trastero') S.st.trasteros++; emite('lote', { a, p, nuevas }); };
 
   const A = {
     refrescar() { if (S.refresco > 0 || !aMano()) return false; S.refresco = espera(); rota(); return true; },
     tuto(n) { S.tuto = n; },
-    tutoEmpieza() { S.tuto = 0; S.lecciones = []; S.items.forEach(i => { delete i.guion; }); S.pagos.forEach(p => { delete p.it.guion; }); rota(); },
+    tutoEmpieza() { reserva = { de: S, anuncios: S.anuncios, rot: S.rot }; S.tuto = 0; S.lecciones = []; S.items.forEach(i => { delete i.guion; }); S.pagos.forEach(p => { delete p.it.guion; }); rota(); },
     tutoMonta() { montaGuion(); },
     tutoComprador() { const i = S.items.find(x => x.guion === 1 && x.st === 'venta'); if (i) { i.guion = 2; i.t = 4; } },
-    tutoFin(completo) { S.tuto = TUTO_FIN; S.items.forEach(i => { if (i.guion) { delete i.guion; if (i.st === 'venta') i.t = 240; } }); const p = completo && !S.tutoHecho ? 50 : 0; if (completo) S.tutoHecho = true; S.dinero += p; rota(); return p; },
+    tutoFin(completo) { S.tuto = TUTO_FIN; S.items.forEach(i => { if (i.guion) { delete i.guion; if (i.st === 'venta') i.t = 240; } }); const p = completo && !S.tutoHecho ? 50 : 0; if (completo) S.tutoHecho = true; S.dinero += p; if (reserva?.de === S) { S.anuncios = reserva.anuncios; S.rot = reserva.rot; } else rota(); reserva = null; return p; },
     leccion(v) { if (!S.lecciones.includes(v)) S.lecciones.push(v); },
     comprar(id) { const a = S.anuncios.find(x => x.id === id); if (!a) return false; const n = a.its ? a.its.length : 1; if (!cabe(n)) { aviso(tr('Not enough room: you need {0} slots.', n), 'mal'); return false; } if (!paga(a.pide)) return false; cierra(a, a.pide); emite('compra', { a }); return true; },
     ofertar(id, p) {
@@ -150,10 +156,10 @@
       a.of++; if (x >= um - .18 && a.of < 2) { a.antes = a.pide; a.pide = red(a.pide * (um + (1 - um) * .45)); a.um = Math.min(.98, um + .06); return 'contra'; } a.of = 2; return 'no';
     },
     deal(id) { const d = S.ofertasDia.find(x => x.id === id); if (!d) return false; if (!cabe()) { aviso(tr('It doesn\'t fit in your inventory.'), 'mal'); return false; } if (!paga(d.pide)) return false; saca(S.ofertasDia, id); S.st.compras++; if (S.evento) S.st.evento++; entra(d.it, d.pide); emite('compra', { a: d }); return true; },
-    anunciar(id, r = 1) { const i = S.items.find(x => x.id === id && x.st === 'inv'); if (!i) return false; i.st = 'venta'; i.r = lim(r, .3, 2.5); i.precio = red(valor(i) * i.r); i.t = 240; emite('anunciada', { i }); return true; },
-    anunciarTodo(min = 0, max = Infinity) { let n = 0; for (const i of en('inv')) { const v = valor(i); if (v >= min && v <= max && !(i.falsa && i.sabe)) { A.anunciar(i.id); n++; } } aviso(n ? tr('{0} cards listed at value.', n) : tr('No cards match that.'), n ? 'bien' : 'info'); return n; },
+    anunciar(id, r = 1) { const i = S.items.find(x => x.id === id && x.st === 'inv'); if (!i) return false; i.st = 'venta'; i.precio = red(valor(i) * lim(r, .3, 2.5)); i.t = 240; emite('anunciada', { i }); return true; },
+    anunciarTodo() { let n = 0; for (const i of en('inv')) { if (!(i.falsa && i.sabe)) { A.anunciar(i.id); n++; } } aviso(n ? tr('{0} cards listed at value.', n) : tr('No cards match that.'), n ? 'bien' : 'info'); return n; },
     retirarAnuncio(id) { const i = S.items.find(x => x.id === id && x.st === 'venta'); if (i) i.st = 'inv'; return !!i; },
-    liquidar(ids) { const l = S.items.filter(i => ids.includes(i.id) && i.st === 'inv'); if (l.length < 3) { aviso(tr('Pick at least 3 cards.'), 'mal'); return false; } let t = 0; for (const i of l) { const p = red(valor(i) * .72); saca(S.items, i.id); cobra(i, p, 'lote'); S.dinero += p; t += p; } S.st.liquida++; S.rep += .3; emite('liquida', { n: l.length, t }); return true; },
+    liquidar(ids) { const l = S.items.filter(i => ids.includes(i.id) && i.st === 'inv'); if (l.length < 3) { aviso(tr('Pick at least 3 cards.'), 'mal'); return false; } let t = 0; for (const i of l) { const p = red(valor(i) * .72); saca(S.items, i.id); cobra(i, p); S.dinero += p; t += p; } S.st.liquida++; S.rep += .3; emite('liquida', { n: l.length, t }); return true; },
     retirarDinero(auto) { if (S.monedero <= 0) return false; const f = S.monedero * comision(), g = S.monedero - f; S.st.comisiones += f; S.dinero += g; S.monedero = 0; if (!auto) emite('retira', { g, f }); return true; },
     vitrina(id) { const i = S.items.find(x => x.id === id && ['inv', 'vitrina'].includes(x.st)); if (!i) return false; if (i.st === 'vitrina') { if (!cabe()) { aviso(tr('It doesn\'t fit in your inventory.'), 'mal'); return false; } i.st = 'inv'; } else { if (i.falsa && i.sabe) { aviso(tr('A fake in the showcase, no. There are limits.'), 'mal'); return false; } i.st = 'vitrina'; S.st.vitrina++; } return true; },
     exponer(id) { const i = S.items.find(x => x.id === id && x.st === 'inv'); if (!i || en('tienda').length >= LOCALES[S.local].h || S.nivel < 2) return false; i.st = 'tienda'; return true; },
@@ -171,15 +177,15 @@
       if (i.falsa) { descubre(i); n = 0; } else { n = nota(i, c); i.nota = n; i.casa = c.id; i.serie = serie(); if (c.id === 'cubeta' && rnd() < .1) i.mal = Math.floor(rnd() * CR.length); if (n >= 10) S.st.dieces++; if (n === 11) S.st.negros++; apuntaNota(i); S.fama.push({ c: i.c, v: i.v, ed: i.ed, fir: i.fir, nota: n, casa: i.casa, serie: i.serie, val: valor(i), cen: i.cen, est: i.est }); S.fama.sort((a, b) => b.nota - a.nota || b.val - a.val); S.fama.length = Math.min(S.fama.length, 24); S.rep += n >= 10 ? 2 : .4; }
       const d = { i, n, casa: c, antes, val: valor(i), callado }; emite('nota', d); return d;
     },
-    romper(id) { const i = S.items.find(x => x.id === id && x.st === 'inv' && x.nota != null); if (!i || !tiene('recert')) return false; i.nota = null; delete i.nota; delete i.casa; delete i.mal; if (rnd() < .08) { i.est = Math.max(5, i.est - 15); aviso(tr('You scuffed the card opening the capsule.'), 'mal'); } else aviso(tr('{0} is raw again.', nombre(i)), 'bien'); return true; },
+    romper(id) { const i = S.items.find(x => x.id === id && x.st === 'inv' && x.nota != null); if (!i || !tiene('recert')) return false; delete i.nota; delete i.casa; delete i.mal; if (rnd() < .08) { i.est = Math.max(5, i.est - 15); aviso(tr('You scuffed the card opening the capsule.'), 'mal'); } else aviso(tr('{0} is raw again.', nombre(i)), 'bien'); return true; },
     restaurar(id, modo, punt) { // punt: 0 fallo, 1 bien, 2 perfecto (lo decide el minijuego)
       const i = S.items.find(x => x.id === id && x.st === 'inv'); if (!i || i.nota != null || S.nivel < 3 || (i.res || 0) >= 30) return null; const c = costeRest(i, modo); if (!paga(c)) return null; i.pagado = (i.pagado || 0) + c;
-      const g = { limpiar: [1, 4, 7], planchar: [-14, 8, 14], pulir: [-6, 6, 11] }[modo][punt], q = Math.min(g, 30 - (i.res || 0)); if (modo === 'pulir') i.imp = lim(i.imp + q * 2, 5, 100); else i.est = lim(i.est + q, 3, 100); i.res = (i.res || 0) + Math.max(3, q); if (punt) S.st.restaura++; return q;
+      const g = { limpiar: [1, 4, 7], planchar: [-14, 8, 14], pulir: [-6, 6, 11] }[modo][punt], q = Math.min(g, 30 - (i.res || 0)); if (modo === 'pulir') i.imp = lim(i.imp + q * 2, 5, 100); else i.est = lim(i.est + q, 3, 100); i.res = Math.min(30, (i.res || 0) + Math.max(3, q)); if (punt) S.st.restaura++; return q;
     },
     pujar(id, p) { const l = S.lotes.find(x => x.id === id); if (!l || l.lider === 'tu') return false; const m = minPuja(l); p = p ? red(p) : m; if (p < m) { aviso(tr('The minimum bid is {0}.', eur(m)), 'mal'); return false; } if (!cabe()) { aviso(tr('Make room in your inventory before bidding.'), 'mal'); return false; } if (S.dinero < p) return false; S.dinero -= p; const salto = p >= m * 1.25; ponPuja(l, 'tu', p); if (salto) for (const b of l.riv) if (b.st !== 'fuera' && rnd() < .4) b.st = 'fuera'; l.dice = elige(salto ? [tr('Quite a jump. Someone gulped.'), tr('That wasn\'t a bid, that was a door slam.')] : [tr('You\'re winning. For now. I wouldn\'t sit down.'), tr('Pretty money. Shiny. Keep going.'), tr('The table is watching you. So am I.')]); emite('puja', { l }); return true; },
-    comprarLote(id) { const l = S.lotes.find(x => x.id === id); if (!l) return false; if (!cabe()) { aviso(tr('It doesn\'t fit in your inventory.'), 'mal'); return false; } if (l.lider === 'tu') { S.dinero += l.precio; l.lider = null; } if (!paga(l.ya)) return false; saca(S.lotes, id); gana(l, l.ya); return true; },
+    comprarLote(id) { const l = S.lotes.find(x => x.id === id); if (!l) return false; if (!cabe()) { aviso(tr('It doesn\'t fit in your inventory.'), 'mal'); return false; } const puesto = l.lider === 'tu' ? l.precio : 0; if (S.dinero + puesto < l.ya) return false; S.dinero += puesto; l.lider = null; paga(l.ya); saca(S.lotes, id); gana(l, l.ya); return true; },
     tope(id, p) { const l = S.lotes.find(x => x.id === id); if (l && tiene('autopuja')) l.tope = p > 0 ? p : 0; },
-    sobre(set) { const p = precioSobre(set); if (!cabe(6)) { aviso(tr('You need 6 free slots.'), 'mal'); return null; } if (!paga(p)) return null; const l = Array.from({ length: 6 }, (_, j) => { const i = carta(.05, j === 5 ? 2 : j === 4 ? 1 : 0, set); i.est = Math.max(i.est, Math.round(entre(66, 99))); if (j === 5 && !i.v) i.v = rnd() < .6 ? 1 : 2; i.falsa = 0; i.de = -2; return i; }); const nuevas = l.filter(i => !enCodice(i)).map(i => i.id), t = l.reduce((a, i) => a + valorDe(i), 0); l.forEach(i => entra(i, red(p * valorDe(i) / t))); S.st.sobres++; emite('sobre', { l, p, set, nuevas }); return l; },
+    sobre(set) { const p = precioSobre(set); if (!cabe(6)) { aviso(tr('You need 6 free slots.'), 'mal'); return null; } if (!paga(p)) return null; const l = SOBRE_MIN.map((_, j) => { const i = carta(SOBRE_TILT, SOBRE_MIN[j], set); i.est = Math.max(i.est, Math.round(entre(66, 99))); if (j === 5 && !i.v) i.v = rnd() < .6 ? 1 : 2; i.falsa = 0; i.de = -2; return i; }); const nuevas = estrenos(l), t = l.reduce((a, i) => a + valorDe(i), 0); l.forEach(i => entra(i, red(p * valorDe(i) / t))); S.st.sobres++; emite('sobre', { l, p, set, nuevas }); return l; },
     contratar(k) { const e = EQUIPO[k]; if (!e || S.equipo.length >= nivel().equipo || !paga(costeEquipo(k))) return false; const usados = S.equipo.map(x => x.n); S.equipo.push({ id: S.sig++, k, n: elige(D.NOMBRES.filter(n => !usados.includes(n))) || 'Alex', rango: 0, t: 0, benef: 0, tareas: 0, fallos: 0, ult: tr('Just clocked in.'), h: [] }); S.st.contratos++; emite('hito', { m: tr('You hired {0}', S.equipo.at(-1).n) }); return true; },
     formar(id) { const e = S.equipo.find(x => x.id === id); if (!e || !RANGOS[e.rango + 1] || !paga(RANGOS[e.rango + 1].c)) return false; e.rango++; emite('hito', { m: tr('{0} is now a {1}', e.n, RANGOS[e.rango].n.toLowerCase()) }); return true; },
     despedir(id) { return !!saca(S.equipo, id); },
@@ -188,17 +194,27 @@
     subirNivel() { const n = NIVELES[S.nivel]; if (!n || S.rep < n.r || neto() < n.neto || !paga(n.c)) return false; S.nivel++; if (S.nivel === 3) llenaDeals(); emite('nivel', { n }); return true; },
     reclamar(k) { const l = D.LOGROS[k]; if (!l || !S.logros.includes(k) || S.cobrados.includes(k)) return 0; S.cobrados.push(k); S.dinero += l.eur; emite('cobro', { l }); return l.eur; },
     reclamarTodo() { let t = 0, n = 0; for (const k of S.logros) { const e = A.reclamar(k); if (e) { t += e; n++; } } if (n) aviso(tr(n === 1 ? 'You collect {0} from {1} achievement.' : 'You collect {0} from {1} achievements.', eur(t), n), 'bien'); },
-    traspasar() { const k = estrellasPosibles(); if (!k) return false; const v = S, n = nuevo(); for (const c of ['codice', 'mejorNota', 'veces', 'fama', 'logros', 'cobrados', 'st', 'sig', 'silencio', 'modo', 'guia', 'reglas', 'tuto', 'tutoHecho', 'lecciones']) n[c] = v[c]; n.items = v.items.filter(i => i.st === 'vitrina'); n.estrellas = v.estrellas + k; n.dinero = 500 * (1 + n.estrellas); n.st.netoMax = v.st.netoMax; S = n; llega(capFeed()); emite('traspaso', { k }); return true; },
+    traspasar() { const k = estrellasPosibles(); if (!k) return false; const v = S, n = nuevo(); for (const c of ['codice', 'mejorNota', 'veces', 'fama', 'logros', 'cobrados', 'st', 'sig', 'silencio', 'modo', 'guia', 'reglas', 'tuto', 'tutoHecho', 'lecciones', 'idioma']) n[c] = v[c]; n.items = v.items.filter(i => i.st === 'vitrina'); n.estrellas = v.estrellas + k; n.dinero = 500 * (1 + n.estrellas); n.st.netoMax = v.st.netoMax; S = n; llega(capFeed()); emite('traspaso', { k }); return true; },
   };
   const estrellasPosibles = () => S.nivel < 6 ? 0 : Math.floor(Math.sqrt(neto() / 5e6));
   const costeRest = (i, m) => red(Math.max(2, valorDe(i) * { limpiar: .03, planchar: .06, pulir: .05 }[m]));
   const costeEquipo = k => Math.round(EQUIPO[k].c * 1.6 ** S.equipo.length / 100) * 100;
-  const precioSobre = set => { let t = 0; for (let j = 0; j < 6; j++) { const w = RAREZAS.map((r, i) => i < (j === 5 ? 2 : j === 4 ? 1 : 0) ? 0 : r.w * (1 + (.07 * (S.nivel - 1) + .05) * 1.5) ** i), T = w.reduce((a, b) => a + b); w.forEach((x, r) => { const cs = CR.filter(c => c.set === set && c.r === r); t += x / T * cs.reduce((a, c) => a + c.base * S.m[c.id], 0) / cs.length * (j === 5 ? 1.95 : 1.42); }); } return red(t * 1.12 * multi()); };
-  function oddsSobre() { return [0, 1, 2].map(m => { const w = RAREZAS.map((r, i) => i < m ? 0 : r.w * (1 + (.07 * (S.nivel - 1) + .05) * 1.5) ** i), T = w.reduce((a, b) => a + b); return w.map(x => x / T); }); }
+  // Media de un cromo de sobre: rareza, acabado, edición, firma y estado (siempre entre 66 y 100)
+  function mediaSobre(set, min, brillo) {
+    const w = pesosRareza(SOBRE_TILT, min), T = w.reduce((a, b) => a + b), k = 1 + suerte(SOBRE_TILT);
+    const extra = (1 + 1.2 * (set ? .05 : .1)) * 1.012 * 1.17;
+    return w.reduce((tot, x, r) => {
+      const cs = CR.filter(c => c.set === set && c.r === r), vs = D.variantesDe(cs[0].id), pv = vs.map(v => VARIANTES[v].w * (v ? k : 1)), pT = pv.reduce((a, b) => a + b);
+      const acabado = vs.reduce((a, v, i) => a + pv[i] / pT * (v || !brillo ? VARIANTES[v].m : .6 * VARIANTES[1].m + .4 * VARIANTES[2].m), 0);
+      return tot + x / T * acabado * cs.reduce((a, c) => a + c.base * S.m[c.id] * factorEv(c.id), 0) / cs.length;
+    }, 0) * extra;
+  }
+  const precioSobre = set => red(SOBRE_MIN.reduce((t, min, j) => t + mediaSobre(set, min, j === 5), 0) * 1.08 * multi());
+  const oddsSobre = () => [0, 1, 2].map(min => { const w = pesosRareza(SOBRE_TILT, min), T = w.reduce((a, b) => a + b); return w.map(x => x / T); });
 
   // ───────── Subastas ─────────
   const minPuja = l => l.pujas.length ? red(l.precio * 1.06 + 1) : l.precio;
-  function ponPuja(l, quien, p) { l.precio = p; l.lider = quien; l.pujas.unshift({ q: quien, p }); l.pujas.length = Math.min(l.pujas.length, 14); l.n = (l.n || 0) + 1; l.t = Math.max(l.t, 6); for (const b of l.riv) b.st = b.max < p * 1.06 + 1 && b.n !== quien ? 'fuera' : b.max < p * 1.35 ? 'sudando' : 'dentro'; }
+  function ponPuja(l, quien, p) { l.precio = p; l.lider = quien; l.pujas.unshift({ q: quien, p }); l.pujas.length = Math.min(l.pujas.length, 14); l.n = (l.n || 0) + 1; l.t = Math.max(l.t, 6); for (const b of l.riv) if (b.st !== 'fuera') b.st = b.max < p * 1.06 + 1 && b.n !== quien ? 'fuera' : b.max < p * 1.35 ? 'sudando' : 'dentro'; }
   function nuevoLote() {
     const i = carta(.3 + S.nivel * .05, 1); if (rnd() < .35) capsula(i); i.falsa = rnd() < (i.nota ? .01 : .05) ? 1 : 0; i.de = -3; const v = valorDe(i), baz = S.evento && EVENTOS[S.evento.k].urraca, n = Math.round(entre(2, baz ? 3 : 5.4));
     const nom = D.RIVALES.slice().sort(() => rnd() - .5).slice(0, n); return { id: S.sig++, it: i, val: v, precio: red(v * entre(.15, .35)), lider: null, pujas: [], t: entre(24, 48), riv: nom.map(x => ({ n: x, max: v * entre(.35, baz ? .85 : 1.08), st: 'dentro' })), ya: red(v * 1.3), tope: 0, mira: Math.round(entre(5, 60)), dice: elige([tr('Fresh goods. Step up, paddles ready.'), tr('I found this one. More or less.'), tr('Look at it shine. I haven\'t blinked since Tuesday.')]), sos: i.falsa ? rnd() < .8 : rnd() < .06 };
@@ -229,7 +245,7 @@
     } else if (e.k === 'vendedor') {
       const l = en('equipo').sort((a, b) => valor(b) - valor(a)), i = l[0]; if (!i) return apunta(e, tr('No stock to sell.')); saca(S.items, i.id);
       if (i.falsa && rnd() < .5) { S.rep = Math.max(0, S.rep - 1); S.st.falsas++; return apunta(e, tr('{0} was returned: it was fake.', nombre(i)), -(i.pagado || 0), 1); }
-      const p = red(valorDe(i) * entre(.95, 1.12) * (falla ? .6 : 1) * (1 - comision())), g = p - i.pagado; cobra(i, p, 'equipo'); S.dinero += p; S.st.equipoBenef += g; cinta(i, 'out'); apunta(e, tr('Sold {0} for {1}.', nombre(i), eur(p)), g, falla);
+      const p = red(valorDe(i) * entre(.95, 1.12) * (falla ? .6 : 1) * (1 - comision())), g = p - i.pagado; cobra(i, p); S.dinero += p; S.st.equipoBenef += g; cinta(i, 'out'); apunta(e, tr('Sold {0} for {1}.', nombre(i), eur(p)), g, falla);
     } else if (e.k === 'promotora') { const r = +(.6 + e.rango * .6).toFixed(1); S.rep += r; apunta(e, tr('A decent video: +{0} reputation.', num(r))); }
     else if (e.k === 'encargada') apunta(e, elige([tr('Hands out coffee and looks.'), tr('Reshuffles the shifts.'), tr('A meeting of exactly four minutes.')]));
     else { const lista = S.cert.find(j => j.t >= j.t0); if (lista) { const d = A.revelar(lista.id, true); return apunta(e, d.n ? tr('Opened {0}: grade {1}.', nombre(d.i), notaN(d.n)) : tr('{0} was fake.', nombre(d.i)), d.val - d.antes); }
@@ -240,7 +256,7 @@
   function clientes(dt) {
     for (const i of en('venta')) {
       if ((i.t -= dt) <= 0) { i.st = 'inv'; aviso(tr('{0} didn\'t sell and is back in your inventory.', nombre(i))); continue; }
-      if (rnd() < 1 - Math.exp(-prob(i.precio / valorDe(i)) * dt)) {
+      if (rnd() < 1 - Math.exp(-prob(i.precio / valor(i)) * dt)) {
         const x = rnd(), planton = tiene('verif') ? .03 : .1, quien = elige([...VENDEDORES.normal.u, ...VENDEDORES.flipado.u]); i.st = 'pago'; saca(S.items, i.id);
         const tarda = x < (tiene('verif') ? .85 : .6) ? 0 : entre(8, tiene('verif') ? 14 : 28); S.pagos.push({ id: i.id, it: i, p: i.precio, quien, t: 0, t0: tarda || .1, falla: tarda && rnd() < planton / .4 }); if (tarda) emite('espera', { i, quien });
       }
@@ -249,9 +265,9 @@
       saca(S.pagos, p.id); const i = p.it;
       if (p.falla) { i.st = 'inv'; S.items.push(i); S.st.plantones++; emite('planton', { i, quien: p.quien }); }
       else if (i.falsa && rnd() < (i.sabe ? .75 : .45)) { if (!i.sabe) descubre(i); i.st = 'inv'; S.items.push(i); S.rep = Math.max(0, S.rep - 2); emite('devuelta', { i, quien: p.quien }); }
-      else { S.monedero += p.p; cobra(i, p.p * (1 - comision()), 'online'); emite('venta', { i, p: p.p }); }
+      else { S.monedero += p.p; cobra(i, p.p * (1 - comision())); emite('venta', { i, p: p.p }); }
     }
-    if (S.nivel >= 2) { const l = en('tienda'), L = LOCALES[S.local]; if (l.length && rnd() < dt / 60 * L.tr * (1 + promo()) * (fase() === 'Madrugada' ? .5 : 1) * Math.min(1, .4 + l.length / 10)) { const i = l[pesado(l.map(x => 1 / Math.sqrt(valor(x))))], p = red(valor(i) * (1 + L.m)); saca(S.items, i.id); S.dinero += p; S.st.tienda++; cobra(i, p, 'tienda'); emite('ventaTienda', { i, p }); } }
+    if (S.nivel >= 2) { const l = en('tienda'), L = LOCALES[S.local]; if (l.length && rnd() < dt / 60 * L.tr * (1 + promo()) * (fase() === 'Madrugada' ? .5 : 1) * Math.min(1, .4 + l.length / 10)) { const i = l[pesado(l.map(x => 1 / Math.sqrt(valor(x))))], p = red(valor(i) * (1 + L.m)); saca(S.items, i.id); S.dinero += p; S.st.tienda++; cobra(i, p); emite('ventaTienda', { i, p }); } }
     if (S.monedero > 0 && tiene('retira') && S.autoRetira) A.retirarDinero(true);
   }
   function modas(dt) {
@@ -272,19 +288,17 @@
     if ((S.muestraT -= dt) <= 0) { S.muestraT = 5; const n = neto(); S.st.netoMax = Math.max(S.st.netoMax, n); S.neto.push(Math.round(n)); S.beneficio.push(Math.round(S.st.benef)); if (S.neto.length > 360) { S.neto.shift(); S.beneficio.shift(); } D.LOGROS.forEach((l, k) => { if (!S.logros.includes(k) && l.f(S)) { S.logros.push(k); emite('logro', { l, k }); } }); }
   }
   const tEquipo = e => EQUIPO[e.k].t * RANGOS[e.rango].v;
-  let leccion = false;
-  const enPausa = () => S.pausa || leccion || enTuto();
   // Con el tutorial abierto todo está quieto menos el comprador del guion
   function guion(dt) {
     const i = S.items.find(x => x.guion === 2 && x.st === 'venta');
-    if (i && (i.t -= dt) <= 0) { saca(S.items, i.id); S.monedero += i.precio; cobra(i, i.precio * (1 - comision()), 'online'); emite('venta', { i, p: i.precio }); }
+    if (i && (i.t -= dt) <= 0) { saca(S.items, i.id); S.monedero += i.precio; cobra(i, i.precio * (1 - comision())); emite('venta', { i, p: i.precio }); }
   }
   function avanza(s) { if (enTuto()) { guion(Math.min(s, 1)); return null; } if (S.pausa || leccion || !(s > 0)) return null; if (s > 120) return ausencia(s); while (s > 0) { const d = Math.min(.25, s); paso(d); s -= d; } return null; }
   function ausencia(seg) { // sin ti, el equipo rinde al 30 % y como mucho 8 horas
     const s = Math.min(seg, 28800), par = Math.min(S.equipo.filter(e => e.k === 'ojeador').length, S.equipo.filter(e => e.k === 'vendedor').length); let g = 0;
     for (const l of S.lotes) if (l.lider === 'tu') S.dinero += l.precio; S.lotes = []; for (const j of S.cert) j.t = Math.min(j.t0, j.t + s);
-    if (par) { const tar = S.equipo.filter(e => e.k === 'vendedor').reduce((a, e) => a + e.tareas, 0); const med = tar > 3 ? lim(S.st.equipoBenef / tar, 0, S.st.netoMax * .02) : 0; g = Math.floor(par * s / 15 * velEquipo() * med * .3); S.dinero += g; S.st.ganado += g; S.st.equipoBenef += 0; }
-    const d = Math.floor(s / DIA); S.dia += d; S.rep += d * nivel().rep * .3; if (S.nivel >= 3 && d) llenaDeals(); S.rot = 0; if (!mirando) rota(); return { seg, g };
+    if (par) { const ven = S.equipo.filter(e => e.k === 'vendedor'), tar = ven.reduce((a, e) => a + e.tareas, 0), med = tar > 3 ? lim(ven.reduce((a, e) => a + e.benef, 0) / tar, 0, S.st.netoMax * .02) : 0; g = Math.floor(par * s / 15 * velEquipo() * med * .3); S.dinero += g; S.st.ganado += g; }
+    const d = Math.floor(s / DIA); S.dia += d; S.rep += d * nivel().rep * .3; if (S.nivel >= 3 && d) llenaDeals(); S.refresco = Math.max(0, S.refresco - seg); if (S.evento && (S.evento.t -= seg) <= 0) S.evento = null; S.rot = 0; if (!mirando) rota(); return { seg, g };
   }
 
   // ───────── Guardado ─────────
@@ -294,7 +308,7 @@
   function carga(d, ahora = Date.now()) {
     if (!d || typeof d !== 'object' || d.v !== VERSION) throw new Error('No es una partida de esta versión.');
     d = JSON.parse(JSON.stringify(d).replace(/[<>&]/g, '')); // un código pegado no puede colar etiquetas
-    const n = nuevo(); n.idioma = ''; const mez = (a, b, libre) => { for (const k in a) { const x = b?.[k]; if (x === undefined) continue; if (typeof a[k] === 'number') { if (Number.isFinite(x)) a[k] = k === 'peor' || k === 'benef' ? x : Math.max(0, x); } else if (typeof a[k] === 'boolean') a[k] = !!x; else if (typeof a[k] === 'string') { if (typeof x === 'string') a[k] = x.slice(0, 40); } else if (Array.isArray(a[k])) { if (Array.isArray(x)) a[k] = x; } else if (a[k] && typeof x === 'object' && x) mez(a[k], x); } };
+    const n = nuevo(); n.idioma = ''; const mez = (a, b) => { for (const k in a) { const x = b?.[k]; if (x === undefined) continue; if (typeof a[k] === 'number') { if (Number.isFinite(x)) a[k] = ['peor', 'benef', 'equipoBenef'].includes(k) ? x : Math.max(0, x); } else if (typeof a[k] === 'boolean') a[k] = !!x; else if (typeof a[k] === 'string') { if (typeof x === 'string') a[k] = x.slice(0, 40); } else if (Array.isArray(a[k])) { if (Array.isArray(x)) a[k] = x; } else if (a[k] && typeof x === 'object' && x) mez(a[k], x); } };
     mez(n, d); const todas = new Set(D.CODICE.flatMap(c => c.k)); for (const k of ['mejorNota', 'veces']) for (const [c, x] of Object.entries(d[k] || {})) if (todas.has(+c) && Number.isFinite(x)) n[k][c] = x;
     n.items = n.items.filter(i => itemOk(i) && ['inv', 'venta', 'cert', 'tienda', 'vitrina', 'equipo'].includes(i.st)); n.cert = n.cert.filter(j => j && j.t >= 0 && j.t0 > 0 && CASAS.some(c => c.id === j.casa) && n.items.some(i => i.id === j.id && i.st === 'cert')); const enC = new Set(n.cert.map(j => j.id)); n.items.forEach(i => { if (i.st === 'cert' && !enC.has(i.id) || i.st === 'venta' && !(i.precio > 0 && i.t >= 0)) i.st = 'inv'; });
     n.pagos = n.pagos.filter(p => p && itemOk(p.it) && p.p > 0 && p.t >= 0 && p.t0 > 0 && typeof p.quien === 'string'); n.codice = [...new Set(n.codice)].filter(k => todas.has(k)); n.mej = [...new Set(n.mej)].filter(k => MEJORAS.some(m => m.id === k)); n.nivel = lim(Math.floor(n.nivel), 1, 6); n.local = lim(Math.floor(n.local), 0, 4); n.estrellas = Math.floor(n.estrellas);
@@ -304,10 +318,10 @@
     n.evento = d.evento && EVENTOS[d.evento.k] && d.evento.t > 0 ? { k: d.evento.k, set: ent(d.evento.set, 0, 5) ? d.evento.set : 0, t: Math.min(300, d.evento.t) } : null; n.reglas.casa = CASAS.some(c => c.id === n.reglas.casa) ? n.reglas.casa : 'rayo'; n.lotes = []; if (d.idioma !== tr.lang) { n.noticias = []; n.equipo.forEach(e => { e.ult = ''; e.h = []; }); } n.idioma = tr.lang; n.guia = n.guia >= 99 ? 99 : 0;
     if (d.tuto === undefined) { n.tuto = n.st.compras ? TUTO_FIN : 0; if (n.nivel > 1) n.lecciones = ['todas']; } n.tuto = Math.floor(n.tuto); n.lecciones = n.lecciones.filter(x => typeof x === 'string').slice(0, 30);
     n.anuncios = n.anuncios.filter(a => a && ent(a.k, 0, 6) && ent(a.id, 1, 1e15) && VENDEDORES[a.vt] && a.pide > 0 && a.of >= 0 && a.um > 0 && a.riesgo >= 0 && (a.it ? itemOk(a.it) : D.LOTES[a.tipo] && Array.isArray(a.its) && a.its.length > 0 && a.its.every(itemOk) && Array.isArray(a.rango) && a.rango.length === 2 && a.rango.every(Number.isFinite)));
-    S = n; S.subT = 0; S.anuncios.forEach(viste); if (!Array.isArray(d.anuncios) || d.rot === undefined || enTuto() && !S.anuncios.some(a => a.guion)) rota(); const seg = (ahora - n.ts) / 1000; mirando = false; if (enTuto() || S.pausa) return null; if (seg > 120) return ausencia(seg); S.rot = Math.max(0, S.rot - Math.max(0, seg)); return null;
+    S = n; S.subT = 0; S.anuncios.forEach(viste); if (!Array.isArray(d.anuncios) || d.rot === undefined || enTuto() && !S.anuncios.some(a => a.guion)) rota(); const seg = (ahora - n.ts) / 1000; mirando = leccion = false; if (enTuto() || S.pausa) return null; if (seg > 120) return ausencia(seg); S.rot = Math.max(0, S.rot - Math.max(0, seg)); S.refresco = Math.max(0, S.refresco - Math.max(0, seg)); return null;
   }
-  function empieza(extra = 0) { mirando = false; S = nuevo(); S.idioma = tr.lang; S.dinero += extra; llega(capFeed()); if (!S.anuncios.some(a => a.it && a.pide < 40)) llega(3); montaGuion(); noticia(tr('A new seller opens in Chollópolis. Nobody blinks.'), null); }
+  function empieza(extra = 0) { mirando = leccion = false; S = nuevo(); S.idioma = tr.lang; S.dinero += extra; llega(capFeed()); if (!S.anuncios.some(a => a.it && a.pide < 40)) llega(3); montaGuion(); noticia(tr('A new seller opens in Chollópolis. Nobody blinks.'), null); }
 
-  const Motor = { get S() { return S; }, A, ROTA, enTuto, enPausa, lado, pausa: si => { S.pausa = !!si; }, enLeccion: si => { leccion = si; }, mirar, aMano, DIA, num, red, escucha: f => oye = f, azar: f => rnd = f, avanza, paso, carga, guarda, empieza, tiene, nivel, clave, nombre, estado, enCodice, mercado, factorEv, valor, valorDe, rango, est, cap, usados, en, comision, neto, capFeed, espera, fase, abierto, notaTxt, porMin, costeRest, costeEquipo, precioSobre, oddsSobre, minPuja, tEquipo, velEquipo, promo, estrellasPosibles, cabe, serieHecha, base };
+  const Motor = { get S() { return S; }, A, ROTA, enTuto, lado, pausa: si => { S.pausa = !!si; }, enLeccion: si => { leccion = si; }, mirar, aMano, DIA, num, red, escucha: f => oye = f, azar: f => rnd = f, avanza, paso, carga, guarda, empieza, tiene, nivel, clave, nombre, estado, enCodice, mercado, factorEv, valor, valorDe, rango, est, cap, usados, en, comision, neto, capFeed, espera, fase, abierto, notaTxt, porMin, costeRest, costeEquipo, precioSobre, oddsSobre, minPuja, tEquipo, velEquipo, promo, estrellasPosibles, cabe, serieHecha, base };
   root.Motor = Motor; if (typeof module !== 'undefined') module.exports = Motor;
 })(typeof window !== 'undefined' ? window : globalThis);
