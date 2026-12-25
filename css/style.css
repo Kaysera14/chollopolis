@@ -305,7 +305,7 @@ a {
   align-items: center;
 }
 #lang {
-  min-width: 240px;
+  min-width: min(240px, 100%);
   max-width: 100%;
 }
 .step {
@@ -2677,7 +2677,7 @@ body:has(dialog[open]) .toast button {
 }
 .awards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(304px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(304px, 100%), 1fr));
   gap: 12px;
   margin-top: 12px;
 }
@@ -3946,5 +3946,20 @@ small.brings {
   }
   .worker .fire {
     grid-area: 1 / 4;
+  }
+}
+.strip > :not(.tile, .card, .slab, .zoomable) {
+  flex: 1;
+  min-width: 0;
+}
+.award .grow {
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .award {
+    flex-wrap: wrap;
+  }
+  .setting:has(> select) {
+    flex-wrap: wrap;
   }
 }

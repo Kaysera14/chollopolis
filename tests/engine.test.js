@@ -792,3 +792,38 @@ test('the restoring kit gives the normal result and nothing better', () => {
   assert.equal(A.restoreWithKit(i.id, 'clean'), A.restore(j.id, 'clean', 1));
   assert.equal(i.condition, j.condition);
 });
+test('with market sense the assistant waits for a price to recover, and then sells', () => {
+  const S = start(5);
+  S.upgrades.push('autopilot', 'warehouse');
+  A.pack(0);
+  const [low, high] = M.itemsIn('inv').filter((i, k, l) => l.findIndex(x => x.c === i.c) === k);
+  S.items = [low, high];
+  Object.assign(S.auto, { sell: true, sellMax: 1e9 });
+  const run = () => {
+    S.autoTimer = 0;
+    S.trendTimer = 1e9;
+    M.step(0.001);
+  };
+  S.prices[low.c] = 0.6;
+  S.prices[high.c] = 1.1;
+  S.upgrades.push('marketSense');
+  run();
+  assert.deepEqual([low.st, high.st], ['inv', 'listed']);
+  assert.ok(M.assistantReason(low));
+  // what is already listed keeps up with the market
+  const before = high.price;
+  S.prices[high.c] = 1.6;
+  run();
+  near(high.price / before, 1.6 / 1.1, 0.03, 'the listing goes up too');
+  S.prices[low.c] = 0.99;
+  run();
+  assert.equal(low.st, 'listed');
+  assert.equal(M.assistantReason(low), '');
+  // switched off, or short of room, it sells as always
+  A.cancelListing(low.id);
+  A.handOver();
+  S.prices[low.c] = 0.6;
+  S.auto.wait = false;
+  run();
+  assert.equal(low.st, 'listed');
+});

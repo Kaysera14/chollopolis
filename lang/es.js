@@ -1585,4 +1585,9 @@
   'Your {1} managers together: the whole team {0} faster, with half the mistakes.': 'Tus {1} encargadas juntas: todo el equipo un {0} más rápido y con la mitad de fallos.',
   'Your promoter: {0} more visitors to the shop.': 'Tu promotora: un {0} más de visitas a la tienda.',
   'Your {1} promoters together: {0} more visitors to the shop.': 'Tus {1} promotoras juntas: un {0} más de visitas a la tienda.',
+  'Market sense': 'Olfato de mercado',
+  'Your inventory assistant waits when a price is down, sells when it is up and raises what is already listed.': 'Tu ayudante de inventario espera si un precio está bajo, vende cuando está alto y sube lo que ya tiene anunciado.',
+  '{0} is pushing its price down. It waits for it to pass.': '{0} le baja el precio. Espera a que pase.',
+  'It is at {0} of its usual price. It waits for it to recover.': 'Está al {0} de su precio habitual. Espera a que se recupere.',
+  'Wait for a good moment to sell': 'Esperar un buen momento para vender',
 };

@@ -85,6 +85,7 @@
         sell: false,
         sellMax: 20,
         sellGraded: false,
+        wait: true, // needs the market sense upgrade
         recycle: false,
       },
       autoTimer: 0,
@@ -729,6 +730,7 @@
       if (!i) return false;
       i.st = 'listed';
       delete i.byHand;
+      delete i.byAssistant;
       i.price = roundPrice(value(i) * clamp(r, 0.3, 2.5));
       i.t = 240;
       emit('listed', { i });
@@ -1427,6 +1429,10 @@
     return kept;
   }
   const toList = i => (S.auto.sell && value(i) <= S.auto.sellMax) || (S.auto.sellGraded && i.grade != null);
+  // Market sense: prices drift back to normal, so a card that is down is worth keeping for a while.
+  // Not when the inventory is filling up, because then it is in the way of better ones.
+  const WAIT_BELOW = 0.92;
+  const waits = i => has('marketSense') && S.auto.wait && usedSlots() < capacity() * 0.85 && market(i) < WAIT_BELOW;
   const autoOn = k => has('autopilot') && S.auto[k];
   // The inventory assistant. Cards taken back by hand (i.byHand) are left alone until they are used again.
   function runAssistant() {
@@ -1448,14 +1454,20 @@
       if (c.fee + c.shipping <= S.money / 4) A.submitForGrading(i.id, house);
     // the ones still waiting for cash stay put: neither displayed nor sold
     const kept = keptIds(),
-      loose = free().filter(i => !kept.has(i.id) && !forGrading(i));
+      loose = free().filter(i => !kept.has(i.id) && !forGrading(i) && !waits(i));
+    // what went up since it was listed would be sold for less than it is worth now
+    if (has('marketSense') && S.auto.wait && (S.auto.sell || S.auto.sellGraded))
+      for (const i of itemsIn('listed')) {
+        const p = roundPrice((value(i) * S.listing.percent) / 100);
+        if (i.byAssistant && i.price < p * 0.95) i.price = p;
+      }
     if (S.auto.display)
       loose
         .filter(i => !(S.auto.sell && value(i) <= sellMax)) // the cheap ones would only take up room
         .sort((a, b) => value(b) - value(a))
         .slice(0, Math.max(0, PREMISES[S.premises].h - itemsIn('shop').length))
         .forEach(i => A.putOnDisplay(i.id));
-    for (const i of loose) if (i.st === 'inv' && toList(i)) A.listForSale(i.id);
+    for (const i of loose) if (i.st === 'inv' && toList(i) && A.listForSale(i.id)) i.byAssistant = 1;
   }
   // Why the assistant leaves a free card alone, in words. Nothing while it is off or about to act.
   function assistantReason(i, isKept = keptIds().has(i.id)) {
@@ -1476,6 +1488,10 @@
     if (!a.sell && !a.display && !a.sellGraded)
       return a.grade ? tr('It is not worth grading by your rules, and nothing else is on.') : '';
     if (isKept) return tr('It is one of those you chose to keep.');
+    if (waits(i) && (a.display || toList(i)))
+      return eventFactor(i.c) < 1
+        ? tr('{0} is pushing its price down. It waits for it to pass.', EVENTS[S.event.k].n)
+        : tr('It is at {0} of its usual price. It waits for it to recover.', pct(market(i)));
     if (toList(i)) return '';
     if (!a.display)
       return a.sell
