@@ -1444,4 +1444,9 @@
   'Grading and auctions': 'Certificación y subastas',
   'Market and album': 'Mercado y álbum',
   'Look##settings': 'Aspecto',
+  'Settings in order': 'Ajustes en orden',
+  'Turn off each notice on its own, in Settings.': 'Apaga cada aviso por separado, en Ajustes.',
+  'Settings is split into five sections, one at a time.': 'Ajustes está dividido en cinco apartados, y se ve uno cada vez.',
+  'The inventory remembers its filter and order when you reload.': 'El inventario recuerda el filtro y el orden al recargar.',
+  'On phones, the Settings button no longer drops to a second line when you have a lot of cash.': 'En móvil, el botón de Ajustes ya no salta de línea cuando tienes mucho dinero.',
 };

@@ -5,6 +5,25 @@
   const { tr } = window.I18n;
   window.CHANGELOG = [
     {
+      v: '1.3.2',
+      date: '2026-12-25',
+      title: tr('Settings in order'),
+      groups: [
+        [tr('New'), [tr('Turn off each notice on its own, in Settings.')]],
+        [
+          tr('Improved'),
+          [
+            tr('Settings is split into five sections, one at a time.'),
+            tr('The inventory remembers its filter and order when you reload.'),
+          ],
+        ],
+        [
+          tr('Fixed'),
+          [tr('On phones, the Settings button no longer drops to a second line when you have a lot of cash.')],
+        ],
+      ],
+    },
+    {
       v: '1.3.1',
       date: '2026-12-25',
       title: tr('Everything in its place'),
