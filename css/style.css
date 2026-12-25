@@ -2030,6 +2030,52 @@ main {
     0 8px 24px #0000003d;
   animation: enter 0.3s var(--ease);
 }
+.toast {
+  display: flex;
+  gap: 8px;
+  align-items: start;
+}
+.toast span {
+  flex: 1;
+}
+/* Clicks go through a notice, except on its cross */
+.toast button {
+  pointer-events: auto;
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 8px;
+  margin: -6px -8px -6px 0;
+  opacity: 0.7;
+}
+.toast button:hover,
+.toast button:focus-visible {
+  opacity: 1;
+}
+.toast .icon {
+  width: 16px;
+  height: 16px;
+}
+/* An open dialog makes the rest of the page inert, crosses included */
+body:has(dialog[open]) .toast button {
+  display: none;
+}
+.goalProgress {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.step .goalProgress {
+  white-space: normal;
+}
+.gradeTable {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 24px;
+}
+.navGroup button > span > small {
+  display: block;
+  color: var(--accentText);
+}
 .link {
   color: var(--accentText);
 }

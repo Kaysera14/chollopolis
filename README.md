@@ -89,7 +89,7 @@ Along the way there are 30 upgrades, 11 market events, 41 achievements with cash
 
 ### Time and pause
 
-A day lasts 8 minutes and moves from morning to the small hours, when buyers thin out and scammers don't. Each day ends with a summary of sales, profit, best sale and reputation. Press the clock in the header or the space bar to pause: until you resume, nothing can be bought, sold or changed. The game also stops by itself while the tutorial or a section note is open.
+A day lasts 8 minutes and moves from morning to night, when buyers thin out and scammers don't. Each day ends with a summary of sales, profit, best sale and reputation. Press the clock in the header or the space bar to pause: until you resume, nothing can be bought, sold or changed. The game also stops by itself while the tutorial or a section note is open.
 
 ### Saves and language
 

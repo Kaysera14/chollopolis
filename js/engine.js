@@ -45,7 +45,7 @@
   const VERSION = 3,
     DAY_LENGTH = 480,
     ROTATION_SECONDS = 120; // the whole market changes every 2 minutes
-  let background = false; // the page is hidden, so days follow one another without stopping
+  let background = false; // the page is hidden: business goes on, but the day waits for the player to end
   let lesson = false; // an open lesson stops time
   let viewing = false; // while the market is on screen, rotation waits
   function newState() {
@@ -222,7 +222,7 @@
     cooldownLength = () => manualRotation()?.rotate ?? 0;
   const phase = () => {
     const h = S.time / DAY_LENGTH;
-    return h < 0.28 ? 'Morning' : h < 0.55 ? 'Afternoon' : h < 0.78 ? 'Evening' : 'SmallHours';
+    return h < 0.39 ? 'Morning' : h < 0.78 ? 'Afternoon' : 'Night';
   };
   // Every change of reputation has a reason, so the day summary can tell them apart
   function changeRep(x, reason) {
@@ -337,7 +337,7 @@
     const M = MARKETS[k],
       types = Object.keys(M.w),
       type = types[weightedPick(Object.values(M.w))],
-      night = phase() === 'SmallHours';
+      night = phase() === 'Night';
     const sellerType =
         k === 6
           ? 'curator'
@@ -544,7 +544,7 @@
     (has('mega') ? 1.5 : 1) *
     (has('algo') ? 1.6 : 1) *
     (1 + 0.06 * S.level) *
-    (phase() === 'SmallHours' ? 0.75 : 1);
+    (phase() === 'Night' ? 0.75 : 1);
   const chancePerMinute = r => 1 - Math.exp(-saleRate(r) * 60);
   function exposeFake(i) {
     i.known = 1;
@@ -700,6 +700,44 @@
         if (!(i.fake && i.known) && (!ids || ids.includes(i.id)) && A.listForSale(i.id, percent / 100)) n++;
       notice(n ? tr('{0} cards listed at {1} of value.', n, pct(percent / 100)) : tr('No cards match that.'));
       return n;
+    },
+    // Known fakes leave for good: recycled for their paper, or destroyed for a little reputation
+    scrapFakes(ids, how) {
+      const l = itemsIn('inv').filter(i => i.fake && i.known && ids.includes(i.id));
+      if (!l.length) return 0;
+      const total = l.reduce((a, i) => a + value(i), 0);
+      for (const i of l) removeById(S.items, i.id);
+      if (how === 'destroy') {
+        changeRep(l.length * 0.2, 'scrapped');
+        notice(
+          tr(
+            l.length === 1 ? '{0} fake destroyed: +{1} reputation.' : '{0} fakes destroyed: +{1} reputation.',
+            l.length,
+            num(l.length * 0.2, 1),
+          ),
+        );
+      } else {
+        S.money += total;
+        notice(tr(l.length === 1 ? '{0} fake recycled for {1}.' : '{0} fakes recycled for {1}.', l.length, eur(total)));
+      }
+      return l.length;
+    },
+    // New price for everything already listed. Each listing starts its time again.
+    repriceAll(percent) {
+      const l = itemsIn('listed');
+      for (const i of l) {
+        i.price = roundPrice(value(i) * clamp(percent / 100, 0.3, 2.5));
+        i.t = 240;
+      }
+      if (l.length)
+        notice(
+          tr(
+            l.length === 1 ? '{0} listing now at {1} of value.' : '{0} listings now at {1} of value.',
+            l.length,
+            pct(percent / 100),
+          ),
+        );
+      return l.length;
     },
     cancelListing(id) {
       const i = S.items.find(x => x.id === id && x.st === 'listed');
@@ -1424,7 +1462,7 @@
   function shopRate(shown = itemsIn('shop').length, k = S.premises) {
     const max = PREMISES[k].tr * (1 + promo()),
       fill = Math.min(1, 0.4 + shown / 10),
-      night = phase() === 'SmallHours' ? 0.5 : 1;
+      night = phase() === 'Night' ? 0.5 : 1;
     return { max, fill, night, now: shown ? max * fill * night : 0 };
   }
   function moveTrends(dt) {
@@ -1483,7 +1521,8 @@
         work(e);
       }
     }
-    if ((S.time += dt) >= DAY_LENGTH) {
+    S.time = Math.min(DAY_LENGTH, S.time + dt);
+    if (S.time >= DAY_LENGTH && !background) {
       S.time = 0;
       changeRep(level().rep, 'daily');
       closeDay();
@@ -1509,35 +1548,17 @@
       });
     }
   }
-  // Adds the finished day to the summary. Days that end in the background pile up in one summary.
+  // Sums up the finished day. Time stops until the player starts the next one.
   function closeDay() {
     const t = today(),
       now = dayStart(),
-      r = S.report || {
-        from: S.day,
-        days: 0,
-        rep: {},
-        best: null,
-        sales: 0,
-        profit: 0,
-        spent: 0,
-        teamProfit: 0,
-        purchases: 0,
-        invested: 0,
-        prizes: 0,
-        startWorth: t.start.netWorth,
-      };
-    r.days++;
-    r.to = S.day;
-    r.endWorth = now.netWorth;
+      r = { to: S.day, rep: t.rep, best: t.best, startWorth: t.start.netWorth, endWorth: now.netWorth };
     // a day saved by an older version may lack the newer figures
     for (const k of ['sales', 'profit', 'spent', 'teamProfit', 'purchases', 'invested', 'prizes'])
-      r[k] = (r[k] || 0) + now[k] - (t.start[k] ?? now[k]);
-    for (const [k, x] of Object.entries(t.rep)) r.rep[k] = (r.rep[k] || 0) + x;
-    if (t.best && (!r.best || t.best.g > r.best.g)) r.best = t.best;
+      r[k] = now[k] - (t.start[k] ?? now[k]);
     S.report = r;
     S.today = newDay();
-    if (!background) S.dayOver = true;
+    S.dayOver = true;
   }
   const taskTime = e => ROLES[e.k].t * RANKS[e.rank].v;
   // During the tutorial nothing moves except the scripted buyer
@@ -1565,7 +1586,7 @@
     return null;
   }
   function awayProgress(seg) {
-    // without you the team runs at 30%, for 8 hours at most
+    // without you the team runs at 30%, for 8 hours at most, and the calendar does not move
     const s = Math.min(seg, 28800),
       worthBefore = netWorth(),
       pair = Math.min(S.team.filter(e => e.k === 'scout').length, S.team.filter(e => e.k === 'seller').length);
@@ -1584,10 +1605,6 @@
       S.money += g;
       S.stats.earned += g;
     }
-    const d = Math.floor(s / DAY_LENGTH);
-    S.day += d;
-    changeRep(d * level().rep * 0.3, 'daily');
-    if (S.level >= 3 && d) refillDeals();
     S.cooldown = Math.max(0, S.cooldown - seg);
     if (S.event && (S.event.t -= seg) <= 0) S.event = null;
     S.rotation = 0;
@@ -1710,7 +1727,7 @@
     if (n.filterSide !== 'left') n.filterSide = 'right';
     n.today = readDay(d.today, ['rep', 'start']);
     n.report = readDay(d.report, ['rep']);
-    n.dayOver = n.dayOver && !!n.report;
+    n.dayOver = !!n.report;
     n.rules.house = HOUSES.some(c => c.id === n.rules.house) ? n.rules.house : 'bolt';
     n.lots = [];
     if (d.language !== tr.lang) {
@@ -1789,7 +1806,6 @@
       lesson = yes;
     },
     setBackground: yes => {
-      if (background && !yes && S.report) S.dayOver = true;
       background = yes;
     },
     setViewing,

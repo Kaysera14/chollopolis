@@ -315,7 +315,7 @@ test('each day ends with a summary that stops time until the next one starts', (
   for (let i = 0; i < 5; i++) M.advance(100);
   assert.equal(S.dayOver, true);
   assert.equal(S.day, 2);
-  assert.equal(S.report.days, 1);
+  assert.equal(S.report.to, 1);
   const parts = Object.values(S.report.rep).reduce((a, x) => a + x, 0);
   near(parts, S.rep, 1e-6, 'reputation adds up');
   const t = S.time;
@@ -324,20 +324,50 @@ test('each day ends with a summary that stops time until the next one starts', (
   const g = JSON.parse(M.save());
   M.load(g, g.ts);
   assert.equal(M.S.dayOver, true);
-  assert.equal(M.S.report.days, 1);
+  assert.equal(M.S.report.to, 1);
   A.nextDay();
   M.advance(5);
   assert.ok(M.S.time > 0);
 });
 
-test('days that pass in the background come in one summary', () => {
-  const S = start(2);
+test('no days go by while you are not playing', () => {
+  const S = start(3);
+  // a hidden tab all night: the day waits at its end, and closes when you are back
   M.setBackground(true);
-  for (let i = 0; i < 12; i++) M.advance(110);
+  for (let i = 0; i < 300; i++) M.advance(110);
+  assert.equal(S.day, 1);
   assert.equal(S.dayOver, false);
-  assert.equal(S.report.days, 2);
   M.setBackground(false);
+  M.advance(1);
+  assert.equal(S.day, 2);
   assert.equal(S.dayOver, true);
+  A.nextDay();
+  // the computer asleep, or the game closed, for ten hours
+  M.advance(36000);
+  assert.equal(S.day, 2);
+  const g = JSON.parse(M.save());
+  M.load(g, g.ts + 36e6);
+  assert.equal(M.S.day, 2);
+});
+
+test('the day ends at night', () => {
+  const S = start(1);
+  S.time = 0;
+  assert.equal(M.phase(), 'Morning');
+  S.time = M.DAY_LENGTH - 1;
+  assert.equal(M.phase(), 'Night');
+});
+
+test('every listing can get a new price at once', () => {
+  const S = start(3);
+  A.pack(0);
+  A.listAll(null, 100);
+  S.items.forEach(i => (i.t = 5));
+  assert.equal(A.repriceAll(130), 6);
+  for (const i of S.items) {
+    near(i.price, M.roundPrice(M.value(i) * 1.3), 0.01, 'price');
+    assert.equal(i.t, 240);
+  }
 });
 
 test('a strategy locks the rules and gives yours back', () => {
@@ -458,4 +488,20 @@ test('filling the shop window says why it does nothing', () => {
   S.items.forEach(i => (i.st = 'listed'));
   assert.equal(A.displayTheBest(), 0);
   assert.equal(said.length, 1);
+});
+
+test('known fakes can be recycled or destroyed, and nothing else can', () => {
+  const S = start(3);
+  A.pack(0);
+  const [a, b, c, real] = S.items;
+  for (const i of [a, b, c]) i.fake = 1;
+  a.known = b.known = true;
+  const money = S.money,
+    rep = S.rep,
+    paper = M.value(a);
+  assert.equal(A.scrapFakes([a.id, c.id, real.id], 'recycle'), 1); // c has not been found out yet
+  near(S.money - money, paper, 1e-6, 'paper value');
+  assert.equal(A.scrapFakes([b.id], 'destroy'), 1);
+  near(S.rep - rep, 0.2, 1e-9, 'reputation');
+  assert.equal(S.items.length, 4);
 });

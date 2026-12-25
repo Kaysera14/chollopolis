@@ -15,8 +15,7 @@
   const PHASE_NAMES = {
     Morning: tr('morning'),
     Afternoon: tr('afternoon'),
-    Evening: tr('evening'),
-    SmallHours: tr('small hours'),
+    Night: tr('night'),
   };
   const S = () => M.S;
   let view = 'home';
@@ -108,7 +107,7 @@
 
   // Actions that change the game. The pause blocks all of them.
   const BLOCKED = new Set(
-    'buy buyFromDialog deal makeOffer viewListing sell price postListing all listAllNow unlist withdraw bundleMode sel selectBulk sellSelection sellBulk showcase putOnDisplay displayBest takeOffDisplay premises sendToGrade sendToGradeNow cancelGrading reveal revealAll crack restoreCard stopNeedle bidOn buyOut jump ceiling hire train rescue dismiss dismissNow pack claim claimAll buyUpgrade level franchise franchiseNow rotateNow'.split(
+    'buy buyFromDialog deal makeOffer viewListing sell price postListing scrap scrapAll scrapAllNow repriceAll repriceNow all listAllNow unlist withdraw bundleMode sel selectBulk sellSelection sellBulk showcase putOnDisplay displayBest takeOffDisplay premises sendToGrade sendToGradeNow cancelGrading reveal revealAll crack restoreCard stopNeedle bidOn buyOut jump ceiling hire train rescue dismiss dismissNow pack claim claimAll buyUpgrade level franchise franchiseNow rotateNow'.split(
       ' ',
     ),
   );
@@ -128,6 +127,7 @@
     more: 'M5 12h.01M12 12h.01M19 12h.01',
     go: 'M9 5l7 7-7 7',
     check: 'M5 12l5 5 9-10',
+    close: 'M6 6l12 12M18 6L6 18',
     scout: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5',
     seller: 'M4 6h16v12H4zM12 15a3 3 0 100-6 3 3 0 000 6zM7 9h.01M17 15h.01',
     promoter: 'M3 10v4h4l9 5V5L7 10zM19 9q2 3 0 6',
@@ -176,14 +176,10 @@
       c = D.CR[i.wrongName != null && !swap ? i.wrongName : i.c];
     return `<span class="slab n${Math.floor(i.grade)}${i.misprint ? ' misprint ' + i.misprint : ''}" style="--ca:${h.col}"><span class="capsuleLabel">${logo(h.id)}<span class="labelText"><b>${c.n}</b><small>${D.SETS[c.set].n}</small><small>${h.n} ${i.serial || ''}</small></span><span class="labelGrade"><small>${i.grade >= 10 ? (i.grade === 11 ? tr('BLACK') : tr('GEM')) : ''}</small><b>${sealText(i)}</b></span></span>${rawCard(swap ? { ...i, c: i.wrongName } : i)}</span>`;
   }
+  const freeSlot = '<span class="card emptySlot"><span class="in"></span></span>';
   // Numbered album slot: the outline of the missing card
   const emptySlot = c =>
     `<span class="card emptySlot"><span class="in"><img src="${sprite(c)}" alt="" loading="lazy"><span class="num">${c + 1}</span></span></span>`;
-  const missingCards = n => {
-    const t = new Set(S().album.map(k => Math.floor((k % 5000) / 10))),
-      l = D.CR.filter(c => !t.has(c.id)).map(c => c.id);
-    return Array.from({ length: n }, (_, i) => (l.length ? l[i % l.length] : i % D.CR.length));
-  };
   const LOT_ART = {
     lot: '<path d="M12 46l38-14 38 14v52l-38 14-38-14z" fill="#c98d4e"/><path d="M50 60l38-14v52l-38 14z" fill="#a86f35"/><path d="M12 46l38 14 38-14-38-14z" fill="#e6b373"/><path d="M12 46L2 60l38 15 10-15zM88 46l10 14-38 15-10-15z" fill="#d9a05f"/><path d="M28 14l20 6-6 26-18-7zM56 12l20 7-9 24-18-6z" fill="#fff"/><path d="M31 19l13 4-4 17-12-4z" fill="#ff5a3c"/><path d="M59 17l13 4-6 17-12-4z" fill="#18a999"/>',
     binder:
@@ -295,15 +291,23 @@
     if (v === 'shop') noted.shop = true;
     if (v === 'team') noted.team = M.level().team;
   }
-  const mark = n => (n ? `<em aria-label="${tr('{0} to do', n)}">${n}</em>` : '');
-  const navHtml = () =>
+  // What a number in the menu stands for, in words
+  const todoText = (v, n) =>
+    v === 'auctions'
+      ? tr(n === 1 ? 'You were outbid on {0} lot' : 'You were outbid on {0} lots', n)
+      : v === 'upgradeShop' && !levelReady()
+        ? tr(n === 1 ? '{0} upgrade within reach' : '{0} upgrades within reach', n)
+        : WAITING[v](n);
+  const mark = (n, t) => (n ? `<em title="${t}" aria-label="${t}">${n}</em>` : '');
+  const navHtml = inWords =>
     NAV.map(([title, l]) => {
       const open = l.filter(x => isViewOpen(x[0]));
       return `<div class="navGroup">${title ? `<p>${title}</p>` : ''}${open
-        .map(
-          ([v, n]) =>
-            `<button data-action="show" data-id="${v}" data-nav="${v}" aria-current="${v === view}"><span>${n}</span>${mark(todo(v)) || (navCounts(v) ? `<small>${navCounts(v)}</small>` : '')}</button>`,
-        )
+        .map(([v, n]) => {
+          const k = todo(v),
+            t = k ? todoText(v, k) : '';
+          return `<button data-action="show" data-id="${v}" data-nav="${v}" aria-current="${v === view}"${t ? ` title="${t}"` : ''}><span>${n}${inWords && t ? `<small>${t}</small>` : ''}</span>${mark(k, t) || (navCounts(v) ? `<small>${navCounts(v)}</small>` : '')}</button>`;
+        })
         .join('')}</div>`;
     }).join('');
   function renderNav() {
@@ -316,27 +320,38 @@
       tabs
         .map(
           v =>
-            `<button data-action="show" data-id="${v}" data-nav="${v}" aria-current="${v === view}">${icon(TABS[v])}<span>${VIEWS.find(x => x[0] === v)[1]}</span>${mark(todo(v))}</button>`,
+            `<button data-action="show" data-id="${v}" data-nav="${v}" aria-current="${v === view}">${icon(TABS[v])}<span>${VIEWS.find(x => x[0] === v)[1]}</span>${todo(v) ? mark(todo(v), todoText(v, todo(v))) : ''}</button>`,
         )
         .join('') +
-        `<button data-action="more" aria-current="${!TABS[view] && view !== 'settings'}">${icon('more')}<span>${tr('More')}</span>${mark(hiddenWork)}</button>`,
+        `<button data-action="more" aria-current="${!TABS[view] && view !== 'settings'}">${icon('more')}<span>${tr('More')}</span>${mark(hiddenWork, tr('{0} to do', hiddenWork))}</button>`,
     );
     const g = $('gear');
     g.setAttribute('aria-current', view === 'settings');
     put(g, icon('gear') + (newVersion ? '<em></em>' : ''));
   }
+  const repText = x => M.num(Math.floor(x * 10) / 10, x < 100 ? 1 : 0);
+  const gradable = () => M.itemsIn('inv').filter(i => i.grade == null && !i.known && i.condition >= 64);
   const GOALS = [
     [
       tr('Make five sales'),
       tr('Find listings below their estimate and sell them at value.'),
       s => s.stats.sales >= 5,
       'market',
+      s => tr('{0} of {1} sales', s.stats.sales, 5),
     ],
     [
       tr('Level up your business'),
       tr("Build cash, net worth and reputation. Upgrades shows what's missing."),
       s => s.level >= 2,
       'upgradeShop',
+      s => {
+        const n = D.LEVELS[1];
+        return [
+          tr('Cash {0} of {1}', E(Math.min(s.money, n.c)), E(n.c)),
+          tr('Net worth {0} of {1}', E(Math.min(M.netWorth(), n.netWorth)), E(n.netWorth)),
+          tr('Reputation {0} of {1}', repText(Math.min(s.rep, n.r)), n.r),
+        ].join(', ');
+      },
     ],
     [
       tr('Grade a card'),
@@ -345,6 +360,17 @@
       ),
       s => s.stats.cardsGraded >= 1,
       'grading',
+      s => {
+        const accounts = D.HOUSES.map(h => D.UPGRADES.find(m => m.id === h.membership));
+        if (!accounts.some(m => M.has(m.id)))
+          return tr('You need an account first, from {0}', E(Math.min(...accounts.map(m => m.c))));
+        if (s.grading.length)
+          return readyCount() ? tr('Your grade is ready to reveal') : tr('Card on its way to a grade');
+        const n = gradable().filter(i => i.condition >= 80).length; // “Pristine” or better, as the goal says
+        return n
+          ? tr(n === 1 ? 'You have {0} card good enough' : 'You have {0} cards good enough', n)
+          : tr('No free card good enough yet');
+      },
     ],
   ];
   function renderGoal() {
@@ -354,7 +380,7 @@
     put(
       $('goal'),
       g
-        ? `<div class="step"><small>${tr('{0} of {1}', s.goal + 1, GOALS.length)}</small><p class="grow"><b>${g[0]}</b> <span>${g[1]}</span></p>${g[3] !== view && isViewOpen(g[3]) ? button('show', g[3], tr('Go'), { k: 'ch' }) : ''}<button class="txt" data-action="skipGoals">${tr('Dismiss')}</button></div>`
+        ? `<div class="step"><small>${tr('{0} of {1}', s.goal + 1, GOALS.length)}</small><p class="grow"><b>${g[0]}</b> <span>${g[1]}</span><small class="goalProgress">${g[4](s)}</small></p>${g[3] !== view && isViewOpen(g[3]) ? button('show', g[3], tr('Go'), { k: 'ch' }) : ''}<button class="txt" data-action="skipGoals">${tr('Dismiss')}</button></div>`
         : '',
     );
   }
@@ -392,13 +418,12 @@
   const SKY = {
     Morning: ['#8fe0ea', '#fff0b8'],
     Afternoon: ['#ffb26b', '#ffe2a0'],
-    Evening: ['#33246e', '#8a4c9e'],
-    SmallHours: ['#140d33', '#2f2466'],
+    Night: ['#33246e', '#8a4c9e'],
   };
   function sceneSvg() {
     const f = M.phase(),
       [a, b] = SKY[f],
-      n = f === 'Evening' || f === 'SmallHours',
+      n = f === 'Night',
       L = S().premises,
       house = (x, w, h, c, o) =>
         `<path d="M${x} 262V${262 - h}h${w}v${h}z" fill="${c}"/><path d="M${x + w * 0.7} 262V${262 - h}h${w * 0.3}v${h}z" fill="${o}"/>` +
@@ -433,7 +458,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
           .slice(0, 40)
           .sort((a, b) => M.value(b) - M.value(a))
           .slice(0, 4 + Math.min(2, s.premises));
-      $('ph').className = f === 'Evening' || f === 'SmallHours' ? 'night' : '';
+      $('ph').className = f === 'Night' ? 'night' : '';
       put($('pz'), sceneSvg());
       put($('px'), top.map(i => zoomable(i)).join(''));
       put(
@@ -456,7 +481,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         ]
           .map(([a, b]) => `<div class="kpi"><small>${a}</small><b>${b}</b></div>`)
           .join('') +
-          `<button class="kpi" data-action="repInfo"><small>${tr('Reputation')}</small><b>${M.num(Math.floor(s.rep))}</b><small class="link">${tr('How it works')}</small></button>`,
+          `<button class="kpi" data-action="repInfo"><small>${tr('Reputation')}</small><b>${repText(s.rep)}</b><small class="link">${tr('How it works')}</small></button>`,
       );
       put($('pt'), rangeTabs());
       const parts = M.worthParts();
@@ -867,6 +892,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
           '-3': tr('From the Magpie'),
           '-4': tr('From the team'),
         }[i.origin] || '';
+  const knownFakes = () => M.itemsIn('inv').filter(i => i.fake && i.known);
   // The three houses, always in the same order. Without an account the button leads to opening one.
   const houseButtons = i =>
     `<div class="houses" role="group" aria-label="${tr('Grade##verb')}">${D.HOUSES.map(h => {
@@ -891,20 +917,27 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       return `<div class="busy"><span><b>${tr('In the shop window')}</b><small>${E(M.value(i) * (1 + D.PREMISES[S().premises].m))}</small></span>${button('takeOffDisplay', i.id, tr('Remove'), { k: 'ch' })}</div>`;
     return `<div class="busy"><span><b>${tr('In the showcase')}</b><small>${tr('Not for sale, takes no slot')}</small></span>${button('showcase', i.id, tr('Take out'), { k: 'ch' })}</div>`;
   }
+  const hint = (t, d) => `<span title="${d}">${t}</span>`,
+    CENTRING_HINT = tr(
+      'How centred the picture is. Below 70 the grade stops at 9, and below 60 at 8. The magnifying glass shows it.',
+    ),
+    LEAN_HINT = tr('Which way the picture leans. It only describes it: what counts is the centring.');
   const itemHtml = i => {
     const v = M.value(i),
       g = margin(i),
       isFree = i.st === 'inv',
       L = M.has('magnifier'),
       percent = S().listing.percent;
-    return `<div class="cardRow">${zoomable(i)}<div class="grow"><h3>${M.name(i)}</h3><small><b>${rarity(i)}</b>, ${i.grade != null ? M.gradeText(i) : conditionOf(i)}<br>${originText(i)}</small>${i.misprint ? `<span class="chipTag" title="${D.MISPRINTS[i.misprint].d}">${D.MISPRINTS[i.misprint].n}</span>` : ''}</div></div>${isFree && !F.bundle && i.grade == null && !i.known && S().level >= 2 ? houseButtons(i) : ''}<div class="dataRow">${dd(tr('Paid'), E(i.paid || 0))}${dd(tr('Value'), E(v))}${dd(`<span title="${tr('Selling at value, after the {0} fee', pct(M.sellingFee()))}">${tr('Margin')}</span>`, sg(g), g >= 0 ? 'good' : 'bad')}${dd(tr('Market'), changeHtml(i.c))}${dd(tr('Centring'), L ? centring(i) : '?')}${dd(tr('Lean'), L ? M.lean(i) : '?')}</div>${
+    return `<div class="cardRow">${zoomable(i)}<div class="grow"><h3>${M.name(i)}</h3><small><b>${rarity(i)}</b>, ${i.grade != null ? M.gradeText(i) : conditionOf(i)}<br>${originText(i)}</small>${i.misprint ? `<span class="chipTag" title="${D.MISPRINTS[i.misprint].d}">${D.MISPRINTS[i.misprint].n}</span>` : ''}</div></div>${isFree && !F.bundle && i.grade == null && !i.known && S().level >= 2 ? houseButtons(i) : ''}<div class="dataRow">${dd(tr('Paid'), E(i.paid || 0))}${dd(tr('Value'), E(v))}${dd(hint(tr('Margin'), tr('Selling at value, after the {0} fee', pct(M.sellingFee()))), sg(g), g >= 0 ? 'good' : 'bad')}${dd(tr('Market'), changeHtml(i.c))}${dd(hint(tr('Centring'), CENTRING_HINT), L ? centring(i) : '?')}${dd(hint(tr('Lean'), LEAN_HINT), L ? M.lean(i) : '?')}</div>${
       F.bundle
         ? isFree
           ? `<button class="pickCard" data-live data-action="sel" data-id="${i.id}" aria-pressed="${F.sel.has(i.id)}"><span class="tick">${icon('check')}</span>${F.sel.has(i.id) ? tr('In the bundle') : tr('Add to bundle')}</button>`
           : ''
-        : isFree
-          ? `<div class="acc">${button('sell', i.id, percent === 100 ? tr('Sell') : tr('Sell at {0}', pct(percent / 100)), { k: 'ch primary' })}${button('price', i.id, tr('Set price'), { k: 'ch' })}${S().level >= 2 && M.itemsIn('shop').length < D.PREMISES[S().premises].h ? button('putOnDisplay', i.id, tr('To the window'), { k: 'ch' }) : ''}${i.grade != null && M.has('recert') ? button('crack', i.id, tr('Crack capsule'), { k: 'ch' }) : ''}</div><button class="b corner" data-live data-action="showcase" data-id="${i.id}" title="${tr("Put in the showcase: won't be sold and takes no slot")}" aria-label="${tr('Showcase')}">${icon('crown')}</button>`
-          : busyHtml(i)
+        : isFree && i.fake && i.known
+          ? `<div class="acc">${button('scrap', i.id, tr('Recycle for {0}', E(v)), { k: 'ch primary', x: 'recycle' })}${button('scrap', i.id, tr('Destroy'), { k: 'ch', x: 'destroy', t: tr('It gives nothing back, but +0.2 reputation') })}${button('sell', i.id, tr('Sell'), { k: 'ch quiet', t: tr('Buyers return most fakes, and each return costs 2 reputation') })}</div>`
+          : isFree
+            ? `<div class="acc">${button('sell', i.id, percent === 100 ? tr('Sell') : tr('Sell at {0}', pct(percent / 100)), { k: 'ch primary' })}${button('price', i.id, tr('Set price'), { k: 'ch' })}${S().level >= 2 && M.itemsIn('shop').length < D.PREMISES[S().premises].h ? button('putOnDisplay', i.id, tr('To the window'), { k: 'ch' }) : ''}${i.grade != null && M.has('recert') ? button('crack', i.id, tr('Crack capsule'), { k: 'ch' }) : ''}</div><button class="b corner" data-live data-action="showcase" data-id="${i.id}" title="${tr("Put in the showcase: won't be sold and takes no slot")}" aria-label="${tr('Showcase')}">${icon('crown')}</button>`
+            : busyHtml(i)
     }`;
   };
   V.inventory = {
@@ -935,7 +968,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         $('ia'),
         F.bundle
           ? `${button('sellSelection', 0, left > 0 ? tr(left === 1 ? 'Pick {0} more' : 'Pick {0} more##plural', left) : tr('Sell {0} for {1}', sel.length, E(total)), { k: 'ch primary', no: left > 0 })}${button('selectBulk', 0, tr('Pick the cheap ones ({0})', bulk.length), { k: 'ch' })}${button('bundleMode', 0, tr('Cancel'), { k: 'ch' })}<small>${tr('At least 3 cards. Sells instantly at 72% of value, no fee.')}</small>`
-          : `${button('all', 0, s.listing.ask ? tr('List everything') : tr('List everything at {0}', pct(percent / 100)), { k: 'ch', no: !free })}${s.listing.ask ? '' : button('all', 'ask', tr('Change'), { k: 'ch quiet' })}${button('bundleMode', 0, tr('Sell as bundle'), { k: 'ch', no: !M.itemsIn('inv').length })}`,
+          : `${button('all', 0, s.listing.ask ? tr('List everything') : tr('List everything at {0}', pct(percent / 100)), { k: 'ch', no: !free })}${s.listing.ask ? '' : button('all', 'ask', tr('Change'), { k: 'ch quiet' })}${button('bundleMode', 0, tr('Sell as bundle'), { k: 'ch', no: !M.itemsIn('inv').length })}${knownFakes().length > 1 ? button('scrapAll', 0, tr('Get rid of {0} fakes', knownFakes().length), { k: 'ch' }) : ''}`,
       );
       syncList(
         $('il'),
@@ -959,7 +992,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   };
   const bulkThreshold = () => 4 + S().level ** 2 * 2;
   V.online = {
-    t: `<div class="title"><div><h1>${tr('Online listings')}</h1><p>${tr("Near value, cards sell steadily. Above it, it's a lottery.")}</p></div></div><div class="g4" id="o1"></div><div class="inv gap" id="o2"></div><div id="o3"></div><div class="panel gap"><div class="row spread"><h2>${tr('Awaiting payment')}</h2><small>${tr('Some pay at once, some think it over and some vanish.')}</small></div><div class="stack gap" id="o4"></div></div>`,
+    t: `<div class="title"><div><h1>${tr('Online listings')}</h1><p>${tr("Near value, cards sell steadily. Above it, it's a lottery.")}</p></div></div><div class="g4" id="o1"></div><div class="split gap"><p class="soft" id="o5"></p><div class="row" id="o6"></div></div><div class="inv gap" id="o2"></div><div id="o3"></div><div class="panel gap"><div class="row spread"><h2>${tr('Awaiting payment')}</h2><small>${tr('Some pay at once, some think it over and some vanish.')}</small></div><div class="stack gap" id="o4"></div></div>`,
     p() {
       const s = S(),
         l = M.itemsIn('listed'),
@@ -968,6 +1001,15 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         $('o1'),
         `<div class="panel kpi"><small>${tr('Total sales')}</small><b class="good">${E(s.stats.earned)}</b><small>${tr(s.stats.sales === 1 ? '{0} card' : '{0} cards', M.num(s.stats.sales))}</small></div><div class="panel kpi"><small>${tr('Listed##amount')}</small><b>${E(l.reduce((a, i) => a + i.price, 0))}</b><small>${tr(l.length === 1 ? '{0} listing' : '{0} listings', l.length)}</small></div><div class="panel kpi"><small>${tr('Pending')}</small><b class="mark">${E(s.payments.reduce((a, p) => a + p.p, 0))}</b><small>${tr('{0} pending', s.payments.length)}</small></div><div class="panel kpi"><small>${tr('Wallet')}</small><b>${E(s.wallet)}</b><small>${tr('{0} fee:', pct(c, 1))} <span class="bad">−${E(s.wallet * c)}</span></small>${button('withdraw', 0, s.wallet ? tr('Withdraw {0}', E(s.wallet * (1 - c))) : tr('Nothing to withdraw'), { k: 'primary gap', no: !s.wallet })}${M.has('autoWithdraw') ? `<label class="row gap"><input type="checkbox" id="autoWithdrawBox" ${s.withdrawAutomatically ? 'checked' : ''}>${tr('Automatic')}</label>` : ''}</div>`,
       );
+      put(
+        $('o5'),
+        `${tr('You pay {0} when you withdraw.', pct(c, 1))} ${
+          M.has('bot')
+            ? tr('Every business level takes some off, and your listing bot already cuts it by a quarter.')
+            : tr('Every business level takes a point off, and the Listing bot upgrade cuts it by a quarter.')
+        }`,
+      );
+      put($('o6'), l.length > 1 ? button('repriceAll', 0, tr('Change every price'), { k: 'ch' }) : '');
       syncList(
         $('o2'),
         l,
@@ -981,7 +1023,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       for (const i of l) {
         const e = $('o2')._m.get(String(i.id));
         e.querySelector('.bar b').style.width = i.t / 2.4 + '%';
-        e.querySelector('.countdown').textContent = tr('Expires in {0}s', Math.ceil(i.t));
+        e.querySelector('.countdown').textContent = tr('Back in your inventory in {0}s', Math.ceil(i.t));
       }
       put(
         $('o3'),
@@ -1027,7 +1069,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
                 toFill,
               )
             : '',
-          now.night < 1 ? tr('It is the small hours: half the usual sales.') : '',
+          now.night < 1 ? tr('It is night: half the usual sales.') : '',
           M.promo()
             ? tr('Your promoter adds {0}.', '+' + pct(M.promo()))
             : tr('A promoter would bring in more people.'),
@@ -1036,7 +1078,6 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         $('t1'),
         `<div class="panel"><div class="split"><div class="row"><span class="badge">${icon('shop')}</span><div><h2>${L.n}</h2><p class="soft">${L.d}</p></div></div></div><div class="g3 gap"><div class="fact"><small>${tr('You sell about')}</small><b>${l.length ? tr('{0} cards per minute', rate(now.now)) : tr('Nothing on display')}</b><small>${tr('With the window full, {0}', rate(full.max * full.fill * now.night))}</small></div><div class="fact"><small>${tr('You take in about')}</small><b>${l.length ? tr('{0} per minute', E(income)) : E(0)}</b><small>${tr('While you keep it stocked')}</small></div><div class="fact"><small>${tr('You charge')}</small><b>${tr('Value +{0}', pct(L.m))}</b><small>${tr(s.stats.shopSales === 1 ? '{0} card sold so far' : '{0} cards sold so far', M.num(s.stats.shopSales))}</small></div></div><p class="soft gap">${why.join(' ')}</p></div>${n ? `<div class="panel gap split"><div><small>${tr('Next premises')}</small><h2>${n.n}</h2><p class="soft">${n.d}</p><p class="gap">${tr('{0} cards on display (now {1}), up to {2} sales per minute (now {3}) and value +{4} (now +{5})', n.h, L.h, rate(M.shopRate(n.h, s.premises + 1).max), rate(full.max * full.fill), pct(n.m), pct(L.m))}</p></div>${button('premises', 0, tr('Move in for {0}', E(n.c)), { k: 'primary', c: n.c })}</div>` : ''}`,
       );
-      const emptyIds = missingCards(L.h);
       put($('t2'), tr('On display ({0} of {1})', l.length, L.h));
       syncList(
         $('t3'),
@@ -1044,7 +1085,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         i => i.id,
         i =>
           i.c == null
-            ? emptySlot(emptyIds[i.n]) + `<span class="soft">${tr('Free slot')}</span>`
+            ? freeSlot + `<span class="soft">${tr('Free slot')}</span>`
             : `${zoomable(i)}<span>${M.name(i)}<br><b class="good">${E(M.value(i) * (1 + L.m))}</b></span>${button('takeOffDisplay', i.id, tr('Remove'), { k: 'ch' })}`,
         i => 'tile' + (i.c == null ? ' free' : ''),
       );
@@ -1152,7 +1193,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     $('rule-keepNew').checked = r.keepNew;
   }
   V.grading = {
-    t: `<div class="title"><div><h1>${tr('Grading##title')}</h1><p>${tr('Three houses that put a grade on your cards. Open an account with one to start sending.')}</p></div></div><div class="g3" id="c1"></div><div class="panel gap"><div class="row spread"><h2 id="c2"></h2><div class="row" id="c3"></div></div><div class="submissions gap" id="c4"></div></div><div class="panel gap"><h2>${tr('Candidates in your inventory')}</h2><div class="stack gap" id="c5"></div></div><div class="panel gap"><h2>${tr('Hall of fame')}</h2><div class="tiles gap" id="c6"></div></div>`,
+    t: `<div class="title"><div><h1>${tr('Grading##title')}</h1><p>${tr('Three houses that put a grade on your cards. Open an account with one to start sending.')}</p></div>${button('gradeInfo', 0, tr('How grades work'), { k: 'ch' })}</div><div class="g3" id="c1"></div><div class="panel gap"><div class="row spread"><h2 id="c2"></h2><div class="row" id="c3"></div></div><div class="submissions gap" id="c4"></div></div><div class="panel gap"><h2>${tr('Candidates in your inventory')}</h2><p class="soft">${tr('Only free cards, neither listed nor on display, “Near mint” or better.')}</p><div class="stack gap" id="c5"></div></div><div class="panel gap"><h2>${tr('Hall of fame')}</h2><div class="tiles gap" id="c6"></div></div>`,
     p() {
       const s = S(),
         L = M.has('magnifier');
@@ -1192,8 +1233,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         const bar = $('c4')._m.get(String(j.id)).querySelector('.bar b');
         if (bar) bar.style.width = (j.t / j.t0) * 100 + '%';
       }
-      const candidates = M.itemsIn('inv')
-        .filter(i => i.grade == null && !i.known && i.condition >= 64)
+      const candidates = gradable()
         .sort((a, b) => M.value(b) - M.value(a))
         .slice(0, 6);
       syncList(
@@ -1331,11 +1371,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         $('k1'),
         `<small>Total</small><div class="price mark">${tr('{0} of {1}', n, D.TOTAL)} <small>(${pct(n / D.TOTAL)})</small></div><i class="bar accent"><b style="width:${(n / D.TOTAL) * 100}%"></b></i>`,
       );
-      const cs =
-        vi.map(i => zoomable(i)).join('') +
-        missingCards(Math.max(0, 9 - vi.length))
-          .map(emptySlot)
-          .join('');
+      const cs = vi.map(i => zoomable(i)).join('') + freeSlot.repeat(Math.max(0, 9 - vi.length));
       put(
         $('k2'),
         `<div class="row spread"><div><h2>${tr('Showcase')}</h2><small>${tr("Your gems. They aren't sold, take no slots, and come with you if you open a franchise.")}</small></div><b class="good">${E(vi.reduce((a, i) => a + M.value(i), 0))}</b></div><div class="strip">${cs}</div>${vi.length ? '' : `<p class="soft">${tr('Press the crown on a card in your inventory to show it off here')}</p>`}`,
@@ -1650,7 +1686,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     const s = S();
     put($('cash'), E(s.money));
     put($('netWorth'), E(M.netWorth()));
-    put($('rep'), M.num(Math.floor(s.rep)));
+    put($('rep'), repText(s.rep));
     put($('day'), tr('Day {0}', s.day) + ',');
     const paused = s.pause;
     put($('phase'), paused ? tr('paused') : PHASE_NAMES[M.phase()]);
@@ -1709,7 +1745,8 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     const c = $('toasts'),
       d = document.createElement('div');
     d.className = 'toast';
-    d.textContent = sentence(t);
+    d.innerHTML = `<span></span><button data-action="closeToast" aria-label="${tr('Close')}">${icon('close')}</button>`;
+    d.firstChild.textContent = sentence(t);
     c.append(d);
     while (c.children.length > (innerWidth > 800 ? 3 : 2)) c.firstChild.remove();
     raiseToasts();
@@ -1805,20 +1842,51 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     put($('pv2'), tr('{0} per minute', pct(M.chancePerMinute(r))));
   }
   // “List everything”: same choice as a single price, with the total in sight
+  let priced = listable; // the cards the slider is about
+  function showRepriceAll() {
+    priced = () => M.itemsIn('listed');
+    const l = priced();
+    if (!l.length) return;
+    const now = Math.round((l.reduce((a, i) => a + i.price, 0) / l.reduce((a, i) => a + M.value(i), 0)) * 20) * 5;
+    openDialog(
+      `<div class="dl"><div><h2>${tr('Change every price')}</h2><p class="soft">${tr(l.length === 1 ? '{0} listing' : '{0} listings', l.length)}</p></div><div class="price good" id="la1"></div>${allSlider(clampPercent(now))}<small>${tr('Each listing starts its 4 minutes again.')}</small><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('repriceNow', 0, tr('Change prices'), { k: 'primary g' })}</div></div>`,
+      440,
+    );
+    allPrice();
+  }
+  const clampPercent = x => Math.max(50, Math.min(200, x));
+  const allSlider = x =>
+    `<input type="range" id="allSlider" min="50" max="200" value="${x}" step="5" aria-label="${tr('Price relative to value')}"><div class="tabs">${[75, 100, 115, 130, 160].map(p => button('presetAll', p, pct(p / 100), { k: 'ch' })).join('')}</div><div class="row spread"><b>${tr('Chance of sale')}</b><b class="mark" id="la2"></b></div>`;
   function showListAll() {
-    const l = listable();
+    priced = listable;
+    const l = priced();
     if (!l.length) return toast(tr('No free cards to list.'));
     openDialog(
-      `<div class="dl"><div><h2>${tr('List everything')}</h2><p class="soft">${tr(l.length === 1 ? '{0} free card, the ones on screen now' : '{0} free cards, the ones on screen now', l.length)}</p></div><div class="price good" id="la1"></div><input type="range" id="allSlider" min="50" max="200" value="${S().listing.percent}" step="5" aria-label="${tr('Price relative to value')}"><div class="tabs">${[75, 100, 115, 130, 160].map(p => button('presetAll', p, pct(p / 100), { k: 'ch' })).join('')}</div><div class="box"><div class="row spread"><b>${tr('Chance of sale')}</b><b class="mark" id="la2"></b></div><small>${tr('Each listing lasts 4 minutes. Whatever does not sell comes back.')}</small></div><label class="check"><input type="checkbox" id="allKeep" ${S().listing.ask ? '' : 'checked'}>${tr("Remember this and don't ask again")}</label><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('listAllNow', 0, tr(l.length === 1 ? 'List {0} card' : 'List {0} cards', l.length), { k: 'primary g' })}</div></div>`,
+      `<div class="dl"><div><h2>${tr('List everything')}</h2><p class="soft">${tr(l.length === 1 ? '{0} free card, the ones on screen now' : '{0} free cards, the ones on screen now', l.length)}</p></div><div class="price good" id="la1"></div>${allSlider(S().listing.percent)}<div class="box"><small>${tr('Each listing lasts 4 minutes. Whatever does not sell comes back.')}</small></div><label class="check"><input type="checkbox" id="allKeep" ${S().listing.ask ? '' : 'checked'}>${tr("Remember this and don't ask again")}</label><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('listAllNow', 0, tr(l.length === 1 ? 'List {0} card' : 'List {0} cards', l.length), { k: 'primary g' })}</div></div>`,
       440,
     );
     allPrice();
   }
   function allPrice() {
     const x = $('allSlider').value / 100,
-      total = listable().reduce((a, i) => a + M.roundPrice(M.value(i) * x), 0);
+      total = priced().reduce((a, i) => a + M.roundPrice(M.value(i) * x), 0);
     put($('la1'), `${E(total)} <small>${tr('{0} of value', pct(x))}</small>`);
     put($('la2'), tr('{0} per minute', pct(M.chancePerMinute(x))));
+  }
+
+  // ── What a grade depends on and what it pays ──
+  function showGradeInfo() {
+    const row = (a, b) => `<div class="li"><span>${a}</span><b>${b}</b></div>`,
+      weights = [
+        [tr('Condition'), 0.55],
+        [tr('Centring'), 0.2],
+        [tr('Print'), 0.15],
+        [tr('The card itself, some come out better'), 0.1],
+      ];
+    openDialog(
+      `<div class="dl"><div><h2>${tr('How grades work')}</h2><p class="soft">${tr('Each house adds a bit of luck, and Dart much more than the others.')}</p></div><div><h3>${tr('What counts')}</h3>${weights.map(([t, x]) => row(t, pct(x))).join('')}<p class="soft gap">${CENTRING_HINT} ${LEAN_HINT}</p><p class="soft gap">${tr('In the back room you can improve the condition or the print before sending, up to 30 points per card.')}</p></div><div><h3>${tr('What each grade is worth')}</h3><p class="soft">${tr('Compared with the same card, raw and “Near mint”. The resale of the house multiplies it: {0}.', D.HOUSES.map(h => `${h.n} ×${M.num(h.m, 2)}`).join(', '))}</p><div class="gradeTable">${[11, 10, 9.5, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => row(`${n === 11 ? tr('black 10') : tr.dec(n)} <small>${D.GRADE_TEXT[n]}</small>`, `×${tr.dec(D.GRADE_FACTORS[n])}`)).join('')}</div></div>${button('close', 0, tr('Close'))}</div>`,
+      480,
+    );
   }
 
   // ── Reputation ──
@@ -1830,6 +1898,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     promoter: tr('Your promoter'),
     daily: tr('Daily, for your level'),
     fakes: tr('Fakes returned'),
+    scrapped: tr('Fakes destroyed'),
   };
   const signed = x => (x >= 0 ? '+' : '−') + M.num(Math.abs(Math.round(x * 10) / 10), Math.abs(x) % 1 ? 1 : 0);
   const repList = rep =>
@@ -1854,7 +1923,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         .sort((a, b) => a[0] - b[0])
         .slice(0, 3);
     openDialog(
-      `<div class="dl"><div><small>${tr('Reputation')}</small><h1>${M.num(Math.floor(s.rep))}</h1></div>${goals.length ? `<div><h3>${tr('What comes next')}</h3>${goals.map(([x, t]) => `<div class="li"><span>${t}</span><b>${M.num(x)}</b></div>`).join('')}</div>` : ''}<div><h3>${tr('Earned today')}</h3>${today || `<p class="soft gap">${tr('Nothing yet.')}</p>`}</div><div><h3>${tr('How it works')}</h3>${[
+      `<div class="dl"><div><small>${tr('Reputation')}</small><h1>${repText(s.rep)}</h1></div>${goals.length ? `<div><h3>${tr('What comes next')}</h3>${goals.map(([x, t]) => `<div class="li"><span>${t}</span><b>${M.num(x)}</b></div>`).join('')}</div>` : ''}<div><h3>${tr('Earned today')}</h3>${today || `<p class="soft gap">${tr('Nothing yet.')}</p>`}</div><div><h3>${tr('How it works')}</h3>${[
         [tr('Selling a card, more the dearer it is'), '+0.15 – 1.6'],
         [tr('Revealing a grade'), '+0.4'],
         [tr('Revealing a grade 10'), '+2'],
@@ -1862,6 +1931,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         [tr('Selling a bundle'), '+0.3'],
         [tr("Each of your promoter's videos"), '+0.6 – 1.8'],
         [tr('Each day, at your level'), '+' + M.level().rep],
+        [tr('Destroying a fake you have found out'), '+0.2'],
         [tr('A buyer returns a fake'), '−2'],
       ]
         .map(
@@ -1876,7 +1946,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   let reportOpen = false;
   // What is waiting, said as something to do. Money first, then news. Three at most.
   const WAITING = {
-    online: () => tr('Withdraw your money'),
+    online: () => tr('Withdraw {0}', E(M.afterFee(S().wallet))),
     grading: n => tr(n === 1 ? 'Reveal {0} grade' : 'Reveal {0} grades', n),
     achievements: n => tr(n === 1 ? 'Claim {0} achievement' : 'Claim {0} achievements', n),
     upgradeShop: () => (levelReady() ? tr('Level up') : tr('Buy an upgrade')),
@@ -1910,7 +1980,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
             ? tr('A great day')
             : tr('A good day');
     openDialog(
-      `<div class="dl dayReport"><header><small>${r.days > 1 ? tr('Days {0} to {1}', r.from, r.to) : tr('End of day {0}', r.to)}</small><h2>${verdict}</h2><div class="dayResult ${r.profit < 0 ? 'bad' : 'good'}">${sg(r.profit)}</div><small>${tr('Profit from your sales')}</small></header>${
+      `<div class="dl dayReport"><header><small>${tr('End of day {0}', r.to)}</small><h2>${verdict}</h2><div class="dayResult ${r.profit < 0 ? 'bad' : 'good'}">${sg(r.profit)}</div><small>${tr('Profit from your sales')}</small></header>${
         r.best && r.best.g > 0
           ? `<div class="bestSale">${card(r.best)}<div><small>${tr('Sale of the day')}</small><h3>${M.name(r.best)}</h3><p class="soft">${tr('Sold for {0}, {1} more than you paid', E(r.best.p), E(r.best.g))}</p></div></div>`
           : ''
@@ -2243,7 +2313,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     if (r && r.g > 0) {
       const m = Math.round(r.seg / 60);
       openDialog(
-        `<div class="dl revealView"><small>${tr('You were away for {0}{1} min', m >= 60 ? Math.floor(m / 60) + ' h ' : '', m % 60)}</small><h2>${tr('Your team kept at it')}</h2><div class="bigGrade good">+${E(r.g)}</div><p class="soft">${tr('Without you they run at 30%, for 8 hours at most.')}</p>${button('close', 0, tr('Carry on'), { k: 'primary g' })}</div>`,
+        `<div class="dl revealView"><small>${tr('You were away for {0}{1} min', m >= 60 ? Math.floor(m / 60) + ' h ' : '', m % 60)}</small><h2>${tr('Your team kept at it')}</h2><div class="bigGrade good">+${E(r.g)}</div><p class="soft">${tr('Without you they run at 30%, for 8 hours at most.')} ${tr('No days have gone by: it is still day {0}.', S().day)}</p>${button('close', 0, tr('Carry on'), { k: 'primary g' })}</div>`,
         420,
       );
     }
@@ -2276,13 +2346,18 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     close: closeDialog,
     more: () =>
       openDialog(
-        `<div class="dl moreMenu"><nav aria-label="${tr('Sections')}">${navHtml()}</nav>${button('close', 0, tr('Close'))}</div>`,
+        `<div class="dl moreMenu"><nav aria-label="${tr('Sections')}">${navHtml(true)}</nav>${button('close', 0, tr('Close'))}</div>`,
         420,
         'sheet',
       ),
     repInfo: showReputation,
     changelog: showChangelog,
-    dayGo: k => {
+    dayGo: (k, b) => {
+      // money is collected right here, everything else has its own page
+      if (k === 'online') {
+        if (A.withdrawMoney()) (b.parentNode.querySelectorAll('button').length > 1 ? b : b.parentNode).remove();
+        return;
+      }
       closeDialog();
       showView(k);
     },
@@ -2386,6 +2461,30 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     },
     unlist: k => A.cancelListing(+k),
     withdraw: () => A.withdrawMoney(),
+    scrap: (k, b) => A.scrapFakes([+k], b.dataset.extra),
+    scrapAll: () => {
+      const l = knownFakes();
+      openDialog(
+        `<div class="dl"><div><h2>${tr('Get rid of {0} fakes', l.length)}</h2><p class="soft">${tr('They leave your inventory for good.')}</p></div><div class="stack">${button('scrapAllNow', 'recycle', tr('Recycle for {0}', E(l.reduce((a, i) => a + M.value(i), 0))), { k: 'primary g' })}${button('scrapAllNow', 'destroy', tr('Destroy for +{0} reputation', M.num(l.length * 0.2, 1)), { k: 'g' })}${button('close', 0, tr('Cancel'), { k: 'g quiet' })}</div></div>`,
+        400,
+      );
+    },
+    scrapAllNow: k => {
+      const l = knownFakes().map(i => i.id);
+      closeDialog();
+      A.scrapFakes(l, k);
+    },
+    repriceAll: showRepriceAll,
+    repriceNow: () => {
+      const x = +$('allSlider').value;
+      closeDialog();
+      A.repriceAll(x);
+    },
+    closeToast: (k, b) => {
+      b.parentNode.remove();
+      raiseToasts();
+    },
+    gradeInfo: showGradeInfo,
     bundleMode: () => {
       F.bundle = !F.bundle;
       F.sel.clear();
@@ -2576,7 +2675,9 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     } else if (t.id === 'priceSlider') price();
     else if (t.id === 'allSlider') allPrice();
     else if (t.id === 'q') {
-      F.q = t.value.trim();
+      const q = t.value.trim();
+      if (q && !F.q) S().stats.searches++; // counted as soon as you type, results are live
+      F.q = q;
       render();
     } else if (t.id === 'maxPrice') {
       F.maxPrice = Math.max(0, parseAmount(t.value) || 0);
@@ -2596,8 +2697,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         sessionStorage.setItem(STORAGE_KEY + '-view', 'settings');
       } catch {}
       location.reload();
-    } else if (t.id === 'q') S().stats.searches += t.value.trim() ? 1 : 0;
-    else if (t.id === 'minRarity') F.minRarity = +t.value;
+    } else if (t.id === 'minRarity') F.minRarity = +t.value;
     else if (t.id === 'onlyMissing') F.onlyMissing = t.checked;
     else if (t.id === 'onlyFree') S().onlyFree = t.checked;
     else if (t.id === 'listAsk') S().listing.ask = t.checked;
