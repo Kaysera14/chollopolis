@@ -3391,3 +3391,29 @@ input.switch:checked::before {
     animation-delay: 0s !important;
   }
 }
+
+.submissions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 12px;
+}
+.submissions > div:not(.tile) {
+  grid-column: 1 / -1;
+}
+.submissions .tile > b {
+  font-size: 14px;
+  line-height: 20px;
+}
+.submissions .tile .bar {
+  width: 100%;
+}
+.submissions .tile .b {
+  width: 100%;
+}
+.submissions .ready {
+  border-color: var(--hairlineStrong);
+}
+.cardBack .logoMark {
+  width: 40%;
+  height: auto;
+}

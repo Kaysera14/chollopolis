@@ -373,3 +373,29 @@ test("Dart's errors can make a bad card beat a normal 10", () => {
   assert.ok(M.value(bad) > M.value(i));
   assert.equal(M.value({ ...bad, misprint: undefined }) < M.value(i), true);
 });
+
+test('revealing every grade at once gets cheaper with upgrades, down to nothing', () => {
+  const S = start(4);
+  S.upgrades.push('bolt');
+  for (const [upgrade, price] of [
+    [null, 6],
+    ['letterOpener', 4],
+    ['openingTable', 2],
+    ['bulkReveal', 0],
+  ]) {
+    if (upgrade) S.upgrades.push(upgrade);
+    S.items = [];
+    A.pack(0);
+    M.itemsIn('inv')
+      .slice(0, 3)
+      .forEach(i => A.submitForGrading(i.id, 'bolt'));
+    S.grading.forEach(j => (j.t = j.t0));
+    const before = S.money,
+      r = A.revealAll();
+    assert.equal(r.grades.length, 3);
+    near(before - S.money, price * 3, 1e-6, `price with ${upgrade}`);
+    assert.equal(S.grading.length, 0);
+  }
+  S.money = 0;
+  assert.equal(A.revealAll(), null);
+});

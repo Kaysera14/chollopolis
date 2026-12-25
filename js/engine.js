@@ -817,6 +817,13 @@
       emit('graded', d);
       return d;
     },
+    revealAll() {
+      const ready = S.grading.filter(j => j.t >= j.t0),
+        cost = ready.length * revealPrice();
+      if (!ready.length || !pay(cost)) return null;
+      S.stats.gradingSpend += cost;
+      return { cost, grades: ready.map(j => A.reveal(j.id, true)) };
+    },
     crack(id) {
       const i = S.items.find(x => x.id === id && x.st === 'inv' && x.grade != null);
       if (!i || !has('recert')) return false;
@@ -1081,6 +1088,8 @@
       };
   const starsAvailable = () => (S.level < 6 ? 0 : Math.floor(Math.sqrt(netWorth() / 5e6)));
   const restoreCost = (i, m) => roundPrice(Math.max(2, marketValue(i) * { clean: 0.03, press: 0.06, polish: 0.05 }[m]));
+  // Opening capsules one by one is free. All at once costs money until the upgrades bring it down to nothing.
+  const revealPrice = () => (has('bulkReveal') ? 0 : has('openingTable') ? 2 : has('letterOpener') ? 4 : 6);
   const hireCost = k => Math.round((ROLES[k].c * 1.6 ** S.team.length) / 100) * 100;
   // Average value of a pack card: rarity, finish, edition, signature and condition (always 66 to 99)
   function packAverage(set, min, shine) {
@@ -1773,6 +1782,7 @@
     chancePerMinute,
     restoreCost,
     hireCost,
+    revealPrice,
     packPrice,
     packOdds,
     minBid,

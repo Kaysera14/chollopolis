@@ -1070,7 +1070,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     $('rule-keepNew').checked = r.keepNew;
   }
   V.grading = {
-    t: `<div class="title"><div><h1>${tr('Grading##title')}</h1><p>${tr('Three houses that put a grade on your cards. Open an account with one to start sending.')}</p></div></div><div class="g3" id="c1"></div><div class="panel gap"><div class="row spread"><h2 id="c2"></h2><div id="c3"></div></div><div class="stack gap" id="c4"></div></div><div class="panel gap"><h2>${tr('Candidates in your inventory')}</h2><div class="stack gap" id="c5"></div></div><div class="panel gap"><h2>${tr('Hall of fame')}</h2><div class="tiles gap" id="c6"></div></div>`,
+    t: `<div class="title"><div><h1>${tr('Grading##title')}</h1><p>${tr('Three houses that put a grade on your cards. Open an account with one to start sending.')}</p></div></div><div class="g3" id="c1"></div><div class="panel gap"><div class="row spread"><h2 id="c2"></h2><div class="row" id="c3"></div></div><div class="submissions gap" id="c4"></div></div><div class="panel gap"><h2>${tr('Candidates in your inventory')}</h2><div class="stack gap" id="c5"></div></div><div class="panel gap"><h2>${tr('Hall of fame')}</h2><div class="tiles gap" id="c6"></div></div>`,
     p() {
       const s = S(),
         L = M.has('magnifier');
@@ -1083,13 +1083,14 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         }).join(''),
       );
       put($('c2'), tr('Submissions in progress ({0})', s.grading.length));
-      const n = readyCount();
+      const n = readyCount(),
+        all = n * M.revealPrice();
       put(
         $('c3'),
-        n
-          ? M.has('bulkReveal')
-            ? button('revealAll', 0, tr('Reveal all ({0})', n), { k: 'primary' })
-            : `<b class="good">${tr('{0} ready', n)}</b>`
+        n > 1
+          ? all
+            ? `<small>${tr('One by one is free. Upgrades bring this down to €0.')}</small> ${button('revealAll', 0, tr('Reveal all {0} for {1}', n, E(all)), { k: 'brand', c: all })}`
+            : button('revealAll', 0, tr('Reveal all ({0})', n), { k: 'brand' })
           : '',
       );
       syncList(
@@ -1101,9 +1102,9 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
             return `<span class="soft">${tr('Nothing sent. You can grade any raw card from your inventory.')}</span>`;
           const i = s.items.find(x => x.id === j.id),
             ready = j.t >= j.t0;
-          return `${rawCard(i)}<div><b>${M.name(i)}</b><br><small class="row">${logo(j.house)}${ready ? `<b class="good">${tr('Ready to reveal')}</b>` : tr('{0} left', timeLeft(j.t0 - j.t))}</small>${ready ? '' : '<i class="bar"><b></b></i>'}</div>${ready ? button('reveal', j.id, tr('Reveal'), { k: 'primary' }) : button('cancelGrading', j.id, tr('Cancel'), { k: 'ch', t: tr('You lose the fee') })}`;
+          return `${rawCard(i)}<b>${M.name(i)}</b><small class="row">${logo(j.house)}${ready ? tr('Ready') : timeLeft(j.t0 - j.t)}</small>${ready ? button('reveal', j.id, tr('Reveal'), { k: 'ch primary' }) : `<i class="bar"><b></b></i>${button('cancelGrading', j.id, tr('Cancel'), { k: 'ch quiet', t: tr('You lose the fee') })}`}`;
         },
-        j => (j.house ? 'entryRow' : ''),
+        j => (j.house ? 'tile' + (j.t >= j.t0 ? ' ready' : '') : ''),
       );
       for (const j of s.grading) {
         const bar = $('c4')._m.get(String(j.id)).querySelector('.bar b');
@@ -1901,6 +1902,27 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     );
     if (auto) [...$('dlg').querySelectorAll('.vol')].forEach((b, i) => setTimeout(() => flip(b), 350 + i * 170));
   }
+  // Several grades at once, face down and turning over one by one. The best ones come last.
+  let revealing = false;
+  function showGrades(l, cost) {
+    const g = l.reduce((a, d) => a + d.valueThen - (d.i.paid || 0), -cost),
+      best = l.at(-1),
+      step = Math.min(220, 4000 / l.length);
+    hiddenPulls = true;
+    openDialog(
+      `<div class="dl"><div class="row spread"><h2>${tr('{0} grades', l.length)}</h2><b class="afterFlip ${g >= 0 ? 'good' : 'bad'}">${tr('Potential balance: {0}', sg(g))}</b></div><div class="pulls">${l
+        .map(
+          d =>
+            `<button class="vol ${d.n >= 9.5 ? 'top' : ''}" data-action="flip" aria-label="${tr('Flip card')}"><span class="flip">${d.n ? card(d.i) : rawCard(d.i)}<span class="cardBack">${logo(d.house.id)}</span></span><span class="caption"><b class="${d.n >= 9 ? 'mark' : d.n ? '' : 'bad'}">${d.n ? tr('Grade {0}', sealText(d.i)) : tr('Fake')}</b><br>${E(d.valueThen)}${d.i.misprint ? `<br><b class="mark">${D.MISPRINTS[d.i.misprint].n}</b>` : ''}</span></button>`,
+        )
+        .join(
+          '',
+        )}</div><div class="row spread"><span class="afterFlip">${best.n ? `${tr('Best grade:')} <b class="mark">${M.name(best.i)}, ${sealText(best.i)}</b>` : ''}</span><div class="beforeFlip">${button('flipAll', 0, tr('Show them all'))}</div><div class="afterFlip">${button('close', 0, tr('Continue'), { k: 'primary' })}</div></div></div>`,
+      l.length > 6 ? 860 : 700,
+      'hiding',
+    );
+    [...$('dlg').querySelectorAll('.vol')].forEach((b, k) => setTimeout(() => flip(b), 500 + k * step));
+  }
   function endPulls() {
     if (!hiddenPulls) return;
     hiddenPulls = false;
@@ -2001,7 +2023,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       playSound([440, 520, 620]);
     } else if (t === 'graded') {
       if (!d.silent) showGrade(d);
-      else if (d.n >= 9.5)
+      else if (d.n >= 9.5 && !revealing)
         toast(tr('{0} gets a {1}{2}.', n, gradeShort(d.n), d.n === 11 ? tr(' with a black seal') : ''));
     } else if (t === 'gradeReady') {
       if (!d.auto) toast(tr('{0} has its grade. Go and reveal it.', n));
@@ -2242,7 +2264,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     flipAll: () =>
       $('dlg')
         .querySelectorAll('.vol:not(.flipped)')
-        .forEach((b, i) => setTimeout(() => flip(b), i * 110)),
+        .forEach((b, i, l) => setTimeout(() => flip(b), i * Math.min(110, 600 / l.length))),
     sellBulk: k => {
       closeDialog();
       A.sellBundle(k.split(',').map(Number));
@@ -2301,23 +2323,14 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     reveal: k => A.reveal(+k),
     crack: k => A.crack(+k),
     revealAll: () => {
-      const l = S()
-          .grading.filter(j => j.t >= j.t0)
-          .map(j => A.reveal(j.id, true)),
-        g = l.reduce((a, d) => a + d.valueThen - (d.i.paid || 0), 0);
-      openDialog(
-        `<div class="dl"><h2>${tr('{0} capsules opened', l.length)}</h2><div class="tiles">${l
-          .sort((a, b) => b.n - a.n)
-          .map(
-            d =>
-              `<div class="tile">${d.n ? card(d.i) : rawCard(d.i)}<b class="${d.n >= 9 ? 'mark' : d.n ? '' : 'bad'}">${d.n ? sealText(d.i) : tr('Fake')}</b></div>`,
-          )
-          .join(
-            '',
-          )}</div><div class="potential ${g >= 0 ? 'good' : 'bad'}">${tr('Potential balance: {0}', sg(g))}</div>${button('close', 0, tr('Continue'), { k: 'primary g' })}</div>`,
-        720,
-      );
-      playSound([523, 659, 784, 1046]);
+      revealing = true; // the notices would give the grades away
+      const x = A.revealAll();
+      revealing = false;
+      if (x)
+        showGrades(
+          x.grades.sort((a, b) => a.n - b.n || a.valueThen - b.valueThen),
+          x.cost,
+        );
     },
     backRoom: k => {
       if (!minigame) F.backRoom = +k;
