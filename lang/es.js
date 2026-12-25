@@ -751,7 +751,7 @@
   'Opening, {0}': 'Abriendo, {0}',
   'Tap the cards to flip them': 'Toca las cartas para girarlas',
   'Sold {0} for {1}.##toast': 'Vendida {0} por {1}.',
-  'In the shop: {0} for {1}.': 'En la tienda: {0} por {1}.',
+  'Sold from your shop window: {0} for {1}.': 'Vendida en tu escaparate: {0} por {1}.',
   '@{0} backed out. {1} is back with you.': '@{0} se ha echado atrás. {1} vuelve contigo.',
   '{0} was returned: it was fake. You lose reputation.': 'Te devuelven {0}: era falsa. Pierdes reputación.',
   'You withdraw {0}. Chollópolis keeps {1}.': 'Retiras {0}. Chollópolis se queda {1}.',

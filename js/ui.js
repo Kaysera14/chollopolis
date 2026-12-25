@@ -2243,7 +2243,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       toast(tr('Sold {0} for {1}.##toast', n, E(d.p)));
       playSound([660, 880]);
     } else if (t === 'shopSale') {
-      toast(tr('In the shop: {0} for {1}.', n, E(d.p)));
+      toast(tr('Sold from your shop window: {0} for {1}.', n, E(d.p)));
       playSound([700, 930]);
     } else if (t === 'buyerVanished') {
       toast(tr('@{0} backed out. {1} is back with you.', d.who, n));
