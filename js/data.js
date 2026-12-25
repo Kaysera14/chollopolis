@@ -612,7 +612,7 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
     },
     appraiser: {
       n: tr('Appraiser'),
-      d: tr('Sends your best cards for grading and opens the results.'),
+      d: tr('Grades the best of the team stock before it is sold. Your own cards are left alone.'),
       doing: tr('Checking corners'),
       t: 40,
       c: 5000,
@@ -630,7 +630,7 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
     careful: {
       n: tr('Careful'),
       d: tr('Buys little and only when it is clearly cheap. Good for starting out or when cash is short.'),
-      rules: { max: 65, ceiling: 10, minR: 0, keepNew: true, gradingMin: 60, house: 'bolt' },
+      rules: { max: 65, ceiling: 10, minR: 0, keepNew: false, gradingMin: 60, house: 'bolt' },
     },
     fast: {
       n: tr('Fast turnover'),
@@ -640,17 +640,17 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
     rare: {
       n: tr('Rare hunter'),
       d: tr('Ignores the cheap stuff and spends more per card. Fewer sales, bigger ones.'),
-      rules: { max: 80, ceiling: 40, minR: 2, keepNew: true, gradingMin: 100, house: 'noble' },
+      rules: { max: 80, ceiling: 40, minR: 2, keepNew: false, gradingMin: 100, house: 'noble' },
     },
     album: {
       n: tr('Album filler'),
-      d: tr('Pays more and hands you every card you are missing. It earns less, but the album grows.'),
+      d: tr('Pays more and goes first for the cards missing from your album. It earns less, but the album grows.'),
       rules: { max: 95, ceiling: 25, minR: 0, keepNew: true, gradingMin: 60, house: 'bolt' },
     },
     grading: {
       n: tr('Grading house'),
       d: tr('For when you have an appraiser. Sends more cards for grading, and to the most prestigious house.'),
-      rules: { max: 75, ceiling: 30, minR: 1, keepNew: true, gradingMin: 25, house: 'noble' },
+      rules: { max: 75, ceiling: 30, minR: 1, keepNew: false, gradingMin: 25, house: 'noble' },
     },
   };
   const RANKS = [

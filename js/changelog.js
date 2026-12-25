@@ -18,6 +18,7 @@
             tr('A market that opens has listings from the first moment.'),
             tr('Lots open under the name they were sold with.'),
             tr('Days no longer go by while you are not playing, and they end at night, not in the small hours.'),
+            tr('What the team buys stays in the team stock. The appraiser grades those cards, never yours.'),
             tr('Screen readers say each card once it is face up.'),
             tr('The Search party achievement counts as soon as you type in a search bar.'),
           ],

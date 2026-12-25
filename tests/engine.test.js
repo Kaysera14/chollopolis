@@ -505,3 +505,40 @@ test('known fakes can be recycled or destroyed, and nothing else can', () => {
   near(S.rep - rep, 0.2, 1e-9, 'reputation');
   assert.equal(S.items.length, 4);
 });
+
+test('the team works with its own cards and never touches yours', () => {
+  const S = start(5);
+  S.upgrades.push('bolt');
+  A.useStrategy('album');
+  S.rules.gradingMin = 1;
+  for (const k of ['scout', 'seller', 'appraiser']) A.hire(k);
+  A.pack(0);
+  const mine = S.items.map(i => i.id);
+  S.items.forEach(i => (i.condition = 95));
+  const slots = M.usedSlots();
+  let graded = 0;
+  for (let i = 0; i < 12000; i++) {
+    S.dayOver = false;
+    M.step(0.25);
+    if (S.grading.some(j => j.team)) graded++;
+    assert.equal(M.submissions().length, 0);
+  }
+  assert.ok(graded > 0, 'the appraiser grades the team stock');
+  assert.ok(S.stats.cardsGraded > 0);
+  assert.deepEqual(
+    M.itemsIn('inv').map(i => i.id),
+    mine,
+  );
+  assert.ok(S.items.every(i => i.grade == null || i.st === 'team' || i.team));
+  assert.equal(M.usedSlots(), slots);
+  // a card at the grading house comes back to the team after loading, even if the submission is lost
+  const t = M.itemsIn('team')[0] || S.items.find(i => i.team);
+  if (t.st === 'team') assert.ok(t.grade != null || A.submitForGrading(t.id, 'bolt'));
+  const g = JSON.parse(M.save());
+  g.grading = [];
+  M.load(g, g.ts);
+  assert.deepEqual(
+    M.itemsIn('inv').map(i => i.id),
+    mine,
+  );
+});

@@ -71,7 +71,7 @@
       dailyDeals: [],
       auctionTimer: 0,
       team: [],
-      rules: { max: 80, minR: 0, minV: 3, ceiling: 25, keepNew: true, gradingMin: 40, house: 'bolt' },
+      rules: { max: 80, minR: 0, minV: 3, ceiling: 25, keepNew: false, gradingMin: 40, house: 'bolt' },
       strategy: '',
       ownRules: null,
       listing: { percent: 100, ask: true },
@@ -203,7 +203,10 @@
     (has('storage') ? 40 : 0) +
     (has('warehouse') ? 100 : 0) +
     (has('logistics') ? 300 : 0);
-  const usedSlots = () => S.items.reduce((a, i) => a + (i.st === 'inv' || i.st === 'listed' || i.st === 'grading'), 0);
+  const usedSlots = () =>
+    S.items.reduce((a, i) => a + (i.st === 'inv' || i.st === 'listed' || (i.st === 'grading' && !i.team)), 0);
+  // Cards the team sent for grading are its own business: you neither see them among yours nor open them
+  const submissions = () => S.grading.filter(j => !j.team);
   const itemsIn = st => S.items.filter(i => i.st === st);
   const sellingFee = () => (0.14 - level().discount / 100) * (has('bot') ? 0.75 : 1);
   const afterFee = p => p * (1 - sellingFee());
@@ -517,9 +520,9 @@
     S.recentSales.unshift({ c: it.c, v: it.v, ed: it.ed, grade: it.grade, p: roundPrice(p), g: +g.toFixed(2) });
     S.recentSales.length = Math.min(S.recentSales.length, 12);
   }
-  function addCard(i, paid) {
+  function addCard(i, paid, st = 'inv') {
     i.paid = paid;
-    i.st = 'inv';
+    i.st = st;
     const k = cardKey(i);
     if (!i.fake && !S.album.includes(k)) {
       S.album.push(k);
@@ -834,22 +837,24 @@
       emit('milestone', { m: tr('New premises: {0}', l.n) });
       return true;
     },
-    submitForGrading(id, house, auto) {
-      const i = S.items.find(x => x.id === id && x.st === 'inv'),
+    submitForGrading(id, house) {
+      const i = S.items.find(x => x.id === id && (x.st === 'inv' || x.st === 'team')),
         c = HOUSES.find(x => x.id === house);
       if (!i || !c || !has(c.membership) || i.grade != null || i.known) return false;
       const p = c.fee + c.shipping;
       if (!pay(p)) return false;
       S.stats.gradingSpend += p;
       i.paid = (i.paid || 0) + p;
+      const team = i.st === 'team';
+      if (team) i.team = 1; // it goes back to the team stock
       i.st = 'grading';
-      S.grading.push({ id: i.id, house, t: 0, t0: c.t * (has('insta') ? 0.5 : 1), auto });
+      S.grading.push({ id: i.id, house, t: 0, t0: c.t * (has('insta') ? 0.5 : 1), team });
       return true;
     },
     cancelSubmission(id) {
       const j = removeById(S.grading, id),
         i = S.items.find(x => x.id === id);
-      if (j && i) i.st = 'inv';
+      if (j && i) backFromGrading(i);
       return !!j;
     },
     reveal(id, silent) {
@@ -859,7 +864,7 @@
       removeById(S.grading, id);
       const c = HOUSES.find(x => x.id === j.house),
         before = marketValue(i);
-      i.st = 'inv';
+      backFromGrading(i);
       S.stats.cardsGraded++;
       let n;
       if (i.fake) {
@@ -897,7 +902,7 @@
       return d;
     },
     revealAll() {
-      const ready = S.grading.filter(j => j.t >= j.t0),
+      const ready = submissions().filter(j => j.t >= j.t0),
         cost = ready.length * revealPrice();
       if (!ready.length || !invest(cost)) return null;
       S.stats.gradingSpend += cost;
@@ -1320,35 +1325,43 @@
     S.trades.unshift({ c: i.c, v: i.v, ed: i.ed, grade: i.grade, m });
     S.trades.length = Math.min(S.trades.length, 14);
   };
+  function backFromGrading(i) {
+    i.st = i.team ? 'team' : 'inv';
+    delete i.team;
+  }
+  const teamRoom = () => 12 * Math.max(1, S.team.filter(x => x.k === 'scout').length);
+  const teamHouse = () => (has(S.rules.house) ? S.rules.house : HOUSES.find(c => has(c.membership))?.id);
+  const worthGrading = i => i.grade == null && !i.known && i.condition >= 66 && marketValue(i) >= S.rules.gradingMin;
   function work(e) {
     const R = RANKS[e.rank],
       hasManager = S.team.some(x => x.k === 'manager'),
       fails = rnd() < R.e * (hasManager ? 0.5 : 1),
       G = S.rules;
     if (e.k === 'scout') {
-      if (itemsIn('team').length >= 12 * Math.max(1, S.team.filter(x => x.k === 'scout').length))
-        return logTask(e, tr('The team stock is full.'));
+      if (itemsIn('team').length >= teamRoom()) return logTask(e, tr('The team stock is full.'));
       let best;
       for (let j = 0; j < 4 + e.rank * 3; j++) {
         const i = card(0.15 + e.rank * 0.15),
           p = roundPrice(marketValue(i) * between(0.45, 1.2));
         if (CR[i.c].r < G.minR || p < G.minV || p > (S.money * G.ceiling) / 100 || p > (marketValue(i) * G.max) / 100)
           continue;
-        if (!best || marketValue(i) - p > best.g) best = { i, p, g: marketValue(i) - p };
+        const g = marketValue(i) - p,
+          isNew = G.keepNew && !inAlbum(i);
+        if (!best || isNew > best.isNew || (isNew === best.isNew && g > best.g)) best = { i, p, g, isNew };
       }
       if (!best) return logTask(e, tr('Nothing that fits your rules.'));
       const { i, p } = best;
       pay(p);
       if (fails) i.fake = 1;
       i.origin = -4;
-      const isNew = !inAlbum(i);
-      addCard(i, p);
-      if (!(G.keepNew && isNew && fits())) i.st = 'team';
+      addCard(i, p, 'team');
       trades(i, 'in');
       logTask(e, tr('Bought {0} for {1}.', name(i), eur(p)));
     } else if (e.k === 'seller') {
-      const l = itemsIn('team').sort((a, b) => value(b) - value(a)),
-        i = l[0];
+      // what the appraiser would grade waits for it, unless the stock is filling up
+      const stock = itemsIn('team'),
+        waits = S.team.some(x => x.k === 'appraiser') && teamHouse() && stock.length < teamRoom() * 0.75,
+        i = stock.filter(x => !(waits && worthGrading(x))).sort((a, b) => value(b) - value(a))[0];
       if (!i) return logTask(e, tr('No stock to sell.'));
       removeById(S.items, i.id);
       if (i.fake && rnd() < 0.5) {
@@ -1377,20 +1390,26 @@
         ]),
       );
     else {
-      const ready = S.grading.find(j => j.t >= j.t0);
+      const ready = S.grading.find(j => j.team && j.t >= j.t0);
       if (ready) {
         const d = A.reveal(ready.id, true);
+        if (!d.n) {
+          // a fake is no use to the team: recycled for its paper
+          const p = value(d.i);
+          removeById(S.items, d.i.id);
+          S.money += p;
+          S.stats.teamProfit += p - d.i.paid;
+        }
         return logTask(
           e,
           d.n ? tr('Opened {0}: grade {1}.', name(d.i), gradeNumber(d.n)) : tr('{0} was fake.', name(d.i)),
           d.valueThen - d.before,
         );
       }
-      const i = itemsIn('inv')
-        .filter(x => x.grade == null && !x.known && x.condition >= 66 && marketValue(x) >= G.gradingMin)
+      const i = itemsIn('team')
+        .filter(worthGrading)
         .sort((a, b) => marketValue(b) - marketValue(a))[0];
-      if (!i || !A.submitForGrading(i.id, has(G.house) ? G.house : HOUSES.find(c => has(c.membership))?.id, true))
-        return logTask(e, tr('Sees nothing worth a capsule.'));
+      if (!i || !A.submitForGrading(i.id, teamHouse())) return logTask(e, tr('Sees nothing worth a capsule.'));
       logTask(e, tr('Sent {0} for grading.', name(i)));
     }
   }
@@ -1512,7 +1531,7 @@
     serveBuyers(dt);
     auctions(dt);
     for (const j of S.grading)
-      if (j.t < j.t0 && (j.t += dt) >= j.t0) emit('gradeReady', { i: S.items.find(x => x.id === j.id), auto: j.auto });
+      if (j.t < j.t0 && (j.t += dt) >= j.t0) emit('gradeReady', { i: S.items.find(x => x.id === j.id), team: j.team });
     const v = teamSpeed();
     for (const e of S.team.slice()) {
       const t0 = taskTime(e);
@@ -1681,7 +1700,7 @@
     const gradingIds = new Set(n.grading.map(j => j.id));
     n.items.forEach(i => {
       if ((i.st === 'grading' && !gradingIds.has(i.id)) || (i.st === 'listed' && !(i.price > 0 && i.t >= 0)))
-        i.st = 'inv';
+        backFromGrading(i);
     });
     n.payments = n.payments.filter(
       p => p && itemOk(p.it) && p.p > 0 && p.t >= 0 && p.t0 > 0 && typeof p.who === 'string',
@@ -1721,6 +1740,7 @@
         ? { k: d.event.k, set: isInt(d.event.set, 0, 5) ? d.event.set : 0, t: Math.min(300, d.event.t) }
         : null;
     n.strategy = STRATEGIES[d.strategy] ? d.strategy : '';
+    if (n.strategy) Object.assign(n.rules, STRATEGIES[n.strategy].rules); // they may have changed since
     n.ownRules = n.strategy ? newState().rules : null;
     if (n.ownRules) merge(n.ownRules, d.ownRules);
     n.listing.percent = clamp(n.listing.percent, 50, 200);
@@ -1837,6 +1857,7 @@
     capacity,
     usedSlots,
     itemsIn,
+    submissions,
     sellingFee,
     afterFee,
     worthParts,

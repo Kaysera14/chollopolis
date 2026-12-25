@@ -62,7 +62,7 @@ while (t < H * 3600) {
       house &&
       inv.find(i => i.grade == null && !i.known && i.condition >= 72 && M.value(i) > (house === 'noble' ? 70 : 28));
   if (c && S.money > 150) A.submitForGrading(c.id, house);
-  const l = S.grading.find(j => j.t >= j.t0);
+  const l = M.submissions().find(j => j.t >= j.t0);
   if (l) A.reveal(l.id);
   const bulk = inv.filter(i => M.value(i) < 4 + S.level ** 2 * 1.5);
   if (bulk.length > 5) A.sellBundle(bulk.map(i => i.id));
