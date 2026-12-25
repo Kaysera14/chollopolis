@@ -574,7 +574,6 @@ test('the inventory assistant needs its upgrade and follows the rules', () => {
   M.step(0.25);
   assert.ok(M.itemsIn('listed').length > 0);
   assert.ok(M.itemsIn('listed').every(i => !kept.has(i.id) && i.price < 6));
-  assert.ok(M.itemsIn('grading').every(i => i.condition >= 64));
   // a card taken down by hand stays down
   const i = M.itemsIn('listed')[0];
   A.cancelListing(i.id);
@@ -606,4 +605,25 @@ test('each notice can be turned off, and the choice is saved', () => {
   delete g.notices; // a game from before the switches keeps them all
   M.load(g, g.ts);
   assert.ok(Object.values(M.S.notices).every(x => x === true));
+});
+test('the assistant grades every card worth it, and none of them ends up on display', () => {
+  for (const money of [1e6, 300]) {
+    const S = start(4);
+    S.money = 1e6;
+    S.upgrades.push('noble', 'autopilot', 'warehouse');
+    for (let k = 0; k < 6; k++) A.pack(k);
+    M.itemsIn('inv').forEach((i, k) => Object.assign(i, { condition: k % 2 ? 90 : 30, fake: 0 }));
+    const due = M.itemsIn('inv').filter(i => M.value(i) >= 50);
+    assert.ok(
+      due.some(i => i.condition < 64),
+      'worn cards count too',
+    );
+    S.money = money;
+    Object.assign(S.auto, { grade: true, gradeMin: 50, house: 'noble', display: true, sell: true, sellMax: 60 });
+    S.autoTimer = 0;
+    M.step(0.25);
+    // with little cash they wait in the inventory instead
+    assert.ok(due.every(i => i.st === (money > 1000 ? 'grading' : 'inv')));
+    assert.ok(M.itemsIn('listed').length > 0);
+  }
 });

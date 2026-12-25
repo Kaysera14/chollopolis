@@ -1412,13 +1412,15 @@
       }
     if (S.auto.reveal) for (const j of submissions().filter(x => x.t >= x.t0)) A.reveal(j.id, true);
     const c = HOUSES.find(x => x.id === house);
-    if (S.auto.grade && has(c.membership))
-      for (const i of free())
-        // one grading never takes more than a quarter of the cash
-        if (i.grade == null && i.condition >= 64 && value(i) >= gradeMin && c.fee + c.shipping <= S.money / 4)
-          A.submitForGrading(i.id, house);
+    const forGrading = i => S.auto.grade && has(c.membership) && i.grade == null && value(i) >= gradeMin;
+    for (const i of free()
+      .filter(forGrading)
+      .sort((a, b) => value(b) - value(a)))
+      // one grading never takes more than a quarter of the cash
+      if (c.fee + c.shipping <= S.money / 4) A.submitForGrading(i.id, house);
+    // the ones still waiting for cash stay put: neither displayed nor sold
     const kept = keptIds(),
-      loose = free().filter(i => !kept.has(i.id));
+      loose = free().filter(i => !kept.has(i.id) && !forGrading(i));
     if (S.auto.display)
       loose
         .filter(i => !(S.auto.sell && value(i) <= sellMax))

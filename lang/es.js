@@ -1392,7 +1392,6 @@
   'List cards worth at most': 'Anunciar los que valgan como mucho',
   'Sell up to this value': 'Vender hasta este valor',
   'Recycle the fakes it finds': 'Reciclar los falsos que encuentre',
-  'It lists at your usual price, {0} of value, and only grades cards in good shape when the fee is under a quarter of your cash.': 'Anuncia a tu precio habitual, el {0} del valor, y solo certifica cromos en buen estado si la tarifa no llega a un cuarto de tu caja.',
   'To grade cards you need an account with a grading house first.': 'Para certificar necesitas antes una cuenta en una casa.',
   'Done': 'Listo',
   'Each scout has room for 12 cards. When it is full they stop buying.': 'Cada ojeador tiene sitio para 12 cromos. Cuando se llena, deja de comprar.',
@@ -1449,4 +1448,5 @@
   'Settings is split into five sections, one at a time.': 'Ajustes está dividido en cinco apartados, y se ve uno cada vez.',
   'The inventory remembers its filter and order when you reload.': 'El inventario recuerda el filtro y el orden al recargar.',
   'On phones, the Settings button no longer drops to a second line when you have a lot of cash.': 'En móvil, el botón de Ajustes ya no salta de línea cuando tienes mucho dinero.',
+  'It lists at your usual price, {0} of value. It grades when the fee is under a quarter of your cash; until then those cards wait in your inventory.': 'Anuncia a tu precio habitual, el {0} del valor. Certifica cuando la tarifa no llega a un cuarto de tu caja; hasta entonces, esos cromos esperan en el inventario.',
 };
