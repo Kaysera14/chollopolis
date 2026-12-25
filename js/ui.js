@@ -73,9 +73,42 @@
         v.delete(k);
       }
   }
+  // While the pointer is over a list, its cards keep their place: what leaves holds its gap and what arrives goes last.
+  // Otherwise a sale would slide another card under the click.
+  const steady = { list: '', until: 0, key: '', order: [] };
+  function holdList(e) {
+    const id = e.target.closest?.('#il, #feed')?.id || '';
+    if (id !== steady.list) Object.assign(steady, { list: id, key: '', order: [] });
+    // a finger does not hover, and a mouse left there should not freeze the list forever
+    steady.until = id ? Date.now() + (e.pointerType === 'mouse' ? 8000 : 2500) : 0;
+  }
+  for (const t of ['pointermove', 'pointerdown']) document.addEventListener(t, holdList, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => (steady.until = 0));
+  function keepPlaces(id, list, key, stillHere) {
+    if (steady.list !== id) return list;
+    if (steady.until > Date.now() && steady.key === key) {
+      const now = new Set(list),
+        known = new Set(steady.order.map(x => x.id)),
+        places = $(id)._m,
+        order = steady.order.map(x =>
+          x.gone || now.has(x) || stillHere(x)
+            ? x
+            : {
+                id: x.id,
+                gone: M.name(x.it || x.its?.[0] || x),
+                height: places?.get(String(x.id))?.getBoundingClientRect().height || 0,
+              },
+        );
+      if (order.some(x => !x.gone)) return (steady.order = [...order, ...list.filter(x => !known.has(x.id))]);
+    }
+    steady.key = key;
+    return (steady.order = list);
+  }
+  const goneHtml = (x, t) => `<div class="goneCard" style="min-height:${x.height}px"><span>${t}</span></div>`;
+
   // Actions that change the game. The pause blocks all of them.
   const BLOCKED = new Set(
-    'buy buyFromDialog deal makeOffer viewListing sell price postListing all listAllNow unlist withdraw bundleMode sel selectBulk sellSelection sellBulk showcase putOnDisplay displayBest takeOffDisplay premises sendToGrade cancelGrading reveal revealAll crack restoreCard stopNeedle bidOn buyOut jump ceiling hire train rescue dismiss dismissNow pack claim claimAll buyUpgrade level franchise franchiseNow rotateNow'.split(
+    'buy buyFromDialog deal makeOffer viewListing sell price postListing all listAllNow unlist withdraw bundleMode sel selectBulk sellSelection sellBulk showcase putOnDisplay displayBest takeOffDisplay premises sendToGrade sendToGradeNow cancelGrading reveal revealAll crack restoreCard stopNeedle bidOn buyOut jump ceiling hire train rescue dismiss dismissNow pack claim claimAll buyUpgrade level franchise franchiseNow rotateNow'.split(
       ' ',
     ),
   );
@@ -418,7 +451,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         [
           [tr('Cash'), E(s.money)],
           [tr('In cards'), E(inv)],
-          [tr('In the wallet'), E(s.wallet)],
+          [tr('Wallet, after the fee'), E(M.afterFee(s.wallet))],
           [tr('Profit'), sg(s.stats.profit)],
         ]
           .map(([a, b]) => `<div class="kpi"><small>${a}</small><b>${b}</b></div>`)
@@ -426,7 +459,19 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
           `<button class="kpi" data-action="repInfo"><small>${tr('Reputation')}</small><b>${M.num(Math.floor(s.rep))}</b><small class="link">${tr('How it works')}</small></button>`,
       );
       put($('pt'), rangeTabs());
-      put($('pg1'), E(M.netWorth()));
+      const parts = M.worthParts();
+      put(
+        $('pg1'),
+        `${E(M.netWorth())}<small class="worthParts">${[
+          [tr('Cash'), parts.cash],
+          [tr('In cards'), parts.cards],
+          [tr('Wallet'), parts.wallet],
+          [tr('Bids and payments due'), parts.pending],
+        ]
+          .filter(x => x[1] > 0)
+          .map(([t, x]) => `<span>${t} ${E(x)}</span>`)
+          .join(' + ')}</small>`,
+      );
       put($('gr1'), lineChart(s.worthHistory.slice(-F.chart)));
       put(
         $('pc'),
@@ -602,16 +647,31 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       $('rf').disabled = !manual || s.cooldown > 0;
       syncList(
         $('feed'),
-        l,
+        keepPlaces(
+          'feed',
+          l,
+          [F.mk, F.type, F.sortBy, F.q, F.maxPrice, F.minRarity, F.onlyMissing].join(),
+          () => false,
+        ),
         a => a.id,
-        listingHtml,
-        a => 'listing' + (a.bargain ? ' bargain' : ''),
+        a => (a.gone ? goneHtml(a, tr('No longer on sale')) : listingHtml(a)),
+        a => 'listing' + (a.gone ? ' gone' : a.bargain ? ' bargain' : ''),
       );
       put(
         $('fv'),
         l.length
           ? ''
-          : `<div class="empty panel">${tr('Nothing with those filters. Change them or come back after the market rotates.')}</div>`,
+          : `<div class="empty panel">${
+              F.mk >= 0 && !n(F.mk)
+                ? t > 0
+                  ? tr(
+                      '{0} has nothing right now. New stock in {1}, once you leave the market.',
+                      D.MARKETS[F.mk].n,
+                      clock(t),
+                    )
+                  : tr('{0} has nothing right now. New stock arrives when you leave the market.', D.MARKETS[F.mk].n)
+                : tr('Nothing with those filters. Change them or come back after the market rotates.')
+            }</div>`,
       );
     },
   };
@@ -761,15 +821,33 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         i.st !== 'team' &&
         (k === 'showcase'
           ? i.st === 'showcase'
-          : i.st !== 'showcase' &&
-            (i.st === 'inv' || !S().onlyFree) &&
-            (k === 'all' || (i.grade == null) === (k === 'rawCard'))),
+          : i.st !== 'showcase' && (i.st === 'inv' || !S().onlyFree) && ofKind(i, k)),
     );
+  const ofKind = (i, k) => k === 'all' || (i.grade == null) === (k === 'rawCard');
+  // What “Only available” is keeping out of sight, so an empty list never looks like lost cards
+  function hiddenHtml() {
+    if (!S().onlyFree || F.inv === 'showcase') return '';
+    const l = S().items.filter(i => ['listed', 'grading', 'shop'].includes(i.st) && ofKind(i, F.inv)),
+      n = st => l.filter(i => i.st === st).length,
+      where = [
+        [n('listed'), tr('for sale')],
+        [n('grading'), tr('being graded')],
+        [n('shop'), tr('in the shop window')],
+      ]
+        .filter(x => x[0])
+        .map(x => x.join(' '))
+        .join(', ');
+    return l.length
+      ? `<div class="panel split hiddenCards"><span>${tr(l.length === 1 ? '{0} card is hidden: {1}.' : '{0} cards are hidden: {1}.', l.length, where)}</span>${button('showBusy', 0, tr(l.length === 1 ? 'Show it' : 'Show them'), { k: 'ch' })}</div>`
+      : '';
+  }
+  // What you would make by selling at value, once the fee is paid
+  const margin = i => M.afterFee(M.value(i)) - (i.paid || 0);
   function inventoryList() {
     const k = {
         recent: i => i.id,
         value: M.value,
-        margin: i => M.value(i) - (i.paid || 0),
+        margin,
         rarity: i => D.CR[i.c].r * 1e9 + M.value(i),
         conditionOf: i => i.condition,
       }[F.invSort],
@@ -815,11 +893,11 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   }
   const itemHtml = i => {
     const v = M.value(i),
-      g = v - (i.paid || 0),
+      g = margin(i),
       isFree = i.st === 'inv',
       L = M.has('magnifier'),
       percent = S().listing.percent;
-    return `<div class="cardRow">${zoomable(i)}<div class="grow"><h3>${M.name(i)}</h3><small><b>${rarity(i)}</b>, ${i.grade != null ? M.gradeText(i) : conditionOf(i)}<br>${originText(i)}</small>${i.misprint ? `<span class="chipTag" title="${D.MISPRINTS[i.misprint].d}">${D.MISPRINTS[i.misprint].n}</span>` : ''}</div></div>${isFree && !F.bundle && i.grade == null && !i.known && S().level >= 2 ? houseButtons(i) : ''}<div class="dataRow">${dd(tr('Paid'), E(i.paid || 0))}${dd(tr('Value'), E(v))}${dd(tr('Margin'), sg(g), g >= 0 ? 'good' : 'bad')}${dd(tr('Market'), changeHtml(i.c))}${dd(tr('Centring'), L ? centring(i) : '?')}${dd(tr('Lean'), L ? M.lean(i) : '?')}</div>${
+    return `<div class="cardRow">${zoomable(i)}<div class="grow"><h3>${M.name(i)}</h3><small><b>${rarity(i)}</b>, ${i.grade != null ? M.gradeText(i) : conditionOf(i)}<br>${originText(i)}</small>${i.misprint ? `<span class="chipTag" title="${D.MISPRINTS[i.misprint].d}">${D.MISPRINTS[i.misprint].n}</span>` : ''}</div></div>${isFree && !F.bundle && i.grade == null && !i.known && S().level >= 2 ? houseButtons(i) : ''}<div class="dataRow">${dd(tr('Paid'), E(i.paid || 0))}${dd(tr('Value'), E(v))}${dd(`<span title="${tr('Selling at value, after the {0} fee', pct(M.sellingFee()))}">${tr('Margin')}</span>`, sg(g), g >= 0 ? 'good' : 'bad')}${dd(tr('Market'), changeHtml(i.c))}${dd(tr('Centring'), L ? centring(i) : '?')}${dd(tr('Lean'), L ? M.lean(i) : '?')}</div>${
       F.bundle
         ? isFree
           ? `<button class="pickCard" data-live data-action="sel" data-id="${i.id}" aria-pressed="${F.sel.has(i.id)}"><span class="tick">${icon('check')}</span>${F.sel.has(i.id) ? tr('In the bundle') : tr('Add to bundle')}</button>`
@@ -851,27 +929,31 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       const sel = s.items.filter(i => F.sel.has(i.id) && i.st === 'inv'),
         total = sel.reduce((a, i) => a + M.value(i), 0) * 0.72,
         bulk = M.itemsIn('inv').filter(i => M.value(i) < bulkThreshold()),
-        left = 3 - sel.length;
+        left = 3 - sel.length,
+        free = listable().length;
       put(
         $('ia'),
         F.bundle
           ? `${button('sellSelection', 0, left > 0 ? tr(left === 1 ? 'Pick {0} more' : 'Pick {0} more##plural', left) : tr('Sell {0} for {1}', sel.length, E(total)), { k: 'ch primary', no: left > 0 })}${button('selectBulk', 0, tr('Pick the cheap ones ({0})', bulk.length), { k: 'ch' })}${button('bundleMode', 0, tr('Cancel'), { k: 'ch' })}<small>${tr('At least 3 cards. Sells instantly at 72% of value, no fee.')}</small>`
-          : `${button('all', 0, s.listing.ask ? tr('List everything') : tr('List everything at {0}', pct(percent / 100)), { k: 'ch' })}${s.listing.ask ? '' : button('all', 'ask', tr('Change'), { k: 'ch quiet' })}${button('bundleMode', 0, tr('Sell as bundle'), { k: 'ch' })}`,
+          : `${button('all', 0, s.listing.ask ? tr('List everything') : tr('List everything at {0}', pct(percent / 100)), { k: 'ch', no: !free })}${s.listing.ask ? '' : button('all', 'ask', tr('Change'), { k: 'ch quiet' })}${button('bundleMode', 0, tr('Sell as bundle'), { k: 'ch', no: !M.itemsIn('inv').length })}`,
       );
       syncList(
         $('il'),
-        l.slice(0, 120),
+        keepPlaces('il', l.slice(0, 120), [F.inv, F.invSort, F.q, s.onlyFree, F.bundle].join(), i =>
+          s.items.includes(i),
+        ),
         i => i.id,
-        itemHtml,
-        i => 'it' + (F.sel.has(i.id) && F.bundle ? ' sel' : ''),
+        i => (i.gone ? goneHtml(i, tr('{0} is gone', i.gone)) : itemHtml(i)),
+        i => 'it' + (i.gone ? ' gone' : F.sel.has(i.id) && F.bundle ? ' sel' : ''),
       );
       put(
         $('iv'),
-        l.length > 120
-          ? `<p class="empty">${tr('And {0} more cards. Use the filters.', l.length - 120)}</p>`
-          : l.length
-            ? ''
-            : `<div class="panel empty">${s.items.length && s.onlyFree ? tr('No available cards here. Untick “Only available” to see the rest.') : tr("Nothing here. The market is full of people who don't know what they have.")}</div>`,
+        hiddenHtml() +
+          (l.length > 120
+            ? `<p class="empty">${tr('And {0} more cards. Use the filters.', l.length - 120)}</p>`
+            : l.length
+              ? ''
+              : `<div class="panel empty">${hiddenHtml() ? tr('No free cards right now.') : tr("Nothing here. The market is full of people who don't know what they have.")}</div>`),
       );
     },
   };
@@ -1809,6 +1891,10 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     reportOpen = true;
     $('toasts').replaceChildren(); // the summary already says it
     const grew = r.endWorth - r.startWorth,
+      invested = r.invested || 0,
+      prizes = r.prizes || 0,
+      // the rest is stock: bargains bought below value and prices that moved
+      stock = grew - r.profit + invested - prizes,
       rep = Object.values(r.rep).reduce((a, x) => a + x, 0),
       waiting = Object.keys(WAITING)
         .map(v => [v, todo(v)])
@@ -1818,24 +1904,24 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       line = (t, v, k = '') => `<div class="li"><span>${t}</span><b class="${k}">${v}</b></div>`,
       verdict = !r.sales
         ? tr('A quiet day')
-        : grew < 0
+        : r.profit < 0
           ? tr('A rough day')
-          : r.startWorth && grew / r.startWorth > 0.25
+          : r.startWorth && r.profit / r.startWorth > 0.25
             ? tr('A great day')
             : tr('A good day');
     openDialog(
-      `<div class="dl dayReport"><header><small>${r.days > 1 ? tr('Days {0} to {1}', r.from, r.to) : tr('End of day {0}', r.to)}</small><h2>${verdict}</h2><div class="dayResult ${grew < 0 ? 'bad' : 'good'}">${sg(grew)}</div><small>${tr('Your net worth is now {0}', E(r.endWorth))}</small></header>${
+      `<div class="dl dayReport"><header><small>${r.days > 1 ? tr('Days {0} to {1}', r.from, r.to) : tr('End of day {0}', r.to)}</small><h2>${verdict}</h2><div class="dayResult ${r.profit < 0 ? 'bad' : 'good'}">${sg(r.profit)}</div><small>${tr('Profit from your sales')}</small></header>${
         r.best && r.best.g > 0
           ? `<div class="bestSale">${card(r.best)}<div><small>${tr('Sale of the day')}</small><h3>${M.name(r.best)}</h3><p class="soft">${tr('Sold for {0}, {1} more than you paid', E(r.best.p), E(r.best.g))}</p></div></div>`
           : ''
-      }<div class="dayFacts">${fact(tr('Sold'), tr(r.sales === 1 ? '{0} card' : '{0} cards', M.num(r.sales)))}${fact(tr('Profit'), sg(r.profit), r.profit < 0 ? 'bad' : '')}${fact(tr('Reputation'), signed(rep), rep < 0 ? 'bad' : '')}</div>${
+      }<div class="dayFacts">${fact(tr('Sold'), tr(r.sales === 1 ? '{0} card' : '{0} cards', M.num(r.sales)))}${fact(tr('Net worth'), E(r.endWorth))}${fact(tr('Reputation'), signed(rep), rep < 0 ? 'bad' : '')}</div>${
         waiting.length
           ? `<div class="dayNext"><h3>${tr('Before you carry on')}</h3>${waiting.map(([v, n]) => `<button data-action="dayGo" data-id="${v}"><span>${WAITING[v](n)}</span>${icon('go')}</button>`).join('')}</div>`
           : ''
-      }<details><summary>${tr('The day in detail')}</summary>${line(tr('Spent'), E(r.spent))}${s.team.length ? line(tr('Earned by the team'), sg(r.teamProfit), r.teamProfit < 0 ? 'bad' : '') : ''}<h4>${tr('Where your reputation comes from')}</h4>${repList(r.rep) || `<p class="soft">${tr('No changes today')}</p>`}</details>${button('close', 0, tr('Start day {0}', s.day), { k: 'brand g' })}</div>`,
+      }<details><summary>${tr('The day in detail')}</summary><h4>${tr('Why your net worth changed')}</h4>${line(tr('Profit from your sales'), sg(r.profit), r.profit < 0 ? 'bad' : '')}${prizes ? line(tr('Achievement prizes'), sg(prizes)) : ''}${invested ? line(tr('Invested in the business'), sg(-invested)) : ''}${line(tr('Change in value of your cards'), sg(stock), stock < 0 ? 'bad' : '')}${line(`<b>${tr('Total')}</b>`, sg(grew), grew < 0 ? 'bad' : '')}<h4>${tr('Movement')}</h4>${line(tr('Spent'), E(r.spent))}${s.team.length ? line(tr('Earned by the team'), sg(r.teamProfit), r.teamProfit < 0 ? 'bad' : '') : ''}<h4>${tr('Where your reputation comes from')}</h4>${repList(r.rep) || `<p class="soft">${tr('No changes today')}</p>`}</details>${button('close', 0, tr('Start day {0}', s.day), { k: 'brand g' })}</div>`,
       440,
     );
-    playSound(grew < 0 ? [392, 330] : [392, 523, 659]);
+    playSound(r.profit < 0 ? [392, 330] : [392, 523, 659]);
   }
 
   function showChangelog() {
@@ -1874,16 +1960,19 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   });
   // Until every card is face up, nothing on screen or in the notices says what is inside
   let hiddenPulls = false,
+    pullNames = [], // read aloud once each card is face up
     albumNews = [];
   function showPulls(title, sub, l, p, k, newCards, auto) {
+    pullNames = l.map(i => `${M.name(i)}, ${rarity(i)}, ${E(M.marketValue(i))}`);
     const v = l.reduce((a, i) => a + M.marketValue(i), 0),
+      net = M.afterFee(v) - p,
       best = l.reduce((a, b) => (M.marketValue(b) > M.marketValue(a) ? b : a)),
       bulk = l.filter(i => M.marketValue(i) < bulkThreshold()).map(i => i.id);
     openDialog(
       `<div class="dl"><div class="row spread"><div><small>${sub}</small><h2>${title}</h2></div><div class="row">${[
         [tr('Paid'), E(p), ''],
         [tr('Worth'), E(v), 'good'],
-        [tr('Net'), sg(v - p), v >= p ? 'good' : 'bad'],
+        [tr('Net, after the fee'), sg(net), net >= 0 ? 'good' : 'bad'],
       ]
         .map(
           x =>
@@ -1892,7 +1981,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         .join('')}</div></div><div class="pulls ${k}">${l
         .map(
           i =>
-            `<button class="vol ${D.CR[i.c].r >= 3 || i.v >= 3 ? 'top' : ''}" data-action="flip" aria-label="${tr('Flip card')}"><span class="flip">${card(i)}<span class="cardBack"><b>Ch</b></span></span><span class="caption">${D.CR[i.c].n}<br><b class="good">${E(M.marketValue(i))}</b>${newCards.includes(i.id) ? `<br><b class="mark">${tr('New')}</b>` : ''}</span></button>`,
+            `<button class="vol ${D.CR[i.c].r >= 3 || i.v >= 3 ? 'top' : ''}" data-action="flip" aria-label="${tr('Flip card')}"><span class="flip" aria-hidden="true">${card(i)}<span class="cardBack"><b>Ch</b></span></span><span class="caption" aria-hidden="true">${D.CR[i.c].n}<br><b class="good">${E(M.marketValue(i))}</b>${newCards.includes(i.id) ? `<br><b class="mark">${tr('New')}</b>` : ''}</span></button>`,
         )
         .join(
           '',
@@ -1905,15 +1994,16 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   // Several grades at once, face down and turning over one by one. The best ones come last.
   let revealing = false;
   function showGrades(l, cost) {
-    const g = l.reduce((a, d) => a + d.valueThen - (d.i.paid || 0), -cost),
+    pullNames = l.map(d => `${M.name(d.i)}, ${d.n ? tr('Grade {0}', sealText(d.i)) : tr('Fake')}, ${E(d.valueThen)}`);
+    const g = l.reduce((a, d) => a + M.afterFee(d.valueThen) - (d.i.paid || 0), -cost),
       best = l.at(-1),
       step = Math.min(220, 4000 / l.length);
     hiddenPulls = true;
     openDialog(
-      `<div class="dl"><div class="row spread"><h2>${tr('{0} grades', l.length)}</h2><b class="afterFlip ${g >= 0 ? 'good' : 'bad'}">${tr('Potential balance: {0}', sg(g))}</b></div><div class="pulls">${l
+      `<div class="dl"><div class="row spread"><h2>${tr('{0} grades', l.length)}</h2><b class="afterFlip ${g >= 0 ? 'good' : 'bad'}">${tr('Potential balance, after the fee: {0}', sg(g))}</b></div><div class="pulls">${l
         .map(
           d =>
-            `<button class="vol ${d.n >= 9.5 ? 'top' : ''}" data-action="flip" aria-label="${tr('Flip card')}"><span class="flip">${d.n ? card(d.i) : rawCard(d.i)}<span class="cardBack">${logo(d.house.id)}</span></span><span class="caption"><b class="${d.n >= 9 ? 'mark' : d.n ? '' : 'bad'}">${d.n ? tr('Grade {0}', sealText(d.i)) : tr('Fake')}</b><br>${E(d.valueThen)}${d.i.misprint ? `<br><b class="mark">${D.MISPRINTS[d.i.misprint].n}</b>` : ''}</span></button>`,
+            `<button class="vol ${d.n >= 9.5 ? 'top' : ''}" data-action="flip" aria-label="${tr('Flip card')}"><span class="flip" aria-hidden="true">${d.n ? card(d.i) : rawCard(d.i)}<span class="cardBack">${logo(d.house.id)}</span></span><span class="caption" aria-hidden="true"><b class="${d.n >= 9 ? 'mark' : d.n ? '' : 'bad'}">${d.n ? tr('Grade {0}', sealText(d.i)) : tr('Fake')}</b><br>${E(d.valueThen)}${d.i.misprint ? `<br><b class="mark">${D.MISPRINTS[d.i.misprint].n}</b>` : ''}</span></button>`,
         )
         .join(
           '',
@@ -1932,6 +2022,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   function flip(b) {
     if (!b.isConnected || b.classList.contains('flipped')) return;
     b.classList.add('flipped');
+    b.setAttribute('aria-label', pullNames[[...b.parentNode.children].indexOf(b)]);
     playSound(b.classList.contains('top') ? [660, 830, 1050] : [380]);
     if (!$('dlg').querySelector('.vol:not(.flipped)')) endPulls();
   }
@@ -1949,9 +2040,9 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   }
   function showGrade(d) {
     const { i, n, house } = d,
-      g = d.valueThen - (i.paid || 0);
+      g = M.afterFee(d.valueThen) - (i.paid || 0);
     openDialog(
-      `<div class="dl revealView"><small class="row">${logo(house.id)}${tr('Result from {0} Grading', house.n)}</small><h2>${M.name(i)}</h2><div id="rc">${rawCard(i)}</div><div class="bigGrade" id="rn">?</div><div id="rx" style="width:100%;visibility:hidden"><p class="soft" style="margin-bottom:9px">${n ? D.GRADE_TEXT[n] + (i.misprint ? `</p><p class="box misprintNote"><b>${tr('Printing error: {0}', D.MISPRINTS[i.misprint].n)}</b><br>${D.MISPRINTS[i.misprint].d} ${tr('Collectors pay for this.')}` : '') : tr("They couldn't authenticate it. It's a fake.")}</p><div class="dataGrid">${dd(tr('Spent so far'), E(i.paid || 0))}${dd(tr('Worth now'), E(d.valueThen))}</div><div class="potential gap ${g >= 0 ? 'good' : 'bad'}">${tr('Potential {0}: {1}', g >= 0 ? tr('profit##poss') : tr('loss##poss'), sg(g))}</div></div>${button('close', 0, tr('Continue'), { k: 'primary g' })}</div>`,
+      `<div class="dl revealView"><small class="row">${logo(house.id)}${tr('Result from {0} Grading', house.n)}</small><h2>${M.name(i)}</h2><div id="rc">${rawCard(i)}</div><div class="bigGrade" id="rn">?</div><div id="rx" style="width:100%;visibility:hidden"><p class="soft" style="margin-bottom:9px">${n ? D.GRADE_TEXT[n] + (i.misprint ? `</p><p class="box misprintNote"><b>${tr('Printing error: {0}', D.MISPRINTS[i.misprint].n)}</b><br>${D.MISPRINTS[i.misprint].d} ${tr('Collectors pay for this.')}` : '') : tr("They couldn't authenticate it. It's a fake.")}</p><div class="dataGrid">${dd(tr('Spent so far'), E(i.paid || 0))}${dd(tr('Worth now'), E(d.valueThen))}</div><div class="potential gap ${g >= 0 ? 'good' : 'bad'}">${tr('Potential {0}, after the fee: {1}', g >= 0 ? tr('profit##poss') : tr('loss##poss'), sg(g))}</div></div>${button('close', 0, tr('Continue'), { k: 'primary g' })}</div>`,
       370,
     );
     let k = 0;
@@ -1979,16 +2070,16 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     const n = d.i && M.name(d.i);
     if (t === 'notice') toast(d.m);
     else if (t === 'purchase') playSound([330, 440]);
+    else if (t === 'marketOpened') toast(tr('{0} opens its doors to you.', d.m.n));
     else if (t === 'newInAlbum') {
       albumNotice(d.i);
     } else if (t === 'blocked') blockedByPause();
     else if (t === 'lotOpened') {
       hiddenPulls = true;
-      const a = d.a,
-        L = D.LOT_TYPES[a.type];
+      const a = d.a;
       setTimeout(() =>
         showPulls(
-          L.n,
+          a.title,
           tr('Opening, {0}', D.MARKETS[a.k].n),
           a.its,
           d.p,
@@ -2316,8 +2407,24 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     takeOffDisplay: k => A.takeOffDisplay(+k),
     premises: () => A.upgradePremises(),
     sendToGrade: (k, b) => {
+      const i = S().items.find(x => x.id === +k),
+        h = D.HOUSES.find(c => c.id === b.dataset.extra),
+        cost = h.fee + h.shipping;
+      if (!i) return;
+      if (cost < M.value(i)) return X.sendToGradeNow(k, b);
+      openDialog(
+        `<div class="dl"><div class="cardRow">${card(i)}<div class="grow"><small>${tr('Grade at {0} for {1}', h.n, E(cost))}</small><h2>${M.name(i)}</h2><p class="soft">${tr('Grading it costs {0} and the card is worth {1}. Unless the grade is excellent, you lose money.', E(cost), E(M.value(i)))}</p></div></div><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('sendToGradeNow', i.id, tr('Send it anyway'), { k: 'primary g', c: cost, x: h.id })}</div></div>`,
+        440,
+      );
+    },
+    sendToGradeNow: (k, b) => {
+      closeDialog();
       if (A.submitForGrading(+k, b.dataset.extra))
         toast(tr('Card sent to {0}.', D.HOUSES.find(c => c.id === b.dataset.extra).n));
+    },
+    showBusy: () => {
+      S().onlyFree = false;
+      syncFilters();
     },
     cancelGrading: k => A.cancelSubmission(+k),
     reveal: k => A.reveal(+k),
@@ -2423,6 +2530,12 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       save();
     },
   };
+  // A refresh between pressing and releasing would replace the button and lose the click, so it waits
+  let pressedAt = 0;
+  const release = () => setTimeout(() => (pressedAt = 0), 60);
+  document.addEventListener('pointerdown', () => (pressedAt = Date.now()), true);
+  document.addEventListener('pointerup', release, true);
+  document.addEventListener('pointercancel', release, true);
   document.addEventListener('click', e => {
     if (!ctx)
       try {
@@ -2564,7 +2677,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         dt = (now - previous) / 1000;
       previous = now;
       showAwayReport(M.advance(dt));
-      if (!document.hidden) render();
+      if (!document.hidden && now - pressedAt > 3000) render();
       if (++k % 40 === 0) save();
     }, 250);
     addEventListener('pagehide', save);

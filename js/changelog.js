@@ -5,6 +5,34 @@
   const { tr } = window.I18n;
   window.CHANGELOG = [
     {
+      v: '1.2.2',
+      date: '2026-12-25',
+      title: tr('Clear accounts'),
+      groups: [
+        [
+          tr('Fixed'),
+          [
+            tr('Buttons no longer ignore a click when something sells at that very moment.'),
+            tr('Lists keep still under the pointer, so you never act on the wrong card.'),
+            tr('The bid ceiling at the Magpie only appears once you own the upgrade.'),
+            tr('A market that opens has listings from the first moment.'),
+            tr('Lots open under the name they were sold with.'),
+            tr('Screen readers say each card once it is face up.'),
+          ],
+        ],
+        [
+          tr('Improved'),
+          [
+            tr('Your net worth shows what it is made of, and the end of day why it changed.'),
+            tr('Margins and net results already take off the selling fee.'),
+            tr('The inventory says which cards are hidden and where they are.'),
+            tr('Filling the shop window tells you when there is nothing to put in it.'),
+            tr('Grading asks first when it costs more than the card is worth.'),
+          ],
+        ],
+      ],
+    },
+    {
       v: '1.2.1',
       date: '2026-12-25',
       title: tr('Settings, tidied up'),

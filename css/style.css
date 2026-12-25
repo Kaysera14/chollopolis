@@ -2248,6 +2248,38 @@ main {
 }
 
 /* Inventory cards share one height, whatever they are doing */
+/* What is hidden stays hidden, whatever display its class sets */
+[hidden] {
+  display: none !important;
+}
+/* The gap a card leaves while the pointer is over the list */
+.goneCard {
+  margin: -1px; /* the measured height includes the border */
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 16px;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 20px;
+}
+.it.gone,
+.listing.gone {
+  padding: 0;
+  background: none;
+  border-style: dashed;
+}
+.hiddenCards {
+  margin: 16px 0;
+}
+.worthParts {
+  display: block;
+  margin-top: 4px;
+  line-height: 20px;
+}
+.worthParts span {
+  white-space: nowrap;
+}
 .sameHeight {
   grid-auto-rows: 1fr;
 }

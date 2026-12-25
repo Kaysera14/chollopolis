@@ -135,6 +135,8 @@
         worstSale: 0,
         earned: 0,
         spent: 0,
+        invested: 0,
+        prizes: 0,
         feesPaid: 0,
         profit: 0,
         gradingSpend: 0,
@@ -204,12 +206,17 @@
   const usedSlots = () => S.items.reduce((a, i) => a + (i.st === 'inv' || i.st === 'listed' || i.st === 'grading'), 0);
   const itemsIn = st => S.items.filter(i => i.st === st);
   const sellingFee = () => (0.14 - level().discount / 100) * (has('bot') ? 0.75 : 1);
-  const netWorth = () =>
-    S.money +
-    S.wallet * (1 - sellingFee()) +
-    S.items.reduce((a, i) => a + value(i), 0) +
-    S.lots.reduce((a, l) => a + (l.leader === 'you' ? l.price : 0), 0) +
-    S.payments.reduce((a, p) => a + value(p.it), 0);
+  const afterFee = p => p * (1 - sellingFee());
+  // Everything that counts as net worth. The kiosk shows these same parts, so they always add up.
+  const worthParts = () => ({
+    cash: S.money,
+    cards: S.items.reduce((a, i) => a + value(i), 0),
+    wallet: afterFee(S.wallet),
+    pending:
+      S.lots.reduce((a, l) => a + (l.leader === 'you' ? l.price : 0), 0) +
+      S.payments.reduce((a, p) => a + value(p.it), 0),
+  });
+  const netWorth = () => Object.values(worthParts()).reduce((a, x) => a + x, 0);
   const feedCapacity = () => 12 + level().feed,
     manualRotation = () => [...UPGRADES].reverse().find(m => m.rotate && has(m.id)),
     cooldownLength = () => manualRotation()?.rotate ?? 0;
@@ -223,11 +230,24 @@
     S.rep = Math.max(0, S.rep + x);
     const t = today().rep;
     t[reason] = (t[reason] || 0) + S.rep - before;
+    if (!inTutorial())
+      MARKETS.forEach((m, k) => {
+        if (before < m.rep && S.rep >= m.rep) openMarket(k);
+      });
+  }
+  // A market that has just opened gets its first listings at once instead of waiting for the next rotation
+  function openMarket(k) {
+    if (S.listings.some(a => a.k === k)) return;
+    S.listings.unshift(makeListing(k), makeListing(k));
+    // while you are looking, nothing is taken away
+    if (!viewing) S.listings.length = Math.min(S.listings.length, feedCapacity());
+    flagBargains();
+    emit('marketOpened', { m: MARKETS[k] });
   }
   const newDay = () => ({ rep: {}, start: dayStart(), best: null });
   const dayStart = () => {
-    const { sales, profit, spent, teamProfit, purchases } = S.stats;
-    return { sales, profit, spent, teamProfit, purchases, netWorth: netWorth() };
+    const { sales, profit, spent, teamProfit, purchases, invested, prizes } = S.stats;
+    return { sales, profit, spent, teamProfit, purchases, invested, prizes, netWorth: netWorth() };
   };
   const today = () => (S.today ||= newDay());
   const isMarketOpen = k => S.rep >= MARKETS[k].rep;
@@ -469,6 +489,12 @@
     S.stats.spent += c;
     return true;
   };
+  // Money put into the business itself: it leaves your net worth for good
+  const invest = c => {
+    if (!pay(c)) return false;
+    S.stats.invested += c;
+    return true;
+  };
   function recordSale(it, p) {
     // p is what you receive after fees
     const g = p - (it.paid || 0);
@@ -587,6 +613,7 @@
       const p = completed && !S.tutorialDone ? 50 : 0;
       if (completed) S.tutorialDone = true;
       S.money += p;
+      S.stats.prizes += p;
       if (savedMarket?.owner === S) {
         S.listings = savedMarket.listings;
         S.rotation = savedMarket.rotation;
@@ -734,10 +761,24 @@
       return true;
     },
     displayTheBest() {
-      for (const i of itemsIn('inv')
-        .filter(i => !(i.fake && i.known))
-        .sort((a, b) => value(b) - value(a)))
-        if (!A.putOnDisplay(i.id)) break;
+      const free = itemsIn('inv').filter(i => !(i.fake && i.known)),
+        room = PREMISES[S.premises].h - itemsIn('shop').length;
+      if (room <= 0) {
+        notice(tr('The shop window is already full.'));
+        return 0;
+      }
+      if (!free.length) {
+        notice(
+          itemsIn('listed').length
+            ? tr('No free cards: they are listed for sale. Take some down first.')
+            : tr('No free cards to put in the window.'),
+        );
+        return 0;
+      }
+      return free
+        .sort((a, b) => value(b) - value(a))
+        .slice(0, room)
+        .filter(i => A.putOnDisplay(i.id)).length;
     },
     takeOffDisplay(id) {
       if (!fits()) {
@@ -750,7 +791,7 @@
     },
     upgradePremises() {
       const l = PREMISES[S.premises + 1];
-      if (!l || !pay(l.c)) return false;
+      if (!l || !invest(l.c)) return false;
       S.premises++;
       emit('milestone', { m: tr('New premises: {0}', l.n) });
       return true;
@@ -820,7 +861,7 @@
     revealAll() {
       const ready = S.grading.filter(j => j.t >= j.t0),
         cost = ready.length * revealPrice();
-      if (!ready.length || !pay(cost)) return null;
+      if (!ready.length || !invest(cost)) return null;
       S.stats.gradingSpend += cost;
       return { cost, grades: ready.map(j => A.reveal(j.id, true)) };
     },
@@ -926,7 +967,7 @@
     },
     hire(k) {
       const e = ROLES[k];
-      if (!e || S.team.length >= level().team || !pay(hireCost(k))) return false;
+      if (!e || S.team.length >= level().team || !invest(hireCost(k))) return false;
       const takenNames = S.team.map(x => x.n);
       S.team.push({
         id: S.nextId++,
@@ -946,7 +987,7 @@
     },
     train(id) {
       const e = S.team.find(x => x.id === id);
-      if (!e || !RANKS[e.rank + 1] || !pay(RANKS[e.rank + 1].c)) return false;
+      if (!e || !RANKS[e.rank + 1] || !invest(RANKS[e.rank + 1].c)) return false;
       e.rank++;
       emit('milestone', { m: tr('{0} is now a {1}', e.n, RANKS[e.rank].n.toLowerCase()) });
       return true;
@@ -987,7 +1028,7 @@
     },
     buyUpgrade(id) {
       const m = UPGRADES.find(x => x.id === id);
-      if (!m || has(id) || S.level < m.lv || S.rep < m.rep || !pay(m.c)) return false;
+      if (!m || has(id) || S.level < m.lv || S.rep < m.rep || !invest(m.c)) return false;
       S.upgrades.push(id);
       flagBargains();
       if (id === 'paddle') {
@@ -998,7 +1039,7 @@
     },
     levelUp() {
       const n = LEVELS[S.level];
-      if (!n || S.rep < n.r || netWorth() < n.netWorth || !pay(n.c)) return false;
+      if (!n || S.rep < n.r || netWorth() < n.netWorth || !invest(n.c)) return false;
       S.level++;
       if (S.level === 3) refillDeals();
       emit('levelUp', { n });
@@ -1009,6 +1050,7 @@
       if (!l || !S.achievements.includes(k) || S.claimed.includes(k)) return 0;
       S.claimed.push(k);
       S.money += l.eur;
+      S.stats.prizes += l.eur;
       emit('achievementClaimed', { l });
       return l.eur;
     },
@@ -1481,12 +1523,16 @@
         spent: 0,
         teamProfit: 0,
         purchases: 0,
+        invested: 0,
+        prizes: 0,
         startWorth: t.start.netWorth,
       };
     r.days++;
     r.to = S.day;
     r.endWorth = now.netWorth;
-    for (const k of ['sales', 'profit', 'spent', 'teamProfit', 'purchases']) r[k] += now[k] - t.start[k];
+    // a day saved by an older version may lack the newer figures
+    for (const k of ['sales', 'profit', 'spent', 'teamProfit', 'purchases', 'invested', 'prizes'])
+      r[k] = (r[k] || 0) + now[k] - (t.start[k] ?? now[k]);
     for (const [k, x] of Object.entries(t.rep)) r.rep[k] = (r.rep[k] || 0) + x;
     if (t.best && (!r.best || t.best.g > r.best.g)) r.best = t.best;
     S.report = r;
@@ -1521,6 +1567,7 @@
   function awayProgress(seg) {
     // without you the team runs at 30%, for 8 hours at most
     const s = Math.min(seg, 28800),
+      worthBefore = netWorth(),
       pair = Math.min(S.team.filter(e => e.k === 'scout').length, S.team.filter(e => e.k === 'seller').length);
     let g = 0;
     for (const l of S.lots) if (l.leader === 'you') S.money += l.price;
@@ -1545,6 +1592,8 @@
     if (S.event && (S.event.t -= seg) <= 0) S.event = null;
     S.rotation = 0;
     if (!viewing) rotate();
+    // time away has its own window, so it stays out of the day summary
+    today().start.netWorth += netWorth() - worthBefore;
     return { seg, g };
   }
 
@@ -1773,6 +1822,8 @@
     usedSlots,
     itemsIn,
     sellingFee,
+    afterFee,
+    worthParts,
     netWorth,
     feedCapacity,
     cooldownLength,

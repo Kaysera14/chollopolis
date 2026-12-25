@@ -399,3 +399,63 @@ test('revealing every grade at once gets cheaper with upgrades, down to nothing'
   S.money = 0;
   assert.equal(A.revealAll(), null);
 });
+
+test('the parts of net worth add up, and buying upgrades explains the drop in the day summary', () => {
+  const S = start(3);
+  S.money = 1e5;
+  A.pack(0);
+  S.wallet = 1000;
+  const parts = M.worthParts();
+  near(
+    Object.values(parts).reduce((a, x) => a + x, 0),
+    M.netWorth(),
+    1e-6,
+    'sum',
+  );
+  near(parts.wallet, 1000 * (1 - M.sellingFee()), 1e-6, 'wallet without the fee');
+  S.today = null; // the day starts here
+  M.today();
+  assert.ok(A.buyUpgrade('shelves'));
+  A.listAll(null, 50);
+  S.dayOver = false;
+  for (let i = 0; i < 4000 && !S.report; i++) M.step(0.25);
+  const r = S.report;
+  assert.equal(r.invested, D.UPGRADES.find(m => m.id === 'shelves').c);
+  assert.ok(Number.isFinite(r.prizes) && Number.isFinite(r.profit));
+});
+
+test('a day saved by an older version still gets a summary', () => {
+  const S = start(3);
+  M.today();
+  delete S.today.start.invested;
+  delete S.today.start.prizes;
+  const g = JSON.parse(M.save());
+  M.load(g, g.ts);
+  for (let i = 0; i < 4000 && !M.S.report; i++) M.step(0.25);
+  for (const k of ['profit', 'invested', 'prizes', 'endWorth', 'startWorth'])
+    assert.ok(Number.isFinite(M.S.report[k]), k);
+});
+
+test('a market that opens has listings at once', () => {
+  const S = start(2);
+  S.rep = 69.99;
+  S.listings = S.listings.filter(a => a.k !== 3);
+  A.pack(0);
+  A.sellBundle(M.itemsIn('inv').map(i => i.id));
+  assert.ok(S.rep >= 70);
+  assert.equal(S.listings.filter(a => a.k === 3).length, 2);
+  assert.ok(S.listings.length <= M.feedCapacity());
+});
+
+test('filling the shop window says why it does nothing', () => {
+  const S = start(3),
+    said = [];
+  M.listen((t, d) => t === 'notice' && said.push(d.m));
+  A.pack(0);
+  const n = A.displayTheBest();
+  assert.equal(n, M.itemsIn('shop').length);
+  assert.ok(n > 0);
+  S.items.forEach(i => (i.st = 'listed'));
+  assert.equal(A.displayTheBest(), 0);
+  assert.equal(said.length, 1);
+});
