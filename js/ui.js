@@ -122,7 +122,7 @@
 
   // Actions that change the game. The pause blocks all of them.
   const BLOCKED = new Set(
-    'buy buyFromDialog deal makeOffer viewListing sell price postListing scrap scrapAll scrapAllNow repriceAll repriceNow all listAllNow unlist withdraw bundleMode sel selectBulk sellSelection sellBulk showcase putOnDisplay displayBest takeOffDisplay premises sendToGrade sendToGradeNow cancelGrading reveal revealAll crack restoreCard stopNeedle bidOn buyOut jump ceiling hire train rescue dismiss dismissNow pack claim claimAll buyUpgrade level franchise franchiseNow rotateNow'.split(
+    'buy buyFromDialog deal makeOffer viewListing sell price postListing listSelection gradeSelection selectAll scrap scrapAll scrapAllNow repriceAll repriceNow all listAllNow unlist withdraw bundleMode sel selectBulk sellSelection sellBulk showcase putOnDisplay displayBest takeOffDisplay premises sendToGrade sendToGradeNow cancelGrading reveal revealAll crack restoreCard restoreAuto stopNeedle bidOn buyOut jump ceiling hire trainNow rescue dismiss dismissNow pack claim claimAll buyUpgrade level franchise franchiseNow rotateNow'.split(
       ' ',
     ),
   );
@@ -1033,7 +1033,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     return `<div class="cardRow">${zoomable(i)}<div class="grow"><h3>${M.name(i)}</h3><small><b>${rarity(i)}</b>, ${i.grade != null ? M.gradeText(i) : conditionOf(i)}<br>${originText(i)}</small>${i.misprint ? `<span class="chipTag" title="${D.MISPRINTS[i.misprint].d}">${D.MISPRINTS[i.misprint].n}</span>` : ''}${isKept ? `<span class="chipTag quiet">${tr('To keep##card')}</span>` : ''}</div></div>${isFree && !F.bundle && S().level >= 2 ? gradingRow(i) : ''}<div class="dataRow">${dd(tr('Paid'), E(i.paid || 0))}${dd(tr('Value'), E(v))}${dd(hint(tr('Margin'), tr('Selling at value, after the {0} fee', pct(M.sellingFee()))), sg(g), tone(g))}${dd(tr('Market'), changeHtml(i.c))}${dd(hint(tr('Centring'), CENTRING_HINT), L ? centring(i) : '?')}${dd(hint(tr('Lean'), LEAN_HINT), L ? M.lean(i) : '?')}</div>${
       F.bundle
         ? isFree
-          ? `<button class="pickCard" data-live data-action="sel" data-id="${i.id}" aria-pressed="${F.sel.has(i.id)}"><span class="tick">${icon('check')}</span>${F.sel.has(i.id) ? tr('In the bundle') : tr('Add to bundle')}</button>`
+          ? `<button class="pickCard" data-live data-action="sel" data-id="${i.id}" aria-pressed="${F.sel.has(i.id)}"><span class="tick">${icon('check')}</span>${F.sel.has(i.id) ? tr('Picked') : tr('Pick##card')}</button>`
           : ''
         : isFree && i.fake && i.known
           ? `<div class="acc">${button('scrap', i.id, tr('Recycle for {0}', E(v)), { k: 'ch primary', x: 'recycle' })}${button('scrap', i.id, tr('Destroy'), { k: 'ch', x: 'destroy', t: tr('It gives nothing back, but +0.2 reputation') })}${button('sell', i.id, tr('Sell'), { k: 'ch quiet', t: tr('Buyers return most fakes, and each return costs 2 reputation') })}</div>`
@@ -1069,12 +1069,14 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         kept = M.keptIds(),
         bulk = cheapOnes(),
         left = 3 - sel.length,
+        house = usualHouse(),
+        toGrade = pickedGradable().length,
         free = listable().length;
       put(
         $('ia'),
         F.bundle
-          ? `${button('sellSelection', 0, left > 0 ? tr(left === 1 ? 'Pick {0} more' : 'Pick {0} more##plural', left) : tr('Sell {0} for {1}', sel.length, E(total)), { k: 'ch primary', no: left > 0 })}${button('selectBulk', 0, tr('Pick the cheap ones ({0})', bulk.length), { k: 'ch' })}${button('bundleMode', 0, tr('Cancel'), { k: 'ch' })}<small>${tr('At least 3 cards. Sells instantly at 72% of value, no fee.')}</small>`
-          : `${button('all', 0, s.listing.ask ? tr('List everything') : tr('List everything at {0}', pct(percent / 100)), { k: 'ch', no: !free })}${s.listing.ask ? '' : button('all', 'ask', tr('Change'), { k: 'ch quiet' })}${M.has('autopilot') ? button('assistant', 0, assistantOn() ? tr('Assistant: on') : tr('Assistant: off'), { k: 'ch' }) : ''}${button('bundleMode', 0, tr('Sell as bundle'), { k: 'ch', no: !M.itemsIn('inv').length })}${knownFakes().length > 1 ? button('scrapAll', 0, tr('Get rid of {0} fakes', knownFakes().length), { k: 'ch' }) : ''}`,
+          ? `${button('selectAll', 0, tr('All'), { k: 'ch' })}${button('selectBulk', 0, tr('Pick the cheap ones ({0})', bulk.length), { k: 'ch' })}${button('listSelection', 0, tr('List {0}##several', sel.length), { k: 'ch', no: !sel.length })}${house ? button('gradeSelection', 0, tr('Grade {0} at {1} for {2}', toGrade, house.n, E(toGrade * (house.fee + house.shipping))), { k: 'ch', no: !toGrade }) : ''}${button('sellSelection', 0, left > 0 ? tr('Sell as bundle') : tr('Sell as bundle for {0}', E(total)), { k: 'ch', no: left > 0 })}${button('bundleMode', 0, tr('Cancel'), { k: 'ch quiet' })}<small>${tr('A bundle needs at least 3 cards. It sells instantly at 72% of value, no fee.')}</small>`
+          : `${button('all', 0, s.listing.ask ? tr('List everything') : tr('List everything at {0}', pct(percent / 100)), { k: 'ch', no: !free })}${s.listing.ask ? '' : button('all', 'ask', tr('Change'), { k: 'ch quiet' })}${M.has('autopilot') ? button('assistant', 0, assistantOn() ? tr('Assistant: on') : tr('Assistant: off'), { k: 'ch' }) : ''}${button('bundleMode', 0, tr('Pick several'), { k: 'ch', no: !M.itemsIn('inv').length })}${knownFakes().length > 1 ? button('scrapAll', 0, tr('Get rid of {0} fakes', knownFakes().length), { k: 'ch' }) : ''}`,
       );
       syncList(
         $('il'),
@@ -1099,15 +1101,21 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       );
     },
   };
-  const assistantOn = () => ['grade', 'reveal', 'display', 'sell', 'recycle'].some(k => S().auto[k]);
+  // The house used to grade several at once: the assistant's, or the first with an account
+  const usualHouse = () =>
+    [S().auto.house, ...D.HOUSES.map(h => h.id)].map(id => houseOf(id)).find(h => M.has(h.membership));
+  const picked = () => M.itemsIn('inv').filter(i => F.sel.has(i.id));
+  const pickedGradable = () => picked().filter(i => i.grade == null && !i.known);
+  const assistantOn = () => ['grade', 'reveal', 'display', 'sell', 'sellGraded', 'recycle'].some(k => S().auto[k]);
   function showAssistant() {
     const a = S().auto,
       check = (k, t) =>
         `<span class="row"><label class="check"><input type="checkbox" id="auto-${k}" ${a[k] ? 'checked' : ''}>${t}</label><span id="why-${k}">${tip(M.assistantRuleReason(k))}</span></span>`,
       amount = (k, t) => `<input id="auto-${k}" inputmode="numeric" value="${a[k]}" aria-label="${t}">`,
-      open = D.HOUSES.filter(h => M.has(h.membership));
+      open = D.HOUSES.filter(h => M.has(h.membership)),
+      byHand = M.itemsIn('inv').filter(i => i.byHand).length;
     openDialog(
-      `<div class="dl"><div><h2>${tr('Inventory assistant')}</h2><p class="soft">${tr('It goes through your free cards every few seconds. It never sells what you chose to keep, nor touches a card you took back by hand.')}</p></div><div class="autoRules"><div>${check('grade', tr('Send for grading cards worth at least'))}${amount('gradeMin', tr('Grade from this value'))}</div><div><span>${tr('Grading house')}</span><select id="auto-house">${(open.length ? open : D.HOUSES).map(h => `<option value="${h.id}" ${h.id === a.house ? 'selected' : ''}>${h.n}</option>`).join('')}</select></div><div>${check('reveal', tr('Open the capsules when they come back'))}</div><div>${check('display', tr('Fill the shop window with the best ones'))}</div><div>${check('sell', tr('List cards worth at most'))}${amount('sellMax', tr('Sell up to this value'))}</div><div>${check('recycle', tr('Recycle the fakes it finds'))}</div></div><p class="soft">${open.length ? tr('It lists at your usual price, {0} of value. It grades when the fee is under a quarter of your cash; until then those cards wait in your inventory.', pct(S().listing.percent / 100)) : tr('To grade cards you need an account with a grading house first.')}</p>${button('close', 0, tr('Done'), { k: 'primary g' })}</div>`,
+      `<div class="dl"><div><h2>${tr('Inventory assistant')}</h2><p class="soft">${tr('It goes through your free cards every few seconds. It never sells what you chose to keep, nor touches a card you took back by hand.')}</p></div><div class="autoRules"><div>${check('grade', tr('Send for grading cards worth at least'))}${amount('gradeMin', tr('Grade from this value'))}</div><div><span>${tr('Grading house')}</span><select id="auto-house">${(open.length ? open : D.HOUSES).map(h => `<option value="${h.id}" ${h.id === a.house ? 'selected' : ''}>${h.n}</option>`).join('')}</select></div><div>${check('reveal', tr('Open the capsules when they come back'))}</div><div>${check('display', tr('Fill the shop window with the best ones'))}</div><div>${check('sell', tr('List cards worth at most'))}${amount('sellMax', tr('Sell up to this value'))}</div><div>${check('sellGraded', tr('List graded cards, whatever they are worth'))}</div><div>${check('recycle', tr('Recycle the fakes it finds'))}</div>${byHand ? `<div><span>${tr(byHand === 1 ? '{0} card you took back by hand' : '{0} cards you took back by hand', byHand)}</span>${button('handOver', 0, tr('Hand over'), { k: 'ch' })}</div>` : ''}</div><p class="soft">${open.length ? tr('It lists at your usual price, {0} of value. It grades when the fee is under a quarter of your cash; until then those cards wait in your inventory.', pct(S().listing.percent / 100)) : tr('To grade cards you need an account with a grading house first.')}</p>${button('close', 0, tr('Done'), { k: 'primary g' })}</div>`,
       460,
     );
     if (open.length && !open.some(h => h.id === a.house)) a.house = open[0].id;
@@ -1224,7 +1232,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       .map(t => `<li>${t}</li>`)
       .join('');
   V.team = {
-    t: `<div class="title"><div><h1>${tr('Team')}</h1><p id="e0"></p></div></div><div class="crew" id="e2"></div><h2 class="gap">${tr('Hire')}</h2><div class="tierGrid" id="e1"></div><div class="panel" id="rules"><div class="split"><div><h2>${tr('How they work')}</h2><p class="soft">${tr('Pick a ready-made strategy or set your own rules.')}</p></div></div><div class="strategies gap" id="e6"></div><div id="e7"></div><fieldset class="g3 gap" id="ruleFields"><label>${tr('Pay at most')} <b id="r1"></b> ${tr('of value')}<input type="range" id="rule-max" min="40" max="100" step="5"></label><label>${tr('Spend per card up to')} <b id="r2"></b> ${tr('of cash')}<input type="range" id="rule-ceiling" min="5" max="60" step="5"></label><label>${tr('Minimum rarity')}<br><select id="rule-minR">${D.RARITIES.map((r, i) => `<option value="${i}">${r.n}</option>`).join('')}</select></label><label>${tr('The appraiser sends cards worth over')}<br><input id="rule-gradingMin" inputmode="numeric" size="8"></label><label>${tr('Preferred grading house')}<br><select id="rule-house">${D.HOUSES.map(c => `<option value="${c.id}">${c.n} Grading</option>`).join('')}</select></label><label class="check"><input type="checkbox" id="rule-keepNew">${tr('Go first for the cards missing from my album')}</label></fieldset></div><div id="e8"><div class="panel gap"><h2>${tr('Team stock')} <small id="e5"></small></h2><p class="soft">${tr('Each scout has room for 12 cards. When it is full they stop buying.')}</p><div class="tiles gap" id="e4"></div></div><div class="panel gap" id="e9"><h2>${tr('Latest movements')}</h2><div class="strip" id="e3"></div></div></div>`,
+    t: `<div class="title"><div><h1>${tr('Team')}</h1><p id="e0"></p><p class="soft" id="boosts"></p></div></div><div class="teamPage"><div class="stack"><div class="panel roster" id="e2"></div><div class="stack" id="e8"><div class="panel"><div class="split"><h2>${tr('Team stock')}</h2><small id="e5"></small></div><div class="strip" id="e4"></div></div><div class="panel" id="e9"><h2>${tr('Latest movements')}</h2><div class="strip" id="e3"></div></div></div></div><div class="stack"><div class="panel" id="hiring"><h2>${tr('Hire')}</h2><div id="e1"></div></div><div class="panel" id="rules"><h2>${tr('How they work')}</h2><div class="strategies" id="e6"></div><div id="e7"></div><details id="ruleBox"><summary>${tr('Your own rules')}</summary><fieldset class="stack gap" id="ruleFields"><label>${tr('Pay at most')} <b id="r1"></b> ${tr('of value')}<input type="range" id="rule-max" min="40" max="100" step="5"></label><label>${tr('Spend per card up to')} <b id="r2"></b> ${tr('of cash')}<input type="range" id="rule-ceiling" min="5" max="60" step="5"></label><label>${tr('Minimum rarity')}<br><select id="rule-minR">${D.RARITIES.map((r, i) => `<option value="${i}">${r.n}</option>`).join('')}</select></label><label>${tr('The appraiser sends cards worth over')}<br><input id="rule-gradingMin" inputmode="numeric" size="8"></label><label>${tr('Preferred grading house')}<br><select id="rule-house">${D.HOUSES.map(c => `<option value="${c.id}">${c.n} Grading</option>`).join('')}</select></label><label class="check"><input type="checkbox" id="rule-keepNew">${tr('Go first for the cards missing from my album')}</label></fieldset></details></div></div></div>`,
     m: syncRules,
     p() {
       const s = S(),
@@ -1237,16 +1245,54 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
           ? `${tr('{0} of {1} positions filled. Team profit:', s.team.length, positions)} <b class="${tone(s.stats.teamProfit)}">${sg(s.stats.teamProfit)}</b>`
           : tr('A scout buys and a seller sells what comes in. Together they earn, even with the game closed.'),
       );
+      const count = k => s.team.filter(e => e.k === k).length,
+        managers = count('manager'),
+        promoters = count('promoter');
+      put(
+        $('boosts'),
+        [
+          managers &&
+            tr(
+              managers === 1
+                ? 'Your manager: the whole team {0} faster, with half the mistakes.'
+                : 'Your {1} managers together: the whole team {0} faster, with half the mistakes.',
+              pct(M.teamSpeed() - 1),
+              managers,
+            ),
+          promoters &&
+            tr(
+              promoters === 1
+                ? 'Your promoter: {0} more visitors to the shop.'
+                : 'Your {1} promoters together: {0} more visitors to the shop.',
+              pct(M.promo()),
+              promoters,
+            ),
+        ]
+          .filter(Boolean)
+          .join(' '),
+      );
+      const ORDER = Object.keys(D.ROLES),
+        free = positions - s.team.length;
       syncList(
         $('e2'),
-        [...s.team, ...Array.from({ length: Math.max(0, positions - s.team.length) }, (_, j) => ({ id: 'free' + j }))],
+        s.team.length
+          ? [...s.team].sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k) || b.rank - a.rank)
+          : [{ id: 'none' }],
         e => e.id,
         e => {
-          if (!e.k) return `<span class="badge">+</span><span class="soft">${tr('Free position')}</span>`;
+          if (!e.k)
+            return `<span class="soft">${tr('Nobody yet. Hire a scout and a seller first: they work as a pair.')}</span>`;
           const n = D.RANKS[e.rank + 1];
-          return `<div class="row spread"><div class="row"><span class="badge">${icon(e.k)}</span><div><h3>${e.n}</h3><small>${D.ROLES[e.k].n}, ${D.RANKS[e.rank].n.toLowerCase()} <span class="mark">${'★'.repeat(e.rank + 1)}</span></small></div></div>${button('dismiss', e.id, tr('Fire'), { k: 'ch quiet' })}</div><i class="bar"><b></b></i><small class="lastTask">${e.last || D.ROLES[e.k].doing}</small><div class="dataRow">${dd(tr('Profit'), sg(e.profit), tone(e.profit))}${dd(tr('Tasks'), M.num(e.tasks))}${dd(tr('Mistakes'), e.mistakes)}</div>${n ? button('train', e.id, tr('Train to {0} for {1}', n.n.toLowerCase(), E(n.c)), { k: 'ch', c: n.c }) : ''}`;
+          return `${icon(e.k)}<span class="who"><b>${e.n}</b><small>${D.ROLES[e.k].n}, ${D.RANKS[e.rank].n.toLowerCase()}</small><small class="brings">${M.workerStats(
+            e.k,
+            e.rank,
+          )
+            .slice(0, 1)
+            .map(
+              ([t, v]) => `${t}: <b>${v}</b>`,
+            )}</small></span><span class="doing"><small>${sentence(e.last || D.ROLES[e.k].doing)}</small><i class="bar"><b></b></i></span><span class="gain"><b class="${tone(e.profit)}">${sg(e.profit)}</b><small>${tr(e.tasks === 1 ? '{0} task' : '{0} tasks', M.num(e.tasks))}, ${tr(e.mistakes === 1 ? '{0} mistake' : '{0} mistakes', M.num(e.mistakes))}</small></span><span class="acts">${n ? button('train', e.id, tr('Train##verb'), { k: 'ch', t: tr('See what training changes') }) : `<small>${tr('Fully trained')}</small>`}</span><button class="b quiet fire" data-live data-action="dismiss" data-id="${e.id}" aria-label="${tr('Fire {0}', e.n)}" title="${tr('Fire {0}', e.n)}">${icon('close')}</button>`;
         },
-        e => 'it' + (e.k ? '' : ' freePosition'),
+        'worker',
       );
       for (const e of s.team)
         $('e2')._m.get(String(e.id)).querySelector('.bar b').style.width =
@@ -1254,15 +1300,19 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       const lacks = ['scout', 'seller'].filter(k => !s.team.some(e => e.k === k));
       put(
         $('e1'),
-        s.team.length >= positions
+        free <= 0
           ? `<p class="soft">${tr('Every position is filled. Level up the business to get more.')}</p>`
-          : Object.entries(D.ROLES)
-              .map(([k, e]) => {
-                const c = M.hireCost(k),
-                  useful = lacks.includes(k);
-                return `<div class="panel upgradeCard role"><div class="row"><span class="badge">${icon(k)}</span><h3>${e.n}</h3></div><small>${e.d}</small>${button('hire', k, tr('Hire for {0}', E(c)), { k: useful ? 'primary' : '', c })}</div>`;
-              })
-              .join(''),
+          : `<p class="soft">${tr(free === 1 ? '{0} free position' : '{0} free positions', free)}</p>` +
+              Object.entries(D.ROLES)
+                .map(([k, e]) => {
+                  const c = M.hireCost(k);
+                  return `<div class="hireRow">${icon(k)}<span><span class="row"><b>${e.n}</b>${tip(
+                    `${M.workerStats(k, 0)
+                      .map(([t, v]) => `${t}: ${v}`)
+                      .join('. ')}. ${M.roleStacking(k)}`,
+                  )}</span><small>${e.d}</small></span>${button('hire', k, E(c), { k: lacks.includes(k) ? 'ch primary' : 'ch', c, t: tr('Hire for {0}', E(c)) })}</div>`;
+                })
+                .join(''),
       );
       $('rules').hidden = !s.team.length;
       put(
@@ -1270,17 +1320,18 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         Object.entries(D.STRATEGIES)
           .map(
             ([k, x]) =>
-              `<button class="option strategy${k === k0 ? ' on' : ''}" data-action="useStrategy" data-id="${k}" aria-pressed="${k === k0}"><b>${x.n}</b><small>${x.d}</small></button>`,
+              `<button class="option strategy${k === k0 ? ' on' : ''}" data-action="useStrategy" data-id="${k}" aria-pressed="${k === k0}" title="${esc(x.d)}">${x.n}</button>`,
           )
           .join(''),
       );
       put(
         $('e7'),
         k0
-          ? `<div class="box gap split"><div><b>${tr('Using “{0}”', D.STRATEGIES[k0].n)}</b><p class="soft">${tr('The rules are locked while it is on. Your own are saved.')}</p></div>${button('useOwnRules', 0, tr('Go back to my rules'), { k: 'ch' })}</div>`
-          : '',
+          ? `<p class="soft">${D.STRATEGIES[k0].d}</p>${button('useOwnRules', 0, tr('Go back to my rules'), { k: 'ch' })}`
+          : `<p class="soft">${tr('They follow your own rules. A ready-made strategy sets them for you.')}</p>`,
       );
       $('ruleFields').disabled = !!k0;
+      put($('ruleBox').firstElementChild, k0 ? tr('See its rules') : tr('Your own rules'));
       put($('r1'), pct(r.max / 100));
       put($('r2'), pct(r.ceiling / 100));
       const teamCards = [...M.itemsIn('team'), ...M.itemsIn('grading').filter(i => i.team)];
@@ -1314,7 +1365,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         i =>
           i.c == null
             ? `<span class="soft">${tr('Empty for now. What the scout buys stays here until it is graded or sold, never in your inventory.')}</span>`
-            : `${zoomable(i)}<span>${M.name(i)}<br><b>${E(M.value(i))}</b></span>${i.st === 'team' ? button('rescue', i.id, tr('Keep it'), { k: 'ch' }) : `<small class="soft">${tr('Being graded')}</small>`}`,
+            : `${zoomable(i)}<b>${E(M.value(i))}</b>${i.st === 'team' ? button('rescue', i.id, tr('Keep it'), { k: 'ch' }) : `<small class="soft">${tr('Being graded')}</small>`}`,
         i => (i.c == null ? '' : 'tile'),
       );
     },
@@ -1396,6 +1447,8 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     press: [tr('Press'), tr('Flattens creases. Big gain; miss and you damage it.'), 1.25, 0.2],
     polish: [tr('Polish'), tr('Raises the print quality of shiny cards.'), 1.05, 0.24],
   };
+  // How fast the marker goes, compared with bare hands
+  const markerSpeed = () => (M.has('restoreKit') ? 0.5 : M.has('steadyHands') ? 0.67 : 1);
   let minigame = null;
   V.backRoom = {
     t: `<div class="title"><div><h1>${tr('Back room')}</h1><p>${tr('Restore raw cards before grading them. Each can take 30 points of improvement in its life.')}</p></div></div><div class="g2 loose"><div class="panel" id="x1"></div><div class="panel"><h2>${tr('Choose a card')}</h2><div class="stack gap" id="x2"></div></div></div>`,
@@ -1428,7 +1481,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
               .map(([k, r]) => {
                 const c = M.restoreCost(i, k),
                   no = (k === 'polish' && (!i.v || i.condition < 64)) || (i.restored || 0) >= 30;
-                return `<div class="li"><span><b>${r[0]}</b><br><small>${r[1]}${k === 'polish' && no ? tr(' Needs a shiny card, “Near mint” or better.') : ''}</small></span>${button('restoreCard', k, E(c), { k: 'gold', c: no ? null : c, no })}</div>`;
+                return `<div class="li"><span><b>${r[0]}${M.has('restoreKit') ? `, ${E(c)}` : ''}</b><br><small>${r[1]}${k === 'polish' && no ? tr(' Needs a shiny card, “Near mint” or better.') : ''}</small></span><span class="row restoreButtons">${M.has('restoreKit') ? button('restoreAuto', k, tr('Automatic'), { k: 'ch', c: no ? null : c, no }) : ''}${button('restoreCard', k, M.has('restoreKit') ? tr('By hand') : E(c), { k: M.has('restoreKit') ? 'ch quiet' : 'gold', c: no ? null : c, no })}</span></div>`;
               })
               .join('')}</div>`,
       );
@@ -1439,7 +1492,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     if (!i || minigame) return;
     const r = RESTORE[k],
       z = 0.12 + Math.random() * (0.76 - r[3]);
-    minigame = { k, id: i.id, z, a: r[3], v: r[2], t0: performance.now() };
+    minigame = { k, id: i.id, z, a: r[3], v: r[2] * markerSpeed(), t0: performance.now() };
     const el = $('x1');
     el._h = '';
     el.innerHTML = `<div class="dl" style="padding:0"><div class="cardRow">${card(i)}<div class="grow"><h2>${r[0]} ${M.name(i)}</h2><p class="soft">${tr('Stop the marker inside the green zone. The bright centre is a perfect result.')}</p></div></div><div class="mini"><i style="left:${z * 100}%;width:${r[3] * 100}%"></i><i style="left:${(z + r[3] * 0.36) * 100}%;width:${r[3] * 28}%"></i><b id="needle"></b></div>${button('stopNeedle', 0, tr('Stop'), { k: 'primary g' })}</div>`;
@@ -1460,8 +1513,11 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     if (!minigame) return;
     const { x, z, a, k, id } = minigame;
     minigame = null;
-    const p = x >= z + a * 0.36 && x <= z + a * 0.64 ? 2 : x >= z && x <= z + a ? 1 : 0,
-      q = A.restore(id, k, p);
+    const p = x >= z + a * 0.36 && x <= z + a * 0.64 ? 2 : x >= z && x <= z + a ? 1 : 0;
+    restored(p, A.restore(id, k, p));
+  }
+  // Says how it went
+  function restored(p, q) {
     if (q != null) {
       toast(
         p === 2
@@ -1810,10 +1866,10 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         )
           .map(([k, n]) => `<option value="${k}" lang="${k}">${n}</option>`)
           .join('')}</select>`,
-      )}${setting(tr('Filter position'), tr('In the market and the inventory'), '<div class="segmented" id="a5"></div>')}</div>`,
+      )}${setting(tr('Filter position'), tr('In the market and the inventory'), '<div class="segmented" id="a5"></div>')}${setting(tr('Text size'), tr('Everything grows with it'), '<div class="segmented" id="textSizes"></div>')}${setting(tr('High contrast'), tr('Stronger text and borders, in any theme'), toggle('contrastOn', tr('High contrast')))}</div>`,
     )}${settingsPart(
       'notices',
-      `<div class="panel">${setting(tr('Sound'), '', toggle('soundOn', tr('Sound')))}</div><div class="split noticeTop"><p class="soft">${tr('Turned off, they neither show nor sound. Answers to what you do always show.')}</p><span id="a8"></span></div>${NOTICE_GROUPS.map(
+      `<div class="panel">${setting(tr('Sound'), '', toggle('soundOn', tr('Sound')))}<div class="setting tall"><div class="row spread"><b>${tr('Volume')}</b><b id="volumeText"></b></div><input type="range" id="volume" min="0" max="200" step="10" aria-label="${tr('Volume')}"></div></div><div class="split noticeTop"><p class="soft">${tr('Turned off, they neither show nor sound. Answers to what you do always show.')}</p><span id="a8"></span></div>${NOTICE_GROUPS.map(
         ([title, l]) =>
           `<div class="panel noticeList"><h2>${title}</h2>${l.map(([k, t]) => setting(t, '', toggle('notice-' + k, t))).join('')}</div>`,
       ).join('')}`,
@@ -1822,11 +1878,13 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       `<p class="soft">${tr('Three separate businesses. They save themselves in this browser every few seconds.')}</p><div class="saves" id="a4"></div>`,
     )}${settingsPart(
       'help',
-      `<div class="panel">${setting(tr('Pause'), tr('Also with the clock at the top or the space bar'), '<span id="a3"></span>')}${setting('Tutorial', tr('Your first purchase again, plus the notes for each section. Your progress is safe.'), button('tutorial', 0, tr('Replay'), { k: 'ch' }))}</div><div class="panel credits"><h2>${tr('About')}</h2>${setting(tr('Version {0}', window.CHANGELOG[0].v), `${window.CHANGELOG[0].title}, ${releaseDate(window.CHANGELOG[0])}`, button('changelog', 0, tr("What's new"), { k: 'ch' }))}${setting(tr('Created by'), '', '<a href="https://github.com/Kaysera14" target="_blank" rel="noopener">Kaysera14</a>')}${setting(tr('Source code'), tr('MIT licence'), '<a href="https://github.com/Kaysera14/chollopolis" target="_blank" rel="noopener">GitHub</a>')}${setting(tr('Typefaces'), '', '<span class="soft">Figtree, Baloo 2 (SIL OFL)</span>')}<p class="soft gap">${tr('Inspired by FeeBay Simulator by Lake Country Games. This is an independent project, not affiliated with them. All brands, characters and cards are made up.')}</p></div>`,
+      `<div class="panel">${setting(tr('Pause'), tr('Also with the clock at the top or the space bar'), '<span id="a3"></span>')}${setting(tr('Keyboard shortcuts'), tr('Also with the ? key'), button('shortcuts', 0, tr('See them'), { k: 'ch' }))}${setting('Tutorial', tr('Your first purchase again, plus the notes for each section. Your progress is safe.'), button('tutorial', 0, tr('Replay'), { k: 'ch' }))}</div><div class="panel credits"><h2>${tr('About')}</h2>${setting(tr('Version {0}', window.CHANGELOG[0].v), `${window.CHANGELOG[0].title}, ${releaseDate(window.CHANGELOG[0])}`, button('changelog', 0, tr("What's new"), { k: 'ch' }))}${setting(tr('Created by'), '', '<a href="https://github.com/Kaysera14" target="_blank" rel="noopener">Kaysera14</a>')}${setting(tr('Source code'), tr('MIT licence'), '<a href="https://github.com/Kaysera14/chollopolis" target="_blank" rel="noopener">GitHub</a>')}${setting(tr('Typefaces'), '', '<span class="soft">Figtree, Baloo 2 (SIL OFL)</span>')}<p class="soft gap">${tr('Inspired by FeeBay Simulator by Lake Country Games. This is an independent project, not affiliated with them. All brands, characters and cards are made up.')}</p></div>`,
     )}</div></div>`,
     m() {
       $('lang').value = I18N.pref;
       $('listPercent').value = S().listing.percent;
+      $('volume').value = S().volume;
+      $('contrastOn').checked = S().contrast;
       $('listAsk').checked = S().listing.ask;
       $('warnCost').checked = S().warnGradingCost;
       markVersionSeen();
@@ -1862,6 +1920,15 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
           s.filterSide,
         ),
       );
+      put($('volumeText'), pct(s.volume / 100));
+      put(
+        $('textSizes'),
+        segmented(
+          'textSize',
+          [100, 115, 130].map(n => [n, pct(n / 100)]),
+          s.textSize,
+        ),
+      );
       put($('a6'), tr('{0} of value', pct(x)));
       put($('a7'), tr('Chance of sale: {0} per minute.', pct(M.chancePerMinute(x))));
       for (const [k] of NOTICES) $('notice-' + k).checked = s.notices[k];
@@ -1885,9 +1952,11 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     e.innerHTML = tidy(V[v].t);
     V[v].m?.();
     $('view').dataset.view = v;
+    $('announce').textContent = VIEWS.find(x => x[0] === v)?.[1] || tr('Settings');
     render();
     Tutorial.onView(v);
   }
+  const moreContrast = matchMedia('(prefers-contrast: more)');
   let lastCash = null;
   function render() {
     const s = S();
@@ -1934,6 +2003,8 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         ? `<div class="panel pausedNote${covered ? ' big' : ''}"><div><b>${tr('The game is paused')}</b><p class="soft">${covered ? tr('The stalls are covered until you resume.') : tr('You can look around and plan how your team works, but not buy or sell.')}</p></div>${button('pause', 0, tr('Resume'), { k: 'primary' })}</div>`
         : '',
     );
+    m.toggleAttribute('data-contrast', s.contrast || moreContrast.matches);
+    m.style.zoom = s.textSize === 100 ? '' : s.textSize / 100;
     if ((m.dataset.mode || '') !== s.mode) s.mode ? (m.dataset.mode = s.mode) : delete m.dataset.mode;
     renderNav();
     renderGoal();
@@ -1980,7 +2051,8 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   let ctx,
     last = 0;
   function playSound(f, type = 'triangle', v = 0.045) {
-    if (S().muted || !ctx || document.hidden || ctx.currentTime - last < 0.08) return;
+    v *= S().volume / 100;
+    if (S().muted || !(v > 0) || !ctx || document.hidden || ctx.currentTime - last < 0.08) return;
     last = ctx.currentTime;
     f.forEach((x, i) => {
       const o = ctx.createOscillator(),
@@ -2607,12 +2679,12 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   function switchSlot(n) {
     if (!isSlot(n) || n === slot) return;
     save();
-    const { mode, muted, filterSide, notices } = S();
+    const { mode, muted, volume, textSize, contrast, filterSide, notices } = S();
     useSlot(n);
     keepBackup(readSlot(n));
     const isNew = !readSlot(n),
       r = loadText(readSlot(n));
-    if (isNew) Object.assign(S(), { mode, muted, filterSide, notices: { ...notices } });
+    if (isNew) Object.assign(S(), { mode, muted, volume, textSize, contrast, filterSide, notices: { ...notices } });
     lastCash = null;
     F.sel.clear();
     Object.assign(F, NO_FILTERS, { bundle: false, selectedLot: 0, backRoom: 0 });
@@ -2682,6 +2754,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       syncFilters();
     },
     filterSide: k => (S().filterSide = k),
+    textSize: k => (S().textSize = +k),
     useStrategy: k => {
       if (k === S().strategy) return;
       const x = D.STRATEGIES[k];
@@ -2708,12 +2781,17 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       playSound([523, 659]);
     },
     assistant: showAssistant,
+    handOver: () => {
+      A.handOver();
+      showAssistant();
+    },
     settingsPart: k => (F.settings = k),
     allNotices: on => {
       for (const [k] of NOTICES) S().notices[k] = !!+on;
     },
     creature: c => showCreature(+c),
     alert: (c, b) => A.toggleAlert(+c, b.dataset.extra === 'up'),
+    shortcuts: () => showShortcuts(),
     skipGoals: () => (S().goal = 99),
     tutorial: () => (M.fits() ? Tutorial.replay() : toast(tr('Leave a free inventory slot to replay the tutorial.'))),
     mode: k => (S().mode = k),
@@ -2815,6 +2893,36 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       F.bundle = !F.bundle;
       F.sel.clear();
     },
+    selectAll: () => {
+      const l = inventoryList().filter(i => i.st === 'inv'),
+        all = l.every(i => F.sel.has(i.id));
+      F.sel.clear();
+      if (!all) l.forEach(i => F.sel.add(i.id));
+    },
+    listSelection: () => {
+      const l = picked()
+        .filter(i => !(i.fake && i.known))
+        .map(i => i.id);
+      if (!l.length) return toast(tr('No free cards to list.'));
+      A.listAll(l);
+      F.sel.clear();
+      F.bundle = false;
+    },
+    gradeSelection: () => {
+      const h = usualHouse();
+      let n = 0;
+      for (const i of pickedGradable().sort((a, b) => M.value(b) - M.value(a)))
+        if (A.submitForGrading(i.id, h.id)) {
+          F.sel.delete(i.id);
+          n++;
+        }
+      toast(
+        n
+          ? tr(n === 1 ? '{0} card sent to {1}.' : '{0} cards sent to {1}.', n, h.n)
+          : tr("You don't have that much money."),
+      );
+      if (!picked().length) F.bundle = false;
+    },
     sel: k => (F.sel.has(+k) ? F.sel.delete(+k) : F.sel.add(+k)),
     selectBulk: () => cheapOnes().forEach(i => F.sel.add(i.id)),
     sellSelection: () => {
@@ -2866,6 +2974,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       if (!minigame) F.backRoom = +k;
     },
     restoreCard: k => startRestore(k),
+    restoreAuto: k => !minigame && restored(1, A.restoreWithKit(F.backRoom, k)),
     stopNeedle: stopRestore,
     selectedLot: k => (F.selectedLot = +k),
     bidOn: k => A.bidOn(+k),
@@ -2879,7 +2988,21 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     },
     ceiling: () => A.ceiling(F.selectedLot, readAmount('ceiling')),
     hire: k => A.hire(k),
-    train: k => A.train(+k),
+    train: k => {
+      const e = S().team.find(x => x.id === +k),
+        n = e && D.RANKS[e.rank + 1];
+      if (!n) return;
+      const now = M.workerStats(e.k, e.rank),
+        next = M.workerStats(e.k, e.rank + 1);
+      openDialog(
+        `<div class="dl"><div><small>${D.ROLES[e.k].n}</small><h2>${tr('Train {0}', e.n)}</h2><p class="soft">${D.ROLES[e.k].d}</p></div><table class="compare"><thead><tr><td></td><th>${D.RANKS[e.rank].n}</th><th>${n.n}</th></tr></thead><tbody>${now.map(([t, v], i) => `<tr><th>${t}</th><td>${v}</td><td class="${next[i][1] === v ? '' : 'good'}">${next[i][1]}</td></tr>`).join('')}</tbody></table><p class="soft">${M.roleStacking(e.k)}</p><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('trainNow', e.id, tr('Train for {0}', E(n.c)), { k: 'primary g', c: n.c })}</div></div>`,
+        420,
+      );
+    },
+    trainNow: k => {
+      closeDialog();
+      A.train(+k);
+    },
     rescue: k => A.rescue(+k),
     dismiss: k => {
       const e = S().team.find(x => x.id === +k);
@@ -3007,6 +3130,84 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       render();
     }
   });
+  // ── Playing with the keyboard ──
+  // Arrows move over the cards of the street market, the inventory and the auctions; letters act on that card.
+  const SHORTCUTS = [
+    [tr('Arrows'), tr('Move from card to card')],
+    [tr('Enter'), tr('Look at it closely')],
+    ['B', tr('Buy it')],
+    ['P', tr('Place a bid')],
+    ['S', tr('Sell it at your usual price')],
+    ['G', tr('Send it for grading')],
+    ['1 – 9', tr('Go to a section, in menu order')],
+    ['/', tr('Search')],
+    [tr('Space'), tr('Pause')],
+    ['M', tr('Mute')],
+    ['?', tr('See these shortcuts')],
+  ];
+  const showShortcuts = () =>
+    openDialog(
+      `<div class="dl"><h2>${tr('Keyboard shortcuts')}</h2><div>${SHORTCUTS.map(([k, t]) => `<div class="li"><span>${t}</span><kbd>${k}</kbd></div>`).join('')}</div>${button('close', 0, tr('Close'), { k: 'primary' })}</div>`,
+      420,
+    );
+  const LISTS = { market: 'feed', inventory: 'il', auctions: 'll' };
+  let cursor = null, // the card the arrows are on
+    cursorAt = 0;
+  const reachable = () =>
+    [...($(LISTS[view])?.children || [])].filter(e => !e.classList.contains('gone') && e.offsetWidth);
+  function moveCursor(to) {
+    const l = reachable();
+    if (!l.length) return;
+    cursorAt = Math.max(0, Math.min(l.length - 1, to));
+    cursor?.removeAttribute('data-cursor');
+    cursor = l[cursorAt];
+    cursor.setAttribute('data-cursor', '');
+    cursor.scrollIntoView({ block: 'nearest' });
+    const first = cursor.matches('button') ? cursor : cursor.querySelector('button');
+    first?.focus({ preventScroll: true });
+    if (view === 'auctions') first?.click();
+  }
+  function arrow(key) {
+    const l = reachable();
+    if (!l.includes(cursor)) return moveCursor(cursor ? cursorAt : 0); // the last one is gone: the next takes its place
+    const at = l.indexOf(cursor),
+      columns = Math.max(
+        1,
+        l.findIndex(e => e.offsetTop > l[0].offsetTop + 4),
+      ),
+      perRow = l.at(-1).offsetTop > l[0].offsetTop + 4 ? columns : l.length;
+    moveCursor(at + { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -perRow, ArrowDown: perRow }[key]);
+  }
+  // Presses the button of the card under the cursor, if it has it and it can be pressed
+  function onCursor(...actions) {
+    if (!reachable().includes(cursor)) return;
+    const b = actions.map(a => cursor.querySelector(`[data-action=${a}]:not(:disabled)`)).find(Boolean);
+    b?.click();
+    if (b && !$('dlg').open && !reachable().includes(cursor)) moveCursor(cursorAt);
+  }
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || $('dlg').open || Tutorial.isActive()) return;
+    if (e.target.closest('input,textarea,select')) {
+      if (e.key === 'Escape') e.target.blur();
+      return;
+    }
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k.startsWith('Arrow') && LISTS[view] && !e.target.closest('.segmented')) arrow(k);
+    else if (k === 'b') onCursor('buy');
+    else if (k === 's') onCursor('sell');
+    else if (k === 'g') onCursor('sendToGrade');
+    else if (k === 'p' && view === 'auctions')
+      document.querySelector('#view [data-action=bidOn]:not(:disabled)')?.click();
+    else if (k === 'm') X.mute();
+    else if (k === '?') showShortcuts();
+    else if (k === '/' && $('q')) $('q').focus();
+    else if (k >= '1' && k <= '9') {
+      const v = VIEWS.map(x => x[0]).filter(isViewOpen)[k - 1];
+      if (v) showView(v);
+    } else return;
+    e.preventDefault();
+    render();
+  });
   $('dlg').addEventListener('close', () => {
     if ($('dlg').open) return; // another dialog has already taken its place
     dialogClosed();
@@ -3027,6 +3228,9 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       render();
     } else if (t.id === 'maxPrice') {
       F.maxPrice = Math.max(0, parseAmount(t.value) || 0);
+      render();
+    } else if (t.id === 'volume') {
+      S().volume = +t.value;
       render();
     } else if (t.id === 'listPercent') {
       S().listing.percent = +t.value;
@@ -3073,6 +3277,9 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       t.value = S().keep.minV || '';
     } else if (t.id === 'warnCost') S().warnGradingCost = t.checked;
     else if (t.id === 'listAsk') S().listing.ask = t.checked;
+    else if (t.id === 'volume')
+      playSound([523, 659]); // hear how loud it is
+    else if (t.id === 'contrastOn') S().contrast = t.checked;
     else if (t.id === 'soundOn') S().muted = !t.checked;
     else if (t.id === 'autoWithdrawBox') S().withdrawAutomatically = t.checked;
     else if (t.id === 'rule-keepNew') r.keepNew = t.checked;

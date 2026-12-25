@@ -2727,46 +2727,9 @@ h2 small {
 }
 
 /* Team */
-.crew {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(304px, 1fr));
-  gap: 16px;
-}
-.freePosition {
-  flex-direction: row;
-  align-items: center;
-  border-style: dashed;
-  background: transparent;
-  box-shadow: none;
-}
-.lastTask {
-  min-height: 40px;
-}
 .role .badge {
   width: 36px;
   height: 36px;
-}
-.strategies {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(184px, 1fr));
-  gap: 8px;
-}
-.strategy {
-  display: grid;
-  align-content: start;
-  justify-content: stretch;
-  gap: 4px;
-  padding: 12px;
-  border: 1px solid var(--hairline);
-  border-radius: 12px;
-  color: var(--ink);
-}
-.strategy small {
-  white-space: normal;
-  color: var(--soft);
-}
-.strategy.on {
-  border-color: var(--ink);
 }
 fieldset {
   border: 0;
@@ -3792,5 +3755,196 @@ input.switch:checked::before {
 @media (max-width: 480px) {
   .li > .row:last-child svg {
     display: none; /* the full chart is one tap away */
+  }
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-cursor] {
+  outline: 2px solid var(--accentText);
+  outline-offset: 2px;
+}
+kbd {
+  padding: 0 8px;
+  border: 1px solid var(--hairlineStrong);
+  border-radius: 4px;
+  font:
+    500 12px/24px Figtree,
+    sans-serif;
+  white-space: nowrap;
+}
+/* High contrast: the same palette with its quiet tones brought close to the ink */
+:root[data-contrast],
+:root[data-contrast] #side {
+  --soft: color-mix(in srgb, var(--ink) 92%, var(--p));
+  --faint: color-mix(in srgb, var(--ink) 84%, var(--p));
+  --hairline: color-mix(in srgb, var(--ink) 48%, transparent);
+  --hairlineStrong: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+/* Team: one line per person, with hiring and rules at the side */
+.teamPage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 16px;
+  align-items: start;
+}
+.roster {
+  padding: 4px 16px;
+}
+.worker {
+  display: grid;
+  grid-template-columns: 20px minmax(112px, 1fr) minmax(0, 1.6fr) 128px 128px 32px;
+  gap: 0 16px;
+  align-items: center;
+  min-height: 56px;
+  padding: 8px 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.worker + .worker {
+  border-top: 1px solid var(--hairline);
+}
+.worker > .icon {
+  color: var(--soft);
+}
+.worker small {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+}
+.worker .doing small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-bottom: 4px;
+}
+.worker .gain {
+  text-align: right;
+}
+.worker .acts {
+  display: grid;
+  text-align: center;
+}
+small.brings {
+  color: var(--soft);
+}
+.hireRow .tip > span {
+  right: auto;
+  left: -80px;
+}
+.hireRow .row {
+  gap: 4px;
+}
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: right;
+}
+.compare th {
+  font-weight: 400;
+}
+.compare thead th {
+  color: var(--soft);
+}
+.compare :is(td, th) {
+  padding: 8px 0 8px 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+.compare tbody th {
+  padding-left: 0;
+  text-align: left;
+}
+.compare td {
+  font-weight: 500;
+}
+.worker .fire {
+  min-height: 32px;
+  padding: 4px;
+  color: var(--faint);
+}
+.worker > .soft {
+  grid-column: 1 / -1;
+}
+.hireRow {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--hairline);
+  font-size: 14px;
+  line-height: 20px;
+}
+.hireRow small {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+}
+#hiring p {
+  margin-bottom: 8px;
+}
+.strategies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.strategy {
+  border: 1px solid var(--hairline);
+}
+.strategy.on {
+  border-color: var(--ink);
+}
+#e7 {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  margin: 12px 0;
+}
+#ruleBox summary {
+  padding: 8px 0;
+  color: var(--soft);
+  font-size: 14px;
+  cursor: pointer;
+}
+.teamPage .strip .tile {
+  min-width: 88px;
+  padding: 8px;
+}
+.teamPage .strip .tile .card,
+.teamPage .strip .tile .slab {
+  --w: 64px;
+}
+.restoreButtons {
+  flex: none;
+}
+@container main (max-width: 960px) {
+  .teamPage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container main (max-width: 640px) {
+  .worker {
+    grid-template-columns: 20px minmax(0, 1fr) auto 32px;
+    gap: 4px 12px;
+    padding: 12px 0;
+  }
+  .worker .doing {
+    grid-area: 2 / 2;
+  }
+  .worker .gain {
+    grid-area: 1 / 3;
+  }
+  .worker .acts {
+    grid-area: 2 / 3 / 2 / 5;
+  }
+  .worker .fire {
+    grid-area: 1 / 4;
   }
 }

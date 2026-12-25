@@ -287,6 +287,7 @@
     current = -1,
     missedTicks = 0,
     activeLesson = null,
+    lastFocused = -1,
     lastScrolled = 0;
   const isActive = () => M.inTutorial() || !!activeLesson;
   const step = () =>
@@ -322,9 +323,9 @@
     v.style.animation = 'none';
     void v.offsetWidth;
     v.style.animation = '';
-    if (!p.done) b.focus({ preventScroll: true });
   }
   function goTo(n) {
+    lastFocused = -1;
     A.tutorialStep(n);
     current = -1;
   }
@@ -337,6 +338,22 @@
       v = layer.querySelector('.speech'),
       W = innerWidth,
       H = innerHeight;
+    // whoever plays with the keyboard or a screen reader lands on what the step asks for,
+    // once the card is in its place: moving it into a dialog would lose the focus
+    if (lastFocused !== current) {
+      const sel = p.done && p.allow?.(),
+        target = sel ? [...document.querySelectorAll(sel)].find(e => e.getClientRects().length) : p.done && el,
+        b = !p.done
+          ? layer.querySelector('#tour-next')
+          : target?.matches?.('button')
+            ? target
+            : target?.querySelector?.('button');
+      if (b && !b.disabled) {
+        lastFocused = current;
+        if (p.done) b.setAttribute('aria-describedby', 'tour-title tour-text');
+        b.focus({ preventScroll: true });
+      }
+    }
     if (!el) {
       f.className = 'spotlight none';
       f.style.cssText = '';

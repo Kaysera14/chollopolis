@@ -84,6 +84,7 @@
         display: false,
         sell: false,
         sellMax: 20,
+        sellGraded: false,
         recycle: false,
       },
       autoTimer: 0,
@@ -118,6 +119,9 @@
       lessons: [],
       withdrawAutomatically: true,
       muted: false,
+      volume: 100,
+      textSize: 100,
+      contrast: false,
       mode: '',
       filterSide: 'right',
       onlyFree: true,
@@ -752,6 +756,10 @@
       else S.alerts.push({ c, up, from: S.priceHistory[c].at(-1) });
       return at < 0;
     },
+    // Hands over to the assistant whatever was taken back by hand
+    handOver() {
+      for (const i of itemsIn('inv')) delete i.byHand;
+    },
     // Known fakes leave for good: recycled for their paper, or destroyed for a little reputation
     scrapFakes(ids, how) {
       const l = itemsIn('inv').filter(i => i.fake && i.known && ids.includes(i.id));
@@ -847,6 +855,7 @@
       const i = S.items.find(x => x.id === id && x.st === 'inv');
       if (!i || itemsIn('shop').length >= PREMISES[S.premises].h || S.level < 2) return false;
       i.st = 'shop';
+      delete i.byHand;
       return true;
     },
     displayTheBest() {
@@ -898,6 +907,7 @@
       i.paid = (i.paid || 0) + p;
       const team = i.st === 'team';
       if (team) i.team = 1; // it goes back to the team stock
+      delete i.byHand;
       i.st = 'grading';
       S.grading.push({ id: i.id, house, t: 0, t0: c.t * (has('insta') ? 0.5 : 1), team });
       return true;
@@ -974,6 +984,10 @@
         notice(tr('You scuffed the card opening the capsule.'));
       } else notice(tr('{0} is raw again.', name(i)));
       return true;
+    },
+    // With the kit it takes one press, but the result is never a perfect one
+    restoreWithKit(id, mode) {
+      return has('restoreKit') ? A.restore(id, mode, 1) : null;
     },
     restore(id, mode, score) {
       // score comes from the minigame: 0 miss, 1 good, 2 perfect
@@ -1181,6 +1195,9 @@
         'stats',
         'nextId',
         'muted',
+        'volume',
+        'textSize',
+        'contrast',
         'mode',
         'goal',
         'rules',
@@ -1409,6 +1426,7 @@
     }
     return kept;
   }
+  const toList = i => (S.auto.sell && value(i) <= S.auto.sellMax) || (S.auto.sellGraded && i.grade != null);
   const autoOn = k => has('autopilot') && S.auto[k];
   // The inventory assistant. Cards taken back by hand (i.byHand) are left alone until they are used again.
   function runAssistant() {
@@ -1433,16 +1451,17 @@
       loose = free().filter(i => !kept.has(i.id) && !forGrading(i));
     if (S.auto.display)
       loose
-        .filter(i => !(S.auto.sell && value(i) <= sellMax))
+        .filter(i => !(S.auto.sell && value(i) <= sellMax)) // the cheap ones would only take up room
         .sort((a, b) => value(b) - value(a))
         .slice(0, Math.max(0, PREMISES[S.premises].h - itemsIn('shop').length))
         .forEach(i => A.putOnDisplay(i.id));
-    if (S.auto.sell) for (const i of loose) if (i.st === 'inv' && value(i) <= sellMax) A.listForSale(i.id);
+    for (const i of loose) if (i.st === 'inv' && toList(i)) A.listForSale(i.id);
   }
   // Why the assistant leaves a free card alone, in words. Nothing while it is off or about to act.
   function assistantReason(i, isKept = keptIds().has(i.id)) {
     const a = S.auto;
-    if (!has('autopilot') || i.st !== 'inv' || !['grade', 'display', 'sell', 'recycle'].some(k => a[k])) return '';
+    if (!has('autopilot') || i.st !== 'inv' || !['grade', 'display', 'sell', 'sellGraded', 'recycle'].some(k => a[k]))
+      return '';
     if (i.fake && i.known) return a.recycle ? '' : tr('It is a fake, and recycling them is turned off.');
     if (i.byHand) return tr('You took it back by hand, so the assistant leaves it to you.');
     const c = HOUSES.find(x => x.id === a.house),
@@ -1454,11 +1473,14 @@
         ? ''
         : tr('Waiting to be graded: the fee is {0} and you need {1} in cash.', eur(fee), eur(fee * 4));
     }
-    if (!a.sell && !a.display)
+    if (!a.sell && !a.display && !a.sellGraded)
       return a.grade ? tr('It is not worth grading by your rules, and nothing else is on.') : '';
     if (isKept) return tr('It is one of those you chose to keep.');
-    if (a.sell && v <= a.sellMax) return '';
-    if (!a.display) return tr('It is worth more than the {0} you list up to.', eur(a.sellMax));
+    if (toList(i)) return '';
+    if (!a.display)
+      return a.sell
+        ? tr('It is worth more than the {0} you list up to.', eur(a.sellMax))
+        : tr('You only list graded cards.');
     if (itemsIn('shop').length < PREMISES[S.premises].h) return '';
     return a.sell
       ? tr('The shop window is full, and it is worth more than the {0} you list up to.', eur(a.sellMax))
@@ -1477,6 +1499,43 @@
     if (k === 'display' && itemsIn('shop').length >= PREMISES[S.premises].h) return tr('The shop window is full.');
     return '';
   }
+  // What someone in the team brings, in figures, so training can be compared before paying for it
+  function workerStats(k, rank) {
+    const R = RANKS[rank],
+      hasManager = S.team.some(x => x.k === 'manager');
+    if (k === 'manager')
+      return [
+        [tr('Speed of the whole team'), '+' + pct(0.2 + rank * 0.12)],
+        [tr('Mistakes of the whole team'), tr('halved')],
+      ];
+    const every = [tr('One task every'), tr('{0}s', Math.round((ROLES[k].t * R.v) / teamSpeed()))];
+    if (k === 'promoter')
+      return [
+        [tr('Visitors to your shop'), '+' + pct(0.25 + rank * 0.25)],
+        [tr('Reputation per video'), '+' + num(0.6 + rank * 0.6, 1)],
+        every,
+      ];
+    if (k === 'appraiser') return [every];
+    return [
+      every,
+      ...(k === 'scout'
+        ? [
+            [tr('Cards looked at each time'), 4 + rank * 3],
+            [tr('Room it adds to the stock'), 12],
+          ]
+        : []),
+      [tr('Mistakes'), pct(R.e * (hasManager ? 0.5 : 1), 1)],
+    ];
+  }
+  // How several of the same role add up
+  const roleStacking = k =>
+    ({
+      manager: tr('The speed of several managers adds up. Mistakes are halved only once, however many there are.'),
+      promoter: tr('The visitors of several promoters add up, and so does the reputation.'),
+      scout: tr('Each scout works on their own and adds room to the stock.'),
+      seller: tr('Each seller works on their own: two sell twice as much, if there is stock.'),
+      appraiser: tr('Each appraiser works on their own.'),
+    })[k];
   const teamRoom = () => 12 * Math.max(1, S.team.filter(x => x.k === 'scout').length);
   const teamHouse = () => (has(S.rules.house) ? S.rules.house : HOUSES.find(c => has(c.membership))?.id);
   const worthGrading = i => i.grade == null && !i.known && i.condition >= 66 && marketValue(i) >= S.rules.gradingMin;
@@ -1567,7 +1626,7 @@
     for (const i of itemsIn('listed')) {
       if ((i.t -= dt) <= 0) {
         i.st = 'inv';
-        if (!autoOn('sell') || value(i) > S.auto.sellMax) emit('unsold', { i });
+        if (!has('autopilot') || !toList(i)) emit('unsold', { i });
         continue;
       }
       if (rnd() < 1 - Math.exp(-saleRate(i.price / value(i)) * dt)) {
@@ -1907,11 +1966,15 @@
     if (n.strategy) Object.assign(n.rules, STRATEGIES[n.strategy].rules); // they may have changed since
     n.ownRules = n.strategy ? newState().rules : null;
     if (n.ownRules) merge(n.ownRules, d.ownRules);
+    n.volume = clamp(n.volume, 0, 200);
+    n.textSize = [100, 115, 130].includes(n.textSize) ? n.textSize : 100;
     n.listing.percent = clamp(n.listing.percent, 50, 200);
     if (n.filterSide !== 'left') n.filterSide = 'right';
     n.today = readDay(d.today, ['rep', 'start']);
     n.report = readDay(d.report, ['rep']);
     n.dayOver = !!n.report;
+    // up to 1.3.2 this mark outlived the grading it was made for, and the assistant ignored the card forever
+    if (!('volume' in d)) n.items.forEach(i => delete i.byHand);
     n.auto.house = HOUSES.some(c => c.id === n.auto.house) ? n.auto.house : 'bolt';
     n.rules.house = HOUSES.some(c => c.id === n.rules.house) ? n.rules.house : 'bolt';
     n.lots = [];
@@ -2042,6 +2105,8 @@
     taskTime,
     teamSpeed,
     teamRoom,
+    workerStats,
+    roleStacking,
     keptIds,
     assistantReason,
     assistantRuleReason,

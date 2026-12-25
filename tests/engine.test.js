@@ -730,3 +730,65 @@ test('a price alert goes off once, when the price gets there', () => {
   );
   M.listen(() => {});
 });
+test("a card taken back by hand is the assistant's again once it has been graded", () => {
+  const S = start(4);
+  S.upgrades.push('noble', 'autopilot', 'warehouse');
+  A.pack(0);
+  const l = M.itemsIn('inv').slice(0, 4);
+  S.items = [...l]; // nothing else competes for the window
+  l.forEach(i => (i.fake = 0));
+  const run = () => {
+    S.autoTimer = 0;
+    M.step(0.25);
+  };
+  l.forEach(i => A.putOnDisplay(i.id));
+  l.forEach(i => A.takeOffDisplay(i.id));
+  Object.assign(S.auto, { display: true, sell: true, sellMax: 0 });
+  run();
+  assert.ok(
+    l.every(i => i.st === 'inv'),
+    'until then it is left alone',
+  );
+  l.forEach(i => A.submitForGrading(i.id, 'noble'));
+  S.grading.forEach(j => (j.t = j.t0));
+  l.forEach(i => A.reveal(i.id, true));
+  run();
+  assert.ok(l.every(i => i.st === 'shop'));
+  // with the window full the rest can be listed, if the player wants that
+  l.forEach(i => A.takeOffDisplay(i.id));
+  A.handOver();
+  Object.assign(S.auto, { display: false, sellGraded: true });
+  run();
+  assert.ok(l.every(i => i.st === 'listed'));
+  // games saved with the stuck mark are set free
+  const g = JSON.parse(M.save());
+  delete g.volume;
+  g.items.forEach(i => (i.byHand = 1));
+  M.load(g, g.ts);
+  assert.ok(M.S.items.every(i => !i.byHand));
+});
+test('what the team page promises is what the team does', () => {
+  const S = start(6);
+  const speed = () => M.teamSpeed();
+  assert.equal(speed(), 1);
+  A.hire('manager');
+  const promised = r => parseFloat(M.workerStats('manager', r)[0][1].replace('+', '')) / 100;
+  near(speed(), 1 + promised(0), 1e-9, 'one manager');
+  A.hire('manager');
+  A.train(S.team[1].id);
+  near(speed(), 1 + promised(0) + promised(1), 1e-9, 'two managers add up');
+  A.hire('promoter');
+  near(M.promo(), parseFloat(M.workerStats('promoter', 0)[0][1].replace('+', '')) / 100, 1e-9, 'promoter');
+  for (const k of Object.keys(D.ROLES)) assert.ok(M.roleStacking(k) && M.workerStats(k, 2).length);
+});
+test('the restoring kit gives the normal result and nothing better', () => {
+  const S = start(4);
+  A.pack(0);
+  const [i, j] = M.itemsIn('inv');
+  Object.assign(i, { condition: 50, restored: 0 });
+  Object.assign(j, { condition: 50, restored: 0 });
+  assert.equal(A.restoreWithKit(i.id, 'clean'), null, 'not without the upgrade');
+  A.buyUpgrade('restoreKit');
+  assert.equal(A.restoreWithKit(i.id, 'clean'), A.restore(j.id, 'clean', 1));
+  assert.equal(i.condition, j.condition);
+});
