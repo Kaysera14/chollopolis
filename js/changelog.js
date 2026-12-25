@@ -14,6 +14,7 @@
           [
             tr('New Settings page, with your three games in sight.'),
             tr('Six new themes: Trainer, Sunset, Forest, Ocean, Retro console and Bubblegum.'),
+            tr('After an update, the game tells you what has changed.'),
             tr('The grading houses sit above the details of each card.'),
             tr("Your team's strategy and rules can be changed while paused."),
           ],

@@ -1445,7 +1445,35 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       return `${head}<p class="soft grow">${tr("This game can't be read")}</p><div class="acc">${button('deleteSlot', f.n, tr('Delete'), { k: 'ch danger' })}</div>`;
     return `${head}<div class="grow"><small>${d.levelName}, ${tr('day {0}', d.day)}${d.stars ? tr(', franchise ×{0}', M.num(1 + 0.25 * d.stars, 2)) : ''}</small><div class="price">${E(d.netWorth)}</div><i class="bar accent gap"><b style="width:${(d.alb / D.TOTAL) * 100}%"></b></i><small>${tr('{0} of {1} cards in the album', d.alb, D.TOTAL)}</small>${f.ts ? `<small>${tr('Last played {0}', formatDate(f.ts))}</small>` : ''}</div><div class="acc">${isCurrent ? button('copySave', 0, tr('Copy save'), { k: 'ch' }) + button('openLoadCode', 0, tr('Load code'), { k: 'ch' }) + button('eraseSave', 0, tr('Start over'), { k: 'ch danger' }) : button('slot', f.n, tr('Play'), { k: 'ch primary' }) + button('deleteSlot', f.n, tr('Delete'), { k: 'ch danger' })}</div>`;
   }
-  let newVersion = false;
+  let newVersion = false; // there is an update this player has not read about
+  function markVersionSeen() {
+    newVersion = false;
+    try {
+      localStorage.setItem(STORAGE_KEY + '-version', window.CHANGELOG[0].v);
+    } catch {}
+  }
+  // Every release since the last one this player saw. Before 1.2 the game did not keep track of it.
+  function unreadReleases() {
+    let last = null;
+    try {
+      last = localStorage.getItem(STORAGE_KEY + '-version');
+    } catch {}
+    const at = v => window.CHANGELOG.findIndex(x => x.v === v);
+    return window.CHANGELOG.slice(0, at(last) < 0 ? at('1.1') : at(last));
+  }
+  // Shown once after an update, with time stopped. Whatever else was waiting comes afterwards.
+  function showUpdate(releases, next) {
+    markVersionSeen();
+    M.setLessonOpen(true);
+    openDialog(
+      `<div class="dl"><div class="row"><span class="badge">${icon('upgrades')}</span><div><h2>${tr('The game has been updated')}</h2><p class="soft">${tr(releases.length === 1 ? 'This has changed since you last played.' : '{0} versions since you last played.', releases.length)}</p></div></div>${releases.map(releaseHtml).join('')}<p class="soft">${tr('You can read it again in Settings.')}</p>${button('close', 0, tr('Carry on playing'), { k: 'brand g' })}</div>`,
+      560,
+    );
+    afterDialog = () => {
+      M.setLessonOpen(false);
+      next();
+    };
+  }
   const releaseHtml = x =>
     `<div class="release"><h3>${x.v} <span class="soft">${x.title}</span></h3><small>${releaseDate(x)}</small>${x.groups.map(([t, l]) => `<h4>${t}</h4><ul>${l.map(y => `<li>${y}</li>`).join('')}</ul>`).join('')}</div>`;
   const releaseDate = x =>
@@ -1482,12 +1510,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       $('listPercent').value = S().listing.percent;
       $('listAsk').checked = S().listing.ask;
       $('soundOn').checked = !S().muted;
-      if (newVersion) {
-        newVersion = false;
-        try {
-          localStorage.setItem(STORAGE_KEY + '-version', window.CHANGELOG[0].v);
-        } catch {}
-      }
+      markVersionSeen();
       readSlots();
     },
     p() {
@@ -1651,8 +1674,16 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   const closeDialog = () => {
     if (!$('dlg').open) return;
     $('dlg').close();
-    startNextDay();
+    dialogClosed();
   };
+  let afterDialog = null; // what waits for the open dialog to be closed
+  function dialogClosed() {
+    endPulls();
+    startNextDay();
+    const next = afterDialog;
+    afterDialog = null;
+    next?.();
+  }
   function startNextDay() {
     if (!reportOpen) return;
     reportOpen = false;
@@ -2380,8 +2411,8 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     }
   });
   $('dlg').addEventListener('close', () => {
-    endPulls();
-    startNextDay();
+    if ($('dlg').open) return; // another dialog has already taken its place
+    dialogClosed();
     render();
   });
   document.addEventListener('input', e => {
@@ -2456,10 +2487,9 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     } else r = loadText(t);
     document.documentElement.lang = I18N.lang;
     for (const k of ['nav', 'tabbar']) $(k).setAttribute('aria-label', tr('Sections'));
-    try {
-      // new players have nothing to catch up on
-      newVersion = !!t && localStorage.getItem(STORAGE_KEY + '-version') !== window.CHANGELOG[0].v;
-    } catch {}
+    const unread = t ? unreadReleases() : [];
+    if (unread.length) newVersion = true;
+    else markVersionSeen(); // a first game has nothing to catch up on
     $('gear').title = tr('Settings');
     $('gear').setAttribute('aria-label', tr('Settings'));
     document.querySelectorAll('[data-label]').forEach(e => {
@@ -2471,7 +2501,8 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       sessionStorage.removeItem(STORAGE_KEY + '-view');
     } catch {}
     showView(returnView || restored?.view || (S().stats.purchases ? 'home' : 'market'));
-    showAwayReport(r);
+    if (unread.length && !M.inTutorial()) showUpdate(unread, () => showAwayReport(r));
+    else showAwayReport(r);
     Tutorial.init({
       show: showView,
       view: () => view,

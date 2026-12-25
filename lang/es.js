@@ -1248,4 +1248,10 @@
   'Retro console': 'Consola retro',
   'Bubblegum': 'Chicle',
   'Six new themes: Trainer, Sunset, Forest, Ocean, Retro console and Bubblegum.': 'Seis temas nuevos: Entrenador, Atardecer, Bosque, Océano, Consola retro y Chicle.',
+  'The game has been updated': 'El juego se ha actualizado',
+  'This has changed since you last played.': 'Esto ha cambiado desde la última vez que jugaste.',
+  '{0} versions since you last played.': '{0} versiones desde la última vez que jugaste.',
+  'You can read it again in Settings.': 'Puedes volver a leerlo en Ajustes.',
+  'Carry on playing': 'Seguir jugando',
+  'After an update, the game tells you what has changed.': 'Después de una actualización, el juego te cuenta qué ha cambiado.',
 };
