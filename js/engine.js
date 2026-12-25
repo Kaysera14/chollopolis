@@ -120,6 +120,8 @@
       mode: '',
       filterSide: 'right',
       onlyFree: true,
+      inventoryShow: 'all',
+      inventorySort: 'recent',
       stats: {
         purchases: 0,
         sales: 0,
@@ -1166,6 +1168,8 @@
         'warnGradingCost',
         'filterSide',
         'onlyFree',
+        'inventoryShow',
+        'inventorySort',
         'tutorialStep',
         'tutorialDone',
         'lessons',

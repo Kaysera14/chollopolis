@@ -582,3 +582,16 @@ test('the inventory assistant needs its upgrade and follows the rules', () => {
   M.step(0.25);
   assert.equal(i.st, 'inv');
 });
+test('the inventory view is saved with the game', () => {
+  const S = start(4);
+  assert.deepEqual([S.inventoryShow, S.inventorySort], ['all', 'recent']);
+  Object.assign(S, { inventoryShow: 'slab', inventorySort: 'value' });
+  const g = JSON.parse(M.save());
+  M.load(g, g.ts);
+  assert.deepEqual([M.S.inventoryShow, M.S.inventorySort], ['slab', 'value']);
+  // a game saved by an older version has neither
+  delete g.inventoryShow;
+  delete g.inventorySort;
+  M.load(g, g.ts);
+  assert.deepEqual([M.S.inventoryShow, M.S.inventorySort], ['all', 'recent']);
+});

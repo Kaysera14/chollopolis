@@ -25,8 +25,21 @@
     type: 'all',
     sortBy: 'newest',
     q: '',
-    inv: 'all',
-    invSort: 'recent',
+    // these two are saved with the game, so they survive a reload
+    get inv() {
+      const k = S().inventoryShow;
+      return INV_TYPES.some(x => x[0] === k) ? k : 'all';
+    },
+    set inv(k) {
+      S().inventoryShow = k;
+    },
+    get invSort() {
+      const k = S().inventorySort;
+      return INV_SORTS.some(x => x[0] === k) ? k : 'recent';
+    },
+    set invSort(k) {
+      S().inventorySort = k;
+    },
     maxPrice: 0,
     minRarity: 0,
     onlyMissing: false,
