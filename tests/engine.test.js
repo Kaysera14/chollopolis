@@ -666,3 +666,37 @@ test('the version being released has its sample save', () => {
   const { v } = globalThis.CHANGELOG[0];
   assert.ok(fs.existsSync(path.join(__dirname, `fixtures/save-${v}.json`)), `run: node tools/make-fixture.js ${v}`);
 });
+test('the assistant either acts on a card or says why not', () => {
+  const S = start(4);
+  S.upgrades.push('noble', 'autopilot', 'warehouse');
+  for (let k = 0; k < 6; k++) A.pack(k);
+  const inv = M.itemsIn('inv');
+  assert.ok(
+    inv.every(i => M.assistantReason(i) === ''),
+    'nothing to say while it is off',
+  );
+  inv.forEach((i, k) => Object.assign(i, { fake: k === 0 ? 1 : 0, known: k === 0 ? 1 : 0, byHand: k === 1 ? 1 : 0 }));
+  const run = () => {
+    S.autoTimer = 0;
+    M.step(0.25);
+  };
+  Object.assign(S.auto, { grade: true, gradeMin: 100, house: 'noble', display: true, sell: true, sellMax: 20 });
+  S.keep.minR = 3;
+  S.money = 300;
+  run();
+  const left = M.itemsIn('inv');
+  assert.ok(left.length > 3);
+  assert.ok(
+    left.every(i => M.assistantReason(i)),
+    'whatever it leaves has a reason',
+  );
+  assert.ok(new Set(left.map(i => M.assistantReason(i))).size >= 4, 'and not always the same');
+  assert.ok(M.assistantRuleReason('grade') && M.assistantRuleReason('display'));
+  // with cash the cards waiting to be graded go, so they no longer need explaining
+  S.money = 1e6;
+  const waiting = left.filter(i => i.grade == null && !i.known && !i.byHand && M.value(i) >= 100);
+  assert.ok(waiting.length && waiting.every(i => M.assistantReason(i) === ''));
+  run();
+  assert.ok(waiting.every(i => i.st === 'grading'));
+  assert.equal(M.assistantRuleReason('grade'), '');
+});

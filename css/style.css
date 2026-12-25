@@ -3686,3 +3686,66 @@ input.switch:checked::before {
     min-height: 40px;
   }
 }
+.filePick {
+  position: relative;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.filePick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.filePick:has(input:focus-visible) {
+  outline: 2px solid var(--accentText);
+  outline-offset: 2px;
+}
+/* An icon with its explanation */
+.tip {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--accentText);
+  cursor: help;
+}
+.tip > span {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 5;
+  width: max-content;
+  max-width: 240px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  text-align: left;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.12s var(--ease);
+}
+.tip:hover > span,
+.tip:focus > span {
+  opacity: 1;
+  visibility: visible;
+}
+.tip.onCard {
+  position: absolute;
+  right: 44px;
+  top: 12px;
+}
+.it:has(> .onCard) .grow {
+  padding-right: 64px;
+}

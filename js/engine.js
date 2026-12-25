@@ -1429,6 +1429,44 @@
         .forEach(i => A.putOnDisplay(i.id));
     if (S.auto.sell) for (const i of loose) if (i.st === 'inv' && value(i) <= sellMax) A.listForSale(i.id);
   }
+  // Why the assistant leaves a free card alone, in words. Nothing while it is off or about to act.
+  function assistantReason(i, isKept = keptIds().has(i.id)) {
+    const a = S.auto;
+    if (!has('autopilot') || i.st !== 'inv' || !['grade', 'display', 'sell', 'recycle'].some(k => a[k])) return '';
+    if (i.fake && i.known) return a.recycle ? '' : tr('It is a fake, and recycling them is turned off.');
+    if (i.byHand) return tr('You took it back by hand, so the assistant leaves it to you.');
+    const c = HOUSES.find(x => x.id === a.house),
+      fee = c.fee + c.shipping,
+      v = value(i);
+    if (a.grade && i.grade == null && v >= a.gradeMin) {
+      if (!has(c.membership)) return tr('It should be graded, but you have no account with {0}.', c.n);
+      return fee <= S.money / 4
+        ? ''
+        : tr('Waiting to be graded: the fee is {0} and you need {1} in cash.', eur(fee), eur(fee * 4));
+    }
+    if (!a.sell && !a.display)
+      return a.grade ? tr('It is not worth grading by your rules, and nothing else is on.') : '';
+    if (isKept) return tr('It is one of those you chose to keep.');
+    if (a.sell && v <= a.sellMax) return '';
+    if (!a.display) return tr('It is worth more than the {0} you list up to.', eur(a.sellMax));
+    if (itemsIn('shop').length < PREMISES[S.premises].h) return '';
+    return a.sell
+      ? tr('The shop window is full, and it is worth more than the {0} you list up to.', eur(a.sellMax))
+      : tr('The shop window is full.');
+  }
+  // The same, for a whole rule
+  function assistantRuleReason(k) {
+    const a = S.auto;
+    if (!a[k]) return '';
+    if (k === 'grade') {
+      const c = HOUSES.find(x => x.id === a.house),
+        fee = c.fee + c.shipping;
+      if (!has(c.membership)) return tr('You have no account with {0}.', c.n);
+      if (fee > S.money / 4) return tr('The fee is {0} and you need {1} in cash.', eur(fee), eur(fee * 4));
+    }
+    if (k === 'display' && itemsIn('shop').length >= PREMISES[S.premises].h) return tr('The shop window is full.');
+    return '';
+  }
   const teamRoom = () => 12 * Math.max(1, S.team.filter(x => x.k === 'scout').length);
   const teamHouse = () => (has(S.rules.house) ? S.rules.house : HOUSES.find(c => has(c.membership))?.id);
   const worthGrading = i => i.grade == null && !i.known && i.condition >= 66 && marketValue(i) >= S.rules.gradingMin;
@@ -1984,6 +2022,8 @@
     teamSpeed,
     teamRoom,
     keptIds,
+    assistantReason,
+    assistantRuleReason,
     promo,
     starsAvailable,
     fits,

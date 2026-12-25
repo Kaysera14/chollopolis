@@ -143,6 +143,7 @@
     go: 'M9 5l7 7-7 7',
     check: 'M5 12l5 5 9-10',
     close: 'M6 6l12 12M18 6L6 18',
+    info: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 11v5M12 8h.01',
     sound: 'M4 9v6h4l5 4V5L8 9zM16 9q2 3 0 6M18.5 6.5q4 5.5 0 11',
     muted: 'M4 9v6h4l5 4V5L8 9zM16.5 9.5l5 5M21.5 9.5l-5 5',
     scout: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5',
@@ -974,6 +975,11 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       'How centred the picture is. Below 70 the grade stops at 9, and below 60 at 8. The magnifying glass shows it.',
     ),
     LEAN_HINT = tr('Which way the picture leans. It only describes it: what counts is the centring.');
+  // A small mark that explains itself when you point at it, tap it or reach it with the keyboard
+  const tip = (t, k = '') =>
+    t
+      ? `<button type="button" class="tip ${k}" aria-label="${esc(sentence(t))}">${icon('info')}<span role="tooltip">${sentence(t)}</span></button>`
+      : '';
   const itemHtml = (i, isKept) => {
     const v = M.value(i),
       g = margin(i),
@@ -988,7 +994,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         : isFree && i.fake && i.known
           ? `<div class="acc">${button('scrap', i.id, tr('Recycle for {0}', E(v)), { k: 'ch primary', x: 'recycle' })}${button('scrap', i.id, tr('Destroy'), { k: 'ch', x: 'destroy', t: tr('It gives nothing back, but +0.2 reputation') })}${button('sell', i.id, tr('Sell'), { k: 'ch quiet', t: tr('Buyers return most fakes, and each return costs 2 reputation') })}</div>`
           : isFree
-            ? `<div class="acc">${button('sell', i.id, percent === 100 ? tr('Sell') : tr('Sell at {0}', pct(percent / 100)), { k: 'ch primary' })}${button('price', i.id, tr('Set price'), { k: 'ch' })}${S().level >= 2 && M.itemsIn('shop').length < D.PREMISES[S().premises].h ? button('putOnDisplay', i.id, tr('To the window'), { k: 'ch' }) : ''}</div><button class="b corner" data-live data-action="showcase" data-id="${i.id}" title="${tr("Put in the showcase: won't be sold and takes no slot")}" aria-label="${tr('Showcase')}">${icon('crown')}</button>`
+            ? `<div class="acc">${button('sell', i.id, percent === 100 ? tr('Sell') : tr('Sell at {0}', pct(percent / 100)), { k: 'ch primary' })}${button('price', i.id, tr('Set price'), { k: 'ch' })}${S().level >= 2 && M.itemsIn('shop').length < D.PREMISES[S().premises].h ? button('putOnDisplay', i.id, tr('To the window'), { k: 'ch' }) : ''}</div><button class="b corner" data-live data-action="showcase" data-id="${i.id}" title="${tr("Put in the showcase: won't be sold and takes no slot")}" aria-label="${tr('Showcase')}">${icon('crown')}</button>${tip(M.assistantReason(i, !!isKept), 'onCard')}`
             : busyHtml(i)
     }`;
   };
@@ -1053,7 +1059,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   function showAssistant() {
     const a = S().auto,
       check = (k, t) =>
-        `<label class="check"><input type="checkbox" id="auto-${k}" ${a[k] ? 'checked' : ''}>${t}</label>`,
+        `<span class="row"><label class="check"><input type="checkbox" id="auto-${k}" ${a[k] ? 'checked' : ''}>${t}</label><span id="why-${k}">${tip(M.assistantRuleReason(k))}</span></span>`,
       amount = (k, t) => `<input id="auto-${k}" inputmode="numeric" value="${a[k]}" aria-label="${t}">`,
       open = D.HOUSES.filter(h => M.has(h.membership));
     openDialog(
@@ -1655,8 +1661,9 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       return `${head}<p class="soft grow">${tr('Empty. Start another business from scratch.')}</p><div class="acc">${button('slot', f.n, tr('New game'), { k: 'ch' })}</div>`;
     if (f.unreadable)
       return `${head}<p class="soft grow">${tr("This game can't be read")}</p><div class="acc">${button('deleteSlot', f.n, tr('Delete'), { k: 'ch danger' })}</div>`;
-    return `${head}<div class="grow"><small>${d.levelName}, ${tr('day {0}', d.day)}${d.stars ? tr(', franchise ×{0}', M.num(1 + 0.25 * d.stars, 2)) : ''}</small><div class="price">${E(d.netWorth)}</div><i class="bar accent gap"><b style="width:${(d.alb / D.TOTAL) * 100}%"></b></i><small>${tr('{0} of {1} cards in the album', d.alb, D.TOTAL)}</small>${f.ts ? `<small>${tr('Last played {0}', formatDate(f.ts))}</small>` : ''}</div><div class="acc">${isCurrent ? button('copySave', 0, tr('Copy save'), { k: 'ch' }) + button('openLoadCode', 0, tr('Load code'), { k: 'ch' }) + button('eraseSave', 0, tr('Start over'), { k: 'ch danger' }) : button('slot', f.n, tr('Play'), { k: 'ch primary' }) + button('deleteSlot', f.n, tr('Delete'), { k: 'ch danger' })}</div>`;
+    return `${head}<div class="grow"><small>${d.levelName}, ${tr('day {0}', d.day)}${d.stars ? tr(', franchise ×{0}', M.num(1 + 0.25 * d.stars, 2)) : ''}</small><div class="price">${E(d.netWorth)}</div><i class="bar accent gap"><b style="width:${(d.alb / D.TOTAL) * 100}%"></b></i><small>${tr('{0} of {1} cards in the album', d.alb, D.TOTAL)}</small>${f.ts ? `<small>${tr('Last played {0}', formatDate(f.ts))}</small>` : ''}</div><div class="acc">${isCurrent ? button('downloadSave', 0, tr('Download'), { k: 'ch' }) + button('openLoadCode', 0, tr('Load'), { k: 'ch' }) + (backup ? button('restoreBackup', 0, tr('Previous session'), { k: 'ch' }) : '') + button('eraseSave', 0, tr('Start over'), { k: 'ch danger' }) : button('slot', f.n, tr('Play'), { k: 'ch primary' }) + button('deleteSlot', f.n, tr('Delete'), { k: 'ch danger' })}</div>`;
   }
+  let backup = null; // the previous session of the game being played
   let newVersion = false; // there is an update this player has not read about
   function markVersionSeen() {
     newVersion = false;
@@ -1887,6 +1894,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     renderGoal();
     V[view].p();
     showDayReport();
+    for (const k of ['grade', 'display']) put($('why-' + k), tip(M.assistantRuleReason(k)));
     for (const b of document.querySelectorAll('[data-cost]')) {
       const no = s.money < +b.dataset.cost;
       if (b.disabled !== no) b.disabled = no;
@@ -2484,6 +2492,37 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       return null;
     }
   }
+  // One copy of how each game was before this session. It is only replaced when the saved game is at
+  // least half an hour newer, so reloading twice after something goes wrong does not lose the good one.
+  const backupKey = n => slotKey(n) + '-antes';
+  function keepBackup(text, force) {
+    try {
+      const now = JSON.parse(text),
+        old = JSON.parse(localStorage.getItem(backupKey(slot)) || 'null');
+      if (now && (force || !old || !(old.ts > now.ts - 18e5))) localStorage.setItem(backupKey(slot), text);
+    } catch {} // no room for it, or nothing readable to keep
+    readBackup();
+  }
+  function readBackup() {
+    backup = null;
+    try {
+      const d = JSON.parse(localStorage.getItem(backupKey(slot)) || 'null');
+      if (d) backup = { day: +(d.day ?? d.dia) || 1, ts: +d.ts || 0, worth: +(d.worth ?? d.pat) || 0 };
+    } catch {}
+  }
+  // Replaces the game being played. What there was becomes the previous session, in case it was a mistake.
+  function replaceGame(text) {
+    const before = M.save(),
+      r = M.load(JSON.parse(text));
+    keepBackup(before, true);
+    closeDialog();
+    lastCash = null;
+    F.sel.clear();
+    showView('home');
+    toast(tr('Save loaded.'));
+    showAwayReport(r);
+    save();
+  }
   function readSlots() {
     slotSummaries = Array.from({ length: SLOT_COUNT }, (_, i) => {
       const n = i + 1;
@@ -2514,6 +2553,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     save();
     const { mode, muted, filterSide, notices } = S();
     useSlot(n);
+    keepBackup(readSlot(n));
     const isNew = !readSlot(n),
       r = loadText(readSlot(n));
     if (isNew) Object.assign(S(), { mode, muted, filterSide, notices: { ...notices } });
@@ -2811,18 +2851,33 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       save();
     },
     copySave: () => copyText(M.save()),
+    downloadSave: () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([M.save()], { type: 'application/json' }));
+      a.download = `chollopolis-${slot}-${tr('day {0}', S().day).replace(/\W+/g, '-')}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    },
     openLoadCode: () =>
       openDialog(
-        `<div class="dl"><h2>${tr('Load save')}</h2><p class="soft">${tr('Paste the code. It replaces your current game.')}</p><textarea id="saveCode" aria-label="${tr('Save code')}"></textarea><b class="bad" id="err"></b><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('loadCode', 0, tr('Load'), { k: 'primary' })}</div></div>`,
+        `<div class="dl"><div><h2>${tr('Load save')}</h2><p class="soft">${tr('It replaces your current game, which stays as the previous session.')}</p></div><label class="b g filePick">${tr('Choose a file')}<input type="file" id="saveFile" accept=".json,application/json,text/plain"></label><label class="stack">${tr('Or paste a code')}<textarea id="saveCode"></textarea></label><b class="bad" id="err"></b><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('loadCode', 0, tr('Load'), { k: 'primary' })}</div><p class="soft">${tr('To move a game without files, copy its code on the other device.')} ${button('copySave', 0, tr('Copy code'), { k: 'ch quiet' })}</p></div>`,
       ),
+    restoreBackup: () =>
+      openDialog(
+        `<div class="dl"><div><h2>${tr('Go back to the previous session?')}</h2><p class="soft">${tr('Day {0}, saved {1}.', backup.day, formatDate(backup.ts))} ${tr('Your current game takes its place, so you can undo this.')}</p></div><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('restoreBackupNow', 0, tr('Go back'), { k: 'primary' })}</div></div>`,
+        420,
+      ),
+    restoreBackupNow: () => {
+      try {
+        replaceGame(localStorage.getItem(backupKey(slot)));
+      } catch {
+        closeDialog();
+        toast(tr("Your saved game couldn't be read."));
+      }
+    },
     loadCode: () => {
       try {
-        const r = M.load(JSON.parse($('saveCode').value));
-        closeDialog();
-        showView('home');
-        toast(tr('Save loaded.'));
-        showAwayReport(r);
-        save();
+        replaceGame($('saveCode').value);
       } catch {
         $('err').textContent = tr("That code isn't valid. Copy all of it and paste it again.");
       }
@@ -2838,6 +2893,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       if (!isSlot(+k) || +k === slot) return;
       try {
         localStorage.removeItem(slotKey(+k));
+        localStorage.removeItem(backupKey(+k));
       } catch {}
       readSlots();
       toast(tr('Game {0} deleted.', k));
@@ -2849,6 +2905,10 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       ),
     eraseNow: () => {
       closeDialog();
+      try {
+        localStorage.removeItem(backupKey(slot));
+      } catch {}
+      readBackup();
       M.newGame();
       lastCash = null;
       showView('home');
@@ -2928,7 +2988,17 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     } else if (t.id === 'minRarity') F.minRarity = +t.value;
     else if (t.id === 'onlyMissing') F.onlyMissing = t.checked;
     else if (t.id === 'onlyFree') S().onlyFree = t.checked;
-    else if (t.id === 'auto-house') S().auto.house = t.value;
+    else if (t.id === 'saveFile') {
+      const file = t.files[0];
+      if (file)
+        file.text().then(text => {
+          try {
+            replaceGame(text);
+          } catch {
+            $('err').textContent = tr("That file isn't a saved game.");
+          }
+        });
+    } else if (t.id === 'auto-house') S().auto.house = t.value;
     else if (/^auto-(gradeMin|sellMax)$/.test(t.id)) {
       const k = t.id.slice(5),
         v = parseAmount(t.value);
@@ -2970,6 +3040,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     if (restored?.savedGame && isSlot(restored.slot)) n = restored.slot;
     useSlot(isSlot(n) ? n : 1);
     let r = null;
+    if (!restored?.savedGame) keepBackup(readSlot(slot));
     const t = restored?.savedGame || readSlot(slot),
       hasFirstVersionSave = () => {
         try {
