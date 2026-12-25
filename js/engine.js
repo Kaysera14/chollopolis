@@ -120,6 +120,21 @@
       mode: '',
       filterSide: 'right',
       onlyFree: true,
+      // which notices pop up on their own
+      notices: {
+        sold: true,
+        paying: true,
+        shop: true,
+        unsold: true,
+        returned: true,
+        withdrawn: true,
+        grades: true,
+        outbid: true,
+        won: true,
+        events: true,
+        album: true,
+        achievements: true,
+      },
       inventoryShow: 'all',
       inventorySort: 'recent',
       stats: {
@@ -1168,6 +1183,7 @@
         'warnGradingCost',
         'filterSide',
         'onlyFree',
+        'notices',
         'inventoryShow',
         'inventorySort',
         'tutorialStep',
@@ -1501,8 +1517,7 @@
     for (const i of itemsIn('listed')) {
       if ((i.t -= dt) <= 0) {
         i.st = 'inv';
-        if (!autoOn('sell') || value(i) > S.auto.sellMax)
-          notice(tr("{0} didn't sell and is back in your inventory.", name(i)));
+        if (!autoOn('sell') || value(i) > S.auto.sellMax) emit('unsold', { i });
         continue;
       }
       if (rnd() < 1 - Math.exp(-saleRate(i.price / value(i)) * dt)) {

@@ -301,13 +301,6 @@ textarea {
 a {
   color: var(--accentText);
 }
-.g2.even {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: start;
-}
-.even .stack {
-  align-content: start;
-}
 .credits .li {
   align-items: center;
 }
@@ -1487,7 +1480,6 @@ dialog.zoom {
   .g3,
   .g2,
   .g2.mirrored,
-  .g2.even,
   .pitGrid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3114,8 +3106,27 @@ dialog:not(.hiding) .beforeFlip {
   flex-wrap: wrap;
   gap: 8px;
 }
-.settingsGroups .panel h2 {
+.settings {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 720px);
+  gap: 32px;
+  align-items: start;
+}
+.settingsNav {
+  position: sticky;
+  top: 80px;
+  display: grid;
+  gap: 2px;
+}
+.settingsPart:not([hidden]) {
+  display: grid;
+  gap: 16px;
+}
+.settingsPart .panel > h2 {
   margin-bottom: 8px;
+}
+.settingsPart .panel > .setting:first-child {
+  border-top: 0;
 }
 .setting {
   display: flex;
@@ -3548,7 +3559,7 @@ input.switch:checked::before {
   width: 40%;
   height: auto;
 }
-@media (max-width: 360px) {
+@media (max-width: 430px) {
   #header .logo {
     display: none;
   }
@@ -3642,5 +3653,36 @@ input.switch:checked::before {
 @media (min-width: 961px) {
   .pausedNote:not(.big) {
     left: 232px;
+  }
+}
+.noticeTop {
+  flex-wrap: nowrap;
+  font-size: 14px;
+  line-height: 20px;
+}
+.noticeTop > span {
+  flex: none;
+}
+.noticeList .setting {
+  min-height: 44px;
+  padding: 4px 0;
+}
+.settingsPart .saves {
+  margin: 0;
+}
+@container main (max-width: 760px) {
+  .settings {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .settingsNav {
+    position: static;
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .settingsNav .option {
+    flex: none;
+    min-height: 40px;
   }
 }

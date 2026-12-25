@@ -595,3 +595,15 @@ test('the inventory view is saved with the game', () => {
   M.load(g, g.ts);
   assert.deepEqual([M.S.inventoryShow, M.S.inventorySort], ['all', 'recent']);
 });
+test('each notice can be turned off, and the choice is saved', () => {
+  const S = start(4);
+  assert.ok(Object.values(S.notices).every(x => x === true));
+  S.notices.sold = false;
+  const g = JSON.parse(M.save());
+  M.load(g, g.ts);
+  assert.equal(M.S.notices.sold, false);
+  assert.equal(M.S.notices.shop, true);
+  delete g.notices; // a game from before the switches keeps them all
+  M.load(g, g.ts);
+  assert.ok(Object.values(M.S.notices).every(x => x === true));
+});

@@ -49,6 +49,7 @@
     selectedLot: 0,
     albumSet: 0,
     backRoom: 0,
+    settings: 'look',
   };
 
   // ── Incremental rendering: only what changed is touched ──
@@ -1706,16 +1707,71 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     ['handheld', tr('Retro console')],
     ['bubblegum', tr('Bubblegum')],
   ];
+  // The notices that pop up on their own. Each one can be turned off, sound included.
+  const NOTICE_GROUPS = [
+    [
+      tr('Sales'),
+      [
+        ['sold', tr('Online sales')],
+        ['paying', tr('Buyers about to pay')],
+        ['shop', tr('Shop window sales')],
+        ['unsold', tr('Cards that come back unsold')],
+        ['returned', tr('Fakes that get returned')],
+        ['withdrawn', tr('Money withdrawn')],
+      ],
+    ],
+    [
+      tr('Grading and auctions'),
+      [
+        ['grades', tr('Grades ready')],
+        ['outbid', tr('When you are outbid')],
+        ['won', tr('Auctions you win')],
+      ],
+    ],
+    [
+      tr('Market and album'),
+      [
+        ['events', tr('Market events')],
+        ['album', tr('New cards in the album')],
+        ['achievements', tr('Achievements earned')],
+      ],
+    ],
+  ];
+  const NOTICES = NOTICE_GROUPS.flatMap(g => g[1]);
+  // One section at a time, with its menu at the side, or along the top on a phone
+  const SETTINGS = [
+    ['look', tr('Look##settings')],
+    ['notices', tr('Notices and sound')],
+    ['selling', tr('Selling')],
+    ['games', tr('Saved games')],
+    ['help', tr('Help and about')],
+  ];
+  const settingsPart = (id, html) => `<section class="settingsPart" data-part="${id}">${html}</section>`;
   V.settings = {
-    t: `<div class="title"><h1>${tr('Settings')}</h1></div><h2>${tr('Saved games')}</h2><p class="soft">${tr('Three separate businesses. They save themselves in this browser every few seconds.')}</p><div class="saves" id="a4"></div><div class="g2 even settingsGroups"><div class="stack"><section class="panel"><h2>${tr('Look and sound')}</h2><div class="themes" id="a1" role="group" aria-label="${tr('Theme')}"></div>${setting(
-      tr('Language'),
-      '',
-      `<select id="lang" aria-label="${tr('Language')}"><option value="">${tr('Automatic ({0})', I18N.LANGUAGES[I18N.system])}</option>${Object.entries(
-        I18N.LANGUAGES,
-      )
-        .map(([k, n]) => `<option value="${k}" lang="${k}">${n}</option>`)
-        .join('')}</select>`,
-    )}${setting(tr('Filter position'), tr('In the market and the inventory'), '<div class="segmented" id="a5"></div>')}${setting(tr('Sound'), '', toggle('soundOn', tr('Sound')))}</section><section class="panel"><h2>${tr('Selling')}</h2><div class="setting tall"><div class="row spread"><b>${tr('Your usual price')}</b><b id="a6"></b></div><input type="range" id="listPercent" min="50" max="200" step="5" aria-label="${tr('Your usual price')}"><small><span id="a7"></span> ${tr('“Sell” and “List everything” use it.')}</small></div>${setting(tr('Ask before listing everything'), tr('Choose the price each time'), toggle('listAsk', tr('Ask before listing everything')))}${setting(tr('Warn when grading costs more than the card'), '', toggle('warnCost', tr('Warn when grading costs more than the card')))}</section></div><div class="stack"><section class="panel"><h2>${tr('Help')}</h2>${setting(tr('Pause'), tr('Also with the clock at the top or the space bar'), '<span id="a3"></span>')}${setting('Tutorial', tr('Your first purchase again, plus the notes for each section. Your progress is safe.'), button('tutorial', 0, tr('Replay'), { k: 'ch' }))}</section><section class="panel credits"><h2>${tr('About')}</h2>${setting(tr('Version {0}', window.CHANGELOG[0].v), `${window.CHANGELOG[0].title}, ${releaseDate(window.CHANGELOG[0])}`, button('changelog', 0, tr("What's new"), { k: 'ch' }))}${setting(tr('Created by'), '', '<a href="https://github.com/Kaysera14" target="_blank" rel="noopener">Kaysera14</a>')}${setting(tr('Source code'), tr('MIT licence'), '<a href="https://github.com/Kaysera14/chollopolis" target="_blank" rel="noopener">GitHub</a>')}${setting(tr('Typefaces'), '', '<span class="soft">Figtree, Baloo 2 (SIL OFL)</span>')}<p class="soft gap">${tr('Inspired by FeeBay Simulator by Lake Country Games. This is an independent project, not affiliated with them. All brands, characters and cards are made up.')}</p></section></div></div>`,
+    t: `<div class="title"><h1>${tr('Settings')}</h1></div><div class="settings"><nav class="settingsNav" id="a9" aria-label="${tr('Settings')}"></nav><div>${settingsPart(
+      'look',
+      `<div class="panel"><h2>${tr('Theme')}</h2><div class="themes" id="a1" role="group" aria-label="${tr('Theme')}"></div>${setting(
+        tr('Language'),
+        '',
+        `<select id="lang" aria-label="${tr('Language')}"><option value="">${tr('Automatic ({0})', I18N.LANGUAGES[I18N.system])}</option>${Object.entries(
+          I18N.LANGUAGES,
+        )
+          .map(([k, n]) => `<option value="${k}" lang="${k}">${n}</option>`)
+          .join('')}</select>`,
+      )}${setting(tr('Filter position'), tr('In the market and the inventory'), '<div class="segmented" id="a5"></div>')}</div>`,
+    )}${settingsPart(
+      'notices',
+      `<div class="panel">${setting(tr('Sound'), '', toggle('soundOn', tr('Sound')))}</div><div class="split noticeTop"><p class="soft">${tr('Turned off, they neither show nor sound. Answers to what you do always show.')}</p><span id="a8"></span></div>${NOTICE_GROUPS.map(
+        ([title, l]) =>
+          `<div class="panel noticeList"><h2>${title}</h2>${l.map(([k, t]) => setting(t, '', toggle('notice-' + k, t))).join('')}</div>`,
+      ).join('')}`,
+    )}${settingsPart('selling', `<div class="panel"><div class="setting tall"><div class="row spread"><b>${tr('Your usual price')}</b><b id="a6"></b></div><input type="range" id="listPercent" min="50" max="200" step="5" aria-label="${tr('Your usual price')}"><small><span id="a7"></span> ${tr('“Sell” and “List everything” use it.')}</small></div>${setting(tr('Ask before listing everything'), tr('Choose the price each time'), toggle('listAsk', tr('Ask before listing everything')))}${setting(tr('Warn when grading costs more than the card'), '', toggle('warnCost', tr('Warn when grading costs more than the card')))}</div>`)}${settingsPart(
+      'games',
+      `<p class="soft">${tr('Three separate businesses. They save themselves in this browser every few seconds.')}</p><div class="saves" id="a4"></div>`,
+    )}${settingsPart(
+      'help',
+      `<div class="panel">${setting(tr('Pause'), tr('Also with the clock at the top or the space bar'), '<span id="a3"></span>')}${setting('Tutorial', tr('Your first purchase again, plus the notes for each section. Your progress is safe.'), button('tutorial', 0, tr('Replay'), { k: 'ch' }))}</div><div class="panel credits"><h2>${tr('About')}</h2>${setting(tr('Version {0}', window.CHANGELOG[0].v), `${window.CHANGELOG[0].title}, ${releaseDate(window.CHANGELOG[0])}`, button('changelog', 0, tr("What's new"), { k: 'ch' }))}${setting(tr('Created by'), '', '<a href="https://github.com/Kaysera14" target="_blank" rel="noopener">Kaysera14</a>')}${setting(tr('Source code'), tr('MIT licence'), '<a href="https://github.com/Kaysera14/chollopolis" target="_blank" rel="noopener">GitHub</a>')}${setting(tr('Typefaces'), '', '<span class="soft">Figtree, Baloo 2 (SIL OFL)</span>')}<p class="soft gap">${tr('Inspired by FeeBay Simulator by Lake Country Games. This is an independent project, not affiliated with them. All brands, characters and cards are made up.')}</p></div>`,
+    )}</div></div>`,
     m() {
       $('lang').value = I18N.pref;
       $('listPercent').value = S().listing.percent;
@@ -1727,6 +1783,8 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     p() {
       const s = S(),
         x = s.listing.percent / 100;
+      put($('a9'), SETTINGS.map(([k, t]) => option('settingsPart', k, t, '', F.settings === k)).join(''));
+      for (const e of document.querySelectorAll('.settingsPart')) e.hidden = e.dataset.part !== F.settings;
       syncList(
         $('a4'),
         slotSummaries,
@@ -1754,6 +1812,12 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       );
       put($('a6'), tr('{0} of value', pct(x)));
       put($('a7'), tr('Chance of sale: {0} per minute.', pct(M.chancePerMinute(x))));
+      for (const [k] of NOTICES) $('notice-' + k).checked = s.notices[k];
+      const some = NOTICES.some(([k]) => s.notices[k]);
+      put(
+        $('a8'),
+        button('allNotices', some ? 0 : 1, some ? tr('Turn all off') : tr('Turn all on'), { k: 'ch quiet' }),
+      );
       put($('a3'), button('pause', 0, s.pause ? tr('Resume') : tr('Pause'), { k: 'ch' + (s.pause ? ' primary' : '') }));
     },
   };
@@ -2232,7 +2296,26 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       }, 85);
   }
 
+  // Which switch each event answers to
+  const NOTICE_OF = {
+    sold: 'sold',
+    awaitingPayment: 'paying',
+    shopSale: 'shop',
+    unsold: 'unsold',
+    buyerVanished: 'unsold',
+    saleReturned: 'returned',
+    withdrawn: 'withdrawn',
+    gradeReady: 'grades',
+    outbid: 'outbid',
+    auctionWon: 'won',
+    eventStarted: 'events',
+    newInAlbum: 'album',
+    achievementEarned: 'achievements',
+  };
+  const wanted = k => S().notices[k];
   M.listen((t, d) => {
+    if (t === 'outbid') noted.outbid.add(d.l.id); // the menu marks it with or without the notice
+    if (NOTICE_OF[t] && !wanted(NOTICE_OF[t])) return;
     const n = d.i && M.name(d.i);
     if (t === 'notice') toast(d.m);
     else if (t === 'purchase') playSound([330, 440]);
@@ -2266,7 +2349,8 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     } else if (t === 'shopSale') {
       toast(tr('Sold from your shop window: {0} for {1}.', n, E(d.p)));
       playSound([700, 930]);
-    } else if (t === 'buyerVanished') {
+    } else if (t === 'unsold') toast(tr("{0} didn't sell and is back in your inventory.", n));
+    else if (t === 'buyerVanished') {
       toast(tr('@{0} backed out. {1} is back with you.', d.who, n));
       playSound([260, 200]);
     } else if (t === 'saleReturned') {
@@ -2280,12 +2364,11 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       playSound([440, 520, 620]);
     } else if (t === 'graded') {
       if (!d.silent) showGrade(d);
-      else if (!d.team && d.n >= 9.5 && !revealing)
+      else if (wanted('grades') && !d.team && d.n >= 9.5 && !revealing)
         toast(tr('{0} gets a {1}{2}.', n, gradeShort(d.n), d.n === 11 ? tr(' with a black seal') : ''));
     } else if (t === 'gradeReady') {
       if (!d.team && !d.auto) toast(tr('{0} has its grade. Go and reveal it.', n));
     } else if (t === 'outbid') {
-      noted.outbid.add(d.l.id);
       toast(tr('{0} outbid you on {1}.', d.b.n, M.name(d.l.it)));
       playSound([300, 230]);
     } else if (t === 'bidPlaced') playSound([500]);
@@ -2429,11 +2512,11 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   function switchSlot(n) {
     if (!isSlot(n) || n === slot) return;
     save();
-    const { mode, muted, filterSide } = S();
+    const { mode, muted, filterSide, notices } = S();
     useSlot(n);
     const isNew = !readSlot(n),
       r = loadText(readSlot(n));
-    if (isNew) Object.assign(S(), { mode, muted, filterSide });
+    if (isNew) Object.assign(S(), { mode, muted, filterSide, notices: { ...notices } });
     lastCash = null;
     F.sel.clear();
     Object.assign(F, NO_FILTERS, { bundle: false, selectedLot: 0, backRoom: 0 });
@@ -2529,6 +2612,10 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       playSound([523, 659]);
     },
     assistant: showAssistant,
+    settingsPart: k => (F.settings = k),
+    allNotices: on => {
+      for (const [k] of NOTICES) S().notices[k] = !!+on;
+    },
     skipGoals: () => (S().goal = 99),
     tutorial: () => (M.fits() ? Tutorial.replay() : toast(tr('Leave a free inventory slot to replay the tutorial.'))),
     mode: k => (S().mode = k),
@@ -2848,6 +2935,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       if (v >= 0) S().auto[k] = v;
       t.value = S().auto[k];
     } else if (t.id.startsWith('auto-')) S().auto[t.id.slice(5)] = t.checked;
+    else if (t.id.startsWith('notice-')) S().notices[t.id.slice(7)] = t.checked;
     else if (t.id === 'keep-one') S().keep.one = t.checked;
     else if (t.id === 'keep-graded') S().keep.graded = t.checked;
     else if (t.id === 'keep-minR') S().keep.minR = +t.value;
