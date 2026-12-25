@@ -95,6 +95,7 @@
       prices: CR.map(() => 1),
       priceHistory: CR.map(() => [1]),
       trendTimer: 0,
+      alerts: [], // creatures whose price the player is waiting for
       event: null,
       eventTimer: 70,
       news: [],
@@ -134,6 +135,7 @@
         events: true,
         album: true,
         achievements: true,
+        prices: true,
       },
       inventoryShow: 'all',
       inventorySort: 'recent',
@@ -743,6 +745,13 @@
       );
       return n;
     },
+    // Asks to be told when a creature moves away from today's price, or takes it back
+    toggleAlert(c, up) {
+      const at = S.alerts.findIndex(a => a.c === c && a.up === up);
+      if (at >= 0) S.alerts.splice(at, 1);
+      else S.alerts.push({ c, up, from: S.priceHistory[c].at(-1) });
+      return at < 0;
+    },
     // Known fakes leave for good: recycled for their paper, or destroyed for a little reputation
     scrapFakes(ids, how) {
       const l = itemsIn('inv').filter(i => i.fake && i.known && ids.includes(i.id));
@@ -1214,6 +1223,7 @@
     'nextDay',
     'useStrategy',
     'useOwnRules',
+    'toggleAlert',
   ];
   for (const [k, f] of Object.entries(A))
     if (!ALWAYS.includes(k))
@@ -1633,7 +1643,14 @@
           2.2,
         );
         S.priceHistory[k].push(+(S.prices[k] * eventFactor(k)).toFixed(3));
-        if (S.priceHistory[k].length > 30) S.priceHistory[k].shift();
+        if (S.priceHistory[k].length > 60) S.priceHistory[k].shift();
+      });
+      // each alert goes off once and is gone
+      S.alerts = S.alerts.filter(a => {
+        const change = S.priceHistory[a.c].at(-1) / a.from - 1;
+        if (a.up ? change < D.ALERT_AT : change > -D.ALERT_AT) return true;
+        emit('priceAlert', { c: a.c, change });
+        return false;
       });
       if (rnd() < 0.22) {
         const c = pick(CR),
@@ -1864,6 +1881,10 @@
       !n.priceHistory.every(h => Array.isArray(h) && h.length && h.every(Number.isFinite))
     )
       n.priceHistory = CR.map(() => [1]);
+    n.alerts = n.alerts
+      .filter(a => a && isInt(a.c, 0, CR.length - 1) && a.from > 0)
+      .map(a => ({ c: a.c, up: !!a.up, from: a.from }))
+      .slice(0, CR.length * 2);
     for (const k of ['worthHistory', 'profitHistory']) n[k] = n[k].filter(Number.isFinite);
     if (n.worthHistory.length !== n.profitHistory.length) n.worthHistory = n.profitHistory = [];
     n.dailyDeals = n.dailyDeals.filter(o => o && itemOk(o.it) && o.ask > 0);

@@ -3751,3 +3751,46 @@ input.switch:checked::before {
 .it:has(> .onCard) .grow {
   padding-right: 64px;
 }
+.chart.small svg {
+  height: 120px;
+}
+.chart.small .y1 {
+  top: 12px;
+}
+.chart.small .y2 {
+  top: 100px;
+}
+.nameLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 500;
+  text-align: left;
+}
+.nameLink:hover {
+  color: var(--accentText);
+}
+#crAlerts .b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+#crAlerts .b[aria-pressed='true'] {
+  border-color: var(--ink);
+}
+#crAlerts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#event b {
+  flex: none;
+}
+.li > .row:first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .li > .row:last-child svg {
+    display: none; /* the full chart is one tap away */
+  }
+}

@@ -416,6 +416,40 @@
       t = Math.round((d.length * 5) / 60);
     return `<div class="chart"><svg viewBox="0 0 600 240" preserveAspectRatio="none" aria-hidden="true"><path d="M0 32H600M0 132H600M0 232H600" class="gridLines"/><path d="M0 240L${p}L600 240z" class="area"/><path d="M${p}" class="hairline"/></svg><small class="y1">${E(b)}</small><small class="y2">${E(a)}</small><div class="row spread"><small>${tr('{0} min ago', t || 1)}</small><small>${tr('Now')}</small></div></div>`;
   }
+  // The market price of a creature, as a percentage of its usual one
+  function priceChart(c) {
+    const h = S().priceHistory[c];
+    if (h.length < 2) return `<div class="empty">${tr('Collecting data…')}</div>`;
+    const a = Math.min(...h),
+      b = Math.max(...h),
+      y = v => (108 - ((v - a) / (b - a || 1)) * 88).toFixed(1),
+      line = h.map((v, i) => `${((i / (h.length - 1)) * 600).toFixed(1)} ${y(v)}`).join('L');
+    return `<div class="chart small"><svg viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 20H600M0 108H600" class="gridLines"/><path d="M0 120L${line}L600 120z" class="area"/><path d="M${line}" class="hairline"/></svg><small class="y1">${pct(b)}</small><small class="y2">${pct(a)}</small><div class="row spread"><small>${tr('{0} min ago', Math.max(1, Math.round((h.length * 7) / 60)))}</small><small>${tr('Now')}</small></div></div>`;
+  }
+  let openCreature = -1; // the one whose price window is open
+  const alertButtons = c =>
+    [true, false]
+      .map(up => {
+        const on = S().alerts.some(a => a.c === c && a.up === up);
+        return `<button class="b" data-action="alert" data-id="${c}" data-extra="${up ? 'up' : 'down'}" aria-pressed="${on}">${on ? icon('check') : ''}${tr(up ? 'Up {0}' : 'Down {0}', pct(D.ALERT_AT))}</button>`;
+      })
+      .join('');
+  function showCreature(c) {
+    const x = D.CR[c],
+      k = S().items.filter(i => i.c === c && !i.team).length;
+    openDialog(
+      `<div class="dl"><div class="row"><img src="${sprite(c)}" width="56" height="56" class="px" alt=""><div><h2>${x.n}</h2><small>${D.SETS[x.set].n}, ${tagList(x.tags)}</small></div></div><div><div class="row spread"><b>${tr('Market price')}</b><span id="crChange"></span></div><div id="crChart"></div></div><div class="stack"><b>${tr('Tell me when it goes')}</b><div class="twoCols even" id="crAlerts"></div></div><p class="soft">${tr(k === 1 ? 'You have {0} card of this creature.' : 'You have {0} cards of this creature.', k)}</p>${button('close', 0, tr('Close'))}</div>`,
+      420,
+    );
+    openCreature = c;
+    updateCreature();
+  }
+  function updateCreature() {
+    if (openCreature < 0 || !$('crChart')) return;
+    put($('crChart'), priceChart(openCreature));
+    put($('crChange'), changeHtml(openCreature));
+    put($('crAlerts'), alertButtons(openCreature));
+  }
   const mini = h => {
     const a = Math.min(...h, 0.9),
       b = Math.max(...h, 1.1);
@@ -816,14 +850,14 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     },
   };
   V.trends = {
-    t: `<div class="title"><div><h1>${tr('Trends')}</h1><p>${tr("Prices breathe. Buy the dip and don't sell with sweaty hands.")}</p></div></div><div class="g2"><div class="panel"><h2>${tr('Biggest movers')}</h2><div id="tm"></div></div><div class="stack" style="align-content:start"><div class="panel" id="te"></div><div class="panel"><h2>${tr('News')}</h2><div id="tn"></div></div></div></div><div class="panel gap"><h2>${tr('Your cards, up and down')}</h2><div id="ty"></div></div>`,
+    t: `<div class="title"><div><h1>${tr('Trends')}</h1><p>${tr("Prices breathe. Buy the dip and don't sell with sweaty hands.")}</p></div></div><div class="g2 loose"><div class="panel"><h2>${tr('Biggest movers')}</h2><div id="tm"></div></div><div class="stack" style="align-content:start"><div class="panel" id="te"></div><div class="panel"><h2>${tr('News')}</h2><div id="tn"></div></div></div></div><div class="panel gap" id="ta"></div><div class="panel gap"><h2>${tr('Your cards, up and down')}</h2><div id="ty"></div></div>`,
     p() {
       const s = S(),
         l = D.CR.map(c => [c, priceChange(c.id)])
           .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
           .slice(0, 14),
         f = c =>
-          `<div class="li"><span class="row"><img src="${sprite(c.id)}" width="34" height="34" style="image-rendering:pixelated" alt=""><span><b>${c.n}</b><br><small>${D.SETS[c.set].n}, ${tagList(c.tags)}</small></span></span><span class="row"><span class="${tone(priceChange(c.id))}">${mini(s.priceHistory[c.id])}</span><b style="min-width:62px;text-align:right">${changeHtml(c.id)}</b></span></div>`;
+          `<div class="li"><span class="row"><img src="${sprite(c.id)}" width="34" height="34" style="image-rendering:pixelated" alt=""><span><button class="nameLink" data-action="creature" data-id="${c.id}">${c.n}</button><br><small>${D.SETS[c.set].n}, ${tagList(c.tags)}</small></span></span><span class="row"><span class="${tone(priceChange(c.id))}">${mini(s.priceHistory[c.id])}</span><b style="min-width:62px;text-align:right">${changeHtml(c.id)}</b></span></div>`;
       put($('tm'), l.map(x => f(x[0])).join(''));
       const e = s.event && D.EVENTS[s.event.k];
       put(
@@ -841,6 +875,16 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
               `<div class="li"><span>${n.t}</span><b class="${n.rising == null ? '' : n.rising ? 'good' : 'bad'}">${n.rising == null ? '' : n.rising ? tr('Up') : tr('Down')}</b></div>`,
           )
           .join(''),
+      );
+      $('ta').hidden = !s.alerts.length;
+      put(
+        $('ta'),
+        `<h2>${tr('Your price alerts')}</h2><div>${s.alerts
+          .map(a => {
+            const x = s.priceHistory[a.c].at(-1) / a.from - 1;
+            return `<div class="li"><span><button class="nameLink" data-action="creature" data-id="${a.c}">${D.CR[a.c].n}</button><br><small>${tr(a.up ? 'When it goes up {0}. So far: {1}' : 'When it goes down {0}. So far: {1}', pct(D.ALERT_AT), (x > 0 ? '+' : x < 0 ? '−' : '') + pct(Math.abs(x)))}</small></span><button class="b ch" data-action="alert" data-id="${a.c}" data-extra="${a.up ? 'up' : 'down'}">${tr('Remove')}</button></div>`;
+          })
+          .join('')}</div>`,
       );
       const owned = [...new Set(s.items.map(i => i.c))].sort((a, b) => priceChange(b) - priceChange(a)),
         z = owned.length > 8 ? [...owned.slice(0, 4), ...owned.slice(-4)] : owned;
@@ -1739,6 +1783,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       tr('Market and album'),
       [
         ['events', tr('Market events')],
+        ['prices', tr('Price alerts')],
         ['album', tr('New cards in the album')],
         ['achievements', tr('Achievements earned')],
       ],
@@ -1894,6 +1939,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     renderGoal();
     V[view].p();
     showDayReport();
+    updateCreature();
     for (const k of ['grade', 'display']) put($('why-' + k), tip(M.assistantRuleReason(k)));
     for (const b of document.querySelectorAll('[data-cost]')) {
       const no = s.money < +b.dataset.cost;
@@ -2178,7 +2224,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     const c = D.CR[i.c],
       k = M.cardKey(i);
     openDialog(
-      `<div class="dl"><div style="position:relative" id="tiltCard">${card(i)}</div><div class="box" style="width:100%"><h2>${M.name(i)}</h2><small>${c.tn}, ${D.SETS[c.set].n}, ${rarity(i)}</small><div class="dataGrid gap">${dd(tr('Value'), E(M.value(i)))}${dd(tr('Market'), changeHtml(i.c))}${dd(tr('Condition'), conditionOf(i))}${dd(tr('Centring'), M.has('magnifier') ? centring(i) : '?')}${dd(tr('Popularity'), c.pop + '/100')}${dd(tr('Scarcity'), 100 - c.supply + '/100')}${dd(tr('Tags'), tagList(c.tags))}${dd(tr("You've had"), '×' + (s.timesOwned[k] || 0))}</div>${i.misprint ? `<p class="gap"><b>${D.MISPRINTS[i.misprint].n}</b><br><small>${D.MISPRINTS[i.misprint].d}</small></p>` : ''}<div class="gap">${mini(s.priceHistory[i.c])}</div></div>${button('close', 0, tr('Close'))}</div>`,
+      `<div class="dl"><div style="position:relative" id="tiltCard">${card(i)}</div><div class="box" style="width:100%"><h2>${M.name(i)}</h2><small>${c.tn}, ${D.SETS[c.set].n}, ${rarity(i)}</small><div class="dataGrid gap">${dd(tr('Value'), E(M.value(i)))}${dd(tr('Market'), changeHtml(i.c))}${dd(tr('Condition'), conditionOf(i))}${dd(tr('Centring'), M.has('magnifier') ? centring(i) : '?')}${dd(tr('Popularity'), c.pop + '/100')}${dd(tr('Scarcity'), 100 - c.supply + '/100')}${dd(tr('Tags'), tagList(c.tags))}${dd(tr("You've had"), '×' + (s.timesOwned[k] || 0))}</div>${i.misprint ? `<p class="gap"><b>${D.MISPRINTS[i.misprint].n}</b><br><small>${D.MISPRINTS[i.misprint].d}</small></p>` : ''}<div class="row spread gap">${mini(s.priceHistory[i.c])}${button('creature', i.c, tr('Price history'), { k: 'ch' })}</div></div>${button('close', 0, tr('Close'))}</div>`,
       330,
       'zoom',
     );
@@ -2317,6 +2363,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     outbid: 'outbid',
     auctionWon: 'won',
     eventStarted: 'events',
+    priceAlert: 'prices',
     newInAlbum: 'album',
     achievementEarned: 'achievements',
   };
@@ -2385,6 +2432,15 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     } else if (t === 'auctionWon') {
       toast(tr('You win the auction: {0} for {1}.', M.name(d.l.it), E(d.p)));
       playSound([523, 659, 784]);
+    } else if (t === 'priceAlert') {
+      toast(
+        tr(
+          d.change > 0 ? '{0} is up {1} since you asked.' : '{0} is down {1} since you asked.',
+          D.CR[d.c].n,
+          pct(Math.abs(d.change)),
+        ),
+      );
+      playSound(d.change > 0 ? [523, 659] : [392, 330]);
     } else if (t === 'eventStarted') {
       toast(d.t);
       playSound([392, 494, 587]);
@@ -2656,6 +2712,8 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     allNotices: on => {
       for (const [k] of NOTICES) S().notices[k] = !!+on;
     },
+    creature: c => showCreature(+c),
+    alert: (c, b) => A.toggleAlert(+c, b.dataset.extra === 'up'),
     skipGoals: () => (S().goal = 99),
     tutorial: () => (M.fits() ? Tutorial.replay() : toast(tr('Leave a free inventory slot to replay the tutorial.'))),
     mode: k => (S().mode = k),

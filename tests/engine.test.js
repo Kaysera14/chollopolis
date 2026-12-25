@@ -700,3 +700,33 @@ test('the assistant either acts on a card or says why not', () => {
   assert.ok(waiting.every(i => i.st === 'grading'));
   assert.equal(M.assistantRuleReason('grade'), '');
 });
+test('a price alert goes off once, when the price gets there', () => {
+  const S = start(3),
+    seen = [];
+  M.listen((t, d) => t === 'priceAlert' && seen.push(d));
+  const tick = p => {
+    S.prices.fill(p);
+    S.trendTimer = 0;
+    M.step(0.01);
+  };
+  tick(1);
+  assert.equal(A.toggleAlert(5, true), true);
+  A.toggleAlert(5, false);
+  A.toggleAlert(6, true);
+  assert.equal(A.toggleAlert(6, true), false, 'asking again takes it back');
+  tick(1.05);
+  assert.equal(seen.length, 0);
+  tick(1.4);
+  tick(1.5);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].c, 5);
+  assert.ok(seen[0].change >= 0.15);
+  const g = JSON.parse(M.save());
+  g.alerts.push({ c: 999, up: true, from: 1 }, null);
+  M.load(g, g.ts);
+  assert.deepEqual(
+    M.S.alerts.map(a => [a.c, a.up]),
+    [[5, false]],
+  );
+  M.listen(() => {});
+});
