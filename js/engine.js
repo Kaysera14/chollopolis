@@ -288,7 +288,7 @@
   }
 
   // ───────── Guardado ─────────
-  function guarda() { S.ts = Date.now(); const extra = S.lotes.reduce((a, l) => a + (l.lider === 'tu' ? l.precio : 0), 0); return JSON.stringify({ ...S, dinero: S.dinero + extra, lotes: [] }); }
+  function guarda() { S.ts = Date.now(); const extra = S.lotes.reduce((a, l) => a + (l.lider === 'tu' ? l.precio : 0), 0); return JSON.stringify({ ...S, pat: Math.round(neto()), dinero: S.dinero + extra, lotes: [] }); }
   const ent = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
   const itemOk = i => i && ent(i.id, 1, 1e15) && ent(i.c, 0, CR.length - 1) && ent(i.v, 0, 4) && i.est >= 0 && i.est <= 100 && i.cen >= 0 && i.cen <= 100 && i.imp >= 0 && i.az >= 0 && i.az2 >= 0 && (i.nota == null || D.NOTAS[i.nota] != null && CASAS.some(c => c.id === i.casa)) && (i.pagado == null || Number.isFinite(i.pagado));
   function carga(d, ahora = Date.now()) {

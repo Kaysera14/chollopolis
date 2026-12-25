@@ -121,3 +121,4 @@ dialog.zoom{background:none;border:0;overflow:visible auto;box-shadow:none;scrol
 @media(max-width:700px){.voz{gap:12px;padding:12px 16px}.voz .cara,.voz .cara svg{width:48px}}
 dialog[open]:has(#tuto){animation:none}
 .li .fila>span>svg{display:block}@media(max-width:700px){.li .fila>span>svg{width:56px}}
+.li .botr{flex:none}@media(max-width:480px){.li .botr{flex-direction:column;align-items:stretch}}
