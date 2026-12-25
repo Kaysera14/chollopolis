@@ -7,7 +7,8 @@
     $ = i => document.getElementById(i),
     STORAGE_KEY = 'chollopolis2';
   const { tr, eur: E, pct, parseAmount } = window.I18n,
-    sg = x => (x >= 0 ? '+' : '−') + E(Math.abs(x)),
+    sg = x => (x > 0 ? '+' : x < 0 ? '−' : '') + E(Math.abs(x)),
+    tone = x => (x > 0 ? 'good' : x < 0 ? 'bad' : ''),
     gradeShort = n => (n === 11 ? '10' : tr.dec(n));
   const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`),
     dd = (t, v, c = '') => `<div><small>${t}</small><span class="${c}">${v}</span></div>`;
@@ -442,8 +443,8 @@
       c4 = n ? '#263d78' : '#4fa8a8',
       w = 360 + L * 45,
       x = 1130 - w;
-    return `<svg class="scene" viewBox="0 0 1200 320" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><defs><linearGradient id="ci" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path d="M0 0h1200v320H0z" fill="url(#ci)"/>${n ? Array.from({ length: 34 }, (_, i) => `<circle cx="${(i * 197) % 1200}" cy="${(i * 53) % 130}" r="${1 + (i % 3) * 0.6}" fill="#fff"/>`).join('') + '<path d="M628 34a34 34 0 1020 58 38 38 0 01-20-58z" fill="#fff3c4"/>' : `<circle cx="620" cy="${f === 'Morning' ? 72 : 122}" r="38" fill="#fff6cf"/><path d="M330 74q8-22 32-16 14-22 38-6 26-4 26 22zM820 48q8-18 28-12 12-18 32-4 22-2 22 16z" fill="#fff" opacity=".85"/>`}
-${house(380, 120, 150, c3, c4)}${house(500, 150, 206, c1, c2)}${house(650, 110, 132, c3, c4)}${house(1040, 160, 226, c1, c2)}${house(860, 180, 168, c3, c4)}<path d="M0 262h1200v58H0z" fill="${n ? '#241a4d' : '#f7d9a0'}"/><path d="M0 262h1200v7H0z" fill="${n ? '#3b2d70' : '#e3b974'}"/>
+    return `<svg class="scene" viewBox="0 0 1200 320" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><defs><linearGradient id="ci" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path d="M0 0h1200v320H0z" fill="url(#ci)"/>${n ? Array.from({ length: 34 }, (_, i) => `<circle cx="${(i * 197) % 1200}" cy="${(i * 53) % 130}" r="${1 + (i % 3) * 0.6}" fill="#fff"/>`).join('') + '<path d="M628 34a34 34 0 1020 58 38 38 0 01-20-58z" fill="#fff3c4"/>' : `<circle cx="620" cy="${f === 'Morning' ? 72 : 122}" r="38" fill="#fff6cf"/><path d="M820 48q8-18 28-12 12-18 32-4 22-2 22 16z" fill="#fff" opacity=".85"/>`}
+<g class="town">${house(570, 130, 206, c1, c2)}${house(700, 110, 132, c3, c4)}</g>${house(1040, 160, 226, c1, c2)}${house(860, 180, 168, c3, c4)}<path d="M0 262h1200v58H0z" fill="${n ? '#241a4d' : '#f7d9a0'}"/><path d="M0 262h1200v7H0z" fill="${n ? '#3b2d70' : '#e3b974'}"/>
 <path d="M${x + 14} 130h${w - 28}v156H${x + 14}z" fill="#ffd23f"/><path d="M${x + w - 60} 130h46v156h-46z" fill="#eeb41f"/><path d="M${x + 30} 152h${w - 60}v78H${x + 30}z" fill="${n ? '#fff1b0' : '#22143f'}"/><path d="M${x + 4} 230h${w - 8}v14H${x + 4}z" fill="#fff"/><path d="M${x + 14} 244h${w - 28}v5H${x + 14}z" fill="#c98a00"/>
 ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) => `<path d="M${x + i * k} 92h${k}v42a${k / 2} 15 0 01-${k} 0z" fill="${i % 2 ? '#fff' : '#ff5a3c'}"/>`).join('')}<path d="M${x} 128h${w}v7H${x}z" fill="#22143f" opacity=".14"/><path d="M${x + w / 2 - 92} 56h184v40H${x + w / 2 - 92}z" fill="#18a999"/><text x="${x + w / 2}" y="84" text-anchor="middle" font-family="Baloo 2,sans-serif" font-weight="800" font-size="25" fill="#fff">${tr('CARDS')}</text></svg>`;
   }
@@ -476,14 +477,13 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       put(
         $('figures'),
         [
-          [tr('Cash'), E(s.money)],
           [tr('In cards'), E(inv)],
           [tr('Wallet, after the fee'), E(M.afterFee(s.wallet))],
           [tr('Profit'), sg(s.stats.profit)],
         ]
           .map(([a, b]) => `<div class="kpi"><small>${a}</small><b>${b}</b></div>`)
           .join('') +
-          `<button class="kpi" data-action="repInfo"><small>${tr('Reputation')}</small><b>${repText(s.rep)}</b><small class="link">${tr('How it works')}</small></button>`,
+          `<button class="kpi narrowOnly" data-action="repInfo"><small>${tr('Reputation')}</small><b>${repText(s.rep)}</b><small class="link">${tr('How it works')}</small></button>`,
       );
       put($('pt'), rangeTabs());
       const parts = M.worthParts();
@@ -514,7 +514,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
           .slice(0, 7)
           .map(
             v =>
-              `<div class="li"><span class="row"><img src="${sprite(v.c)}" alt="" width="34" height="34" class="px"><span>${M.name(v)}${v.grade != null ? ` <b>${gradeShort(v.grade)}</b>` : ''}</span></span><b class="${v.g >= 0 ? 'good' : 'bad'}">${sg(v.g)}</b></div>`,
+              `<div class="li"><span class="row"><img src="${sprite(v.c)}" alt="" width="34" height="34" class="px"><span>${M.name(v)}${v.grade != null ? ` <b>${gradeShort(v.grade)}</b>` : ''}</span></span><b class="${tone(v.g)}">${sg(v.g)}</b></div>`,
           )
           .join('') || `<div class="empty">${tr("You haven't sold anything yet. Everyone starts like this.")}</div>`,
       );
@@ -796,19 +796,19 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       const g = l.valueThen - (you ? l.price : m);
       put(
         $('lx'),
-        `${tr("Win now and you're")} <b class="${g >= 0 ? 'good' : 'bad'}">${tr(g >= 0 ? '{0} under' : '{0} over', E(Math.abs(g)))}</b> ${tr('its value.')}`,
+        `${tr("Win now and you're")} <b class="${tone(g)}">${tr(g >= 0 ? '{0} under' : '{0} over', E(Math.abs(g)))}</b> ${tr('its value.')}`,
       );
     },
   };
   V.trends = {
-    t: `<div class="title"><div><h1>${tr('Trends##title')}</h1><p>${tr("Prices breathe. Buy the dip and don't sell with sweaty hands.")}</p></div></div><div class="g2"><div class="panel"><h2>${tr('Biggest movers')}</h2><div id="tm"></div></div><div class="stack" style="align-content:start"><div class="panel" id="te"></div><div class="panel"><h2>${tr('News')}</h2><div id="tn"></div></div></div></div><div class="panel gap"><h2>${tr('Your cards, up and down')}</h2><div id="ty"></div></div>`,
+    t: `<div class="title"><div><h1>${tr('Trends')}</h1><p>${tr("Prices breathe. Buy the dip and don't sell with sweaty hands.")}</p></div></div><div class="g2"><div class="panel"><h2>${tr('Biggest movers')}</h2><div id="tm"></div></div><div class="stack" style="align-content:start"><div class="panel" id="te"></div><div class="panel"><h2>${tr('News')}</h2><div id="tn"></div></div></div></div><div class="panel gap"><h2>${tr('Your cards, up and down')}</h2><div id="ty"></div></div>`,
     p() {
       const s = S(),
         l = D.CR.map(c => [c, priceChange(c.id)])
           .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
           .slice(0, 14),
         f = c =>
-          `<div class="li"><span class="row"><img src="${sprite(c.id)}" width="34" height="34" style="image-rendering:pixelated" alt=""><span><b>${c.n}</b><br><small>${D.SETS[c.set].n}, ${tagList(c.tags)}</small></span></span><span class="row"><span class="${priceChange(c.id) >= 0 ? 'good' : 'bad'}">${mini(s.priceHistory[c.id])}</span><b style="min-width:62px;text-align:right">${changeHtml(c.id)}</b></span></div>`;
+          `<div class="li"><span class="row"><img src="${sprite(c.id)}" width="34" height="34" style="image-rendering:pixelated" alt=""><span><b>${c.n}</b><br><small>${D.SETS[c.set].n}, ${tagList(c.tags)}</small></span></span><span class="row"><span class="${tone(priceChange(c.id))}">${mini(s.priceHistory[c.id])}</span><b style="min-width:62px;text-align:right">${changeHtml(c.id)}</b></span></div>`;
       put($('tm'), l.map(x => f(x[0])).join(''));
       const e = s.event && D.EVENTS[s.event.k];
       put(
@@ -966,7 +966,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       isFree = i.st === 'inv',
       L = M.has('magnifier'),
       percent = S().listing.percent;
-    return `<div class="cardRow">${zoomable(i)}<div class="grow"><h3>${M.name(i)}</h3><small><b>${rarity(i)}</b>, ${i.grade != null ? M.gradeText(i) : conditionOf(i)}<br>${originText(i)}</small>${i.misprint ? `<span class="chipTag" title="${D.MISPRINTS[i.misprint].d}">${D.MISPRINTS[i.misprint].n}</span>` : ''}${isKept ? `<span class="chipTag quiet">${tr('To keep##card')}</span>` : ''}</div></div>${isFree && !F.bundle && S().level >= 2 ? gradingRow(i) : ''}<div class="dataRow">${dd(tr('Paid'), E(i.paid || 0))}${dd(tr('Value'), E(v))}${dd(hint(tr('Margin'), tr('Selling at value, after the {0} fee', pct(M.sellingFee()))), sg(g), g >= 0 ? 'good' : 'bad')}${dd(tr('Market'), changeHtml(i.c))}${dd(hint(tr('Centring'), CENTRING_HINT), L ? centring(i) : '?')}${dd(hint(tr('Lean'), LEAN_HINT), L ? M.lean(i) : '?')}</div>${
+    return `<div class="cardRow">${zoomable(i)}<div class="grow"><h3>${M.name(i)}</h3><small><b>${rarity(i)}</b>, ${i.grade != null ? M.gradeText(i) : conditionOf(i)}<br>${originText(i)}</small>${i.misprint ? `<span class="chipTag" title="${D.MISPRINTS[i.misprint].d}">${D.MISPRINTS[i.misprint].n}</span>` : ''}${isKept ? `<span class="chipTag quiet">${tr('To keep##card')}</span>` : ''}</div></div>${isFree && !F.bundle && S().level >= 2 ? gradingRow(i) : ''}<div class="dataRow">${dd(tr('Paid'), E(i.paid || 0))}${dd(tr('Value'), E(v))}${dd(hint(tr('Margin'), tr('Selling at value, after the {0} fee', pct(M.sellingFee()))), sg(g), tone(g))}${dd(tr('Market'), changeHtml(i.c))}${dd(hint(tr('Centring'), CENTRING_HINT), L ? centring(i) : '?')}${dd(hint(tr('Lean'), LEAN_HINT), L ? M.lean(i) : '?')}</div>${
       F.bundle
         ? isFree
           ? `<button class="pickCard" data-live data-action="sel" data-id="${i.id}" aria-pressed="${F.sel.has(i.id)}"><span class="tick">${icon('check')}</span>${F.sel.has(i.id) ? tr('In the bundle') : tr('Add to bundle')}</button>`
@@ -1170,7 +1170,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       put(
         $('e0'),
         s.team.length
-          ? `${tr('{0} of {1} positions filled. Team profit:', s.team.length, positions)} <b class="${s.stats.teamProfit >= 0 ? 'good' : 'bad'}">${sg(s.stats.teamProfit)}</b>`
+          ? `${tr('{0} of {1} positions filled. Team profit:', s.team.length, positions)} <b class="${tone(s.stats.teamProfit)}">${sg(s.stats.teamProfit)}</b>`
           : tr('A scout buys and a seller sells what comes in. Together they earn, even with the game closed.'),
       );
       syncList(
@@ -1180,7 +1180,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         e => {
           if (!e.k) return `<span class="badge">+</span><span class="soft">${tr('Free position')}</span>`;
           const n = D.RANKS[e.rank + 1];
-          return `<div class="row spread"><div class="row"><span class="badge">${icon(e.k)}</span><div><h3>${e.n}</h3><small>${D.ROLES[e.k].n}, ${D.RANKS[e.rank].n.toLowerCase()} <span class="mark">${'★'.repeat(e.rank + 1)}</span></small></div></div>${button('dismiss', e.id, tr('Fire'), { k: 'ch quiet' })}</div><i class="bar"><b></b></i><small class="lastTask">${e.last || D.ROLES[e.k].doing}</small><div class="dataRow">${dd(tr('Profit'), sg(e.profit), e.profit >= 0 ? 'good' : 'bad')}${dd(tr('Tasks'), M.num(e.tasks))}${dd(tr('Mistakes'), e.mistakes)}</div>${n ? button('train', e.id, tr('Train to {0} for {1}', n.n.toLowerCase(), E(n.c)), { k: 'ch', c: n.c }) : ''}`;
+          return `<div class="row spread"><div class="row"><span class="badge">${icon(e.k)}</span><div><h3>${e.n}</h3><small>${D.ROLES[e.k].n}, ${D.RANKS[e.rank].n.toLowerCase()} <span class="mark">${'★'.repeat(e.rank + 1)}</span></small></div></div>${button('dismiss', e.id, tr('Fire'), { k: 'ch quiet' })}</div><i class="bar"><b></b></i><small class="lastTask">${e.last || D.ROLES[e.k].doing}</small><div class="dataRow">${dd(tr('Profit'), sg(e.profit), tone(e.profit))}${dd(tr('Tasks'), M.num(e.tasks))}${dd(tr('Mistakes'), e.mistakes)}</div>${n ? button('train', e.id, tr('Train to {0} for {1}', n.n.toLowerCase(), E(n.c)), { k: 'ch', c: n.c }) : ''}`;
         },
         e => 'it' + (e.k ? '' : ' freePosition'),
       );
@@ -1334,7 +1334,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   };
   let minigame = null;
   V.backRoom = {
-    t: `<div class="title"><div><h1>${tr('Back room')}</h1><p>${tr('Restore raw cards before grading them. Each can take 30 points of improvement in its life.')}</p></div></div><div class="g2"><div class="panel" id="x1"></div><div class="panel"><h2>${tr('Choose a card')}</h2><div class="stack gap" id="x2"></div></div></div>`,
+    t: `<div class="title"><div><h1>${tr('Back room')}</h1><p>${tr('Restore raw cards before grading them. Each can take 30 points of improvement in its life.')}</p></div></div><div class="g2 loose"><div class="panel" id="x1"></div><div class="panel"><h2>${tr('Choose a card')}</h2><div class="stack gap" id="x2"></div></div></div>`,
     p() {
       const l = M.itemsIn('inv')
         .filter(i => i.grade == null && !i.known && (i.restored || 0) < 30)
@@ -1413,7 +1413,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     $('x1')._h = null;
   }
   V.packs = {
-    t: `<div class="title"><div><h1>${tr('Pack machine')}</h1><p>${tr('Six cards: four regular, one uncommon or better, and one shiny rare or better. Authentic and in good shape.')}</p></div></div><div class="packShelf" id="s1"></div><div class="panel gap"><h2>${tr('Odds')}</h2><div id="s2" style="overflow-x:auto"></div></div>`,
+    t: `<div class="title"><div><h1>${tr('Packs')}</h1><p>${tr('Six cards: four regular, one uncommon or better, and one shiny rare or better. Authentic and in good shape.')}</p></div></div><div class="packShelf" id="s1"></div><div class="panel gap"><h2>${tr('Odds')}</h2><div id="s2" style="overflow-x:auto"></div></div>`,
     p() {
       put(
         $('s1'),
@@ -1432,7 +1432,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     },
   };
   V.collection = {
-    t: `<div class="title"><div><h1>${tr('Card album')}</h1><p>${tr('Every card that has passed through your hands. A complete set is worth 10% more.')}</p></div></div><div class="panel" id="k1"></div><div class="panel showcase gap" id="k2"></div><div class="tabs gap" id="k3"></div><div class="panel gap" id="k4"></div>`,
+    t: `<div class="title"><div><h1>${tr('Collection')}</h1><p>${tr('Every card that has passed through your hands. A complete set is worth 10% more.')}</p></div></div><div class="panel" id="k1"></div><div class="panel showcase gap" id="k2"></div><div class="tabs gap" id="k3"></div><div class="panel gap" id="k4"></div>`,
     p() {
       const s = S(),
         n = s.album.length,
@@ -1441,10 +1441,10 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         $('k1'),
         `<small>Total</small><div class="price mark">${tr('{0} of {1}', n, D.TOTAL)} <small>(${pct(n / D.TOTAL)})</small></div><i class="bar accent"><b style="width:${(n / D.TOTAL) * 100}%"></b></i>`,
       );
-      const cs = vi.map(i => zoomable(i)).join('') + freeSlot.repeat(Math.max(0, 9 - vi.length));
+      const cs = vi.map(i => zoomable(i)).join('') + freeSlot.repeat(Math.max(1, 5 - vi.length));
       put(
         $('k2'),
-        `<div class="row spread"><div><h2>${tr('Showcase')}</h2><small>${tr("Your gems. They aren't sold, take no slots, and come with you if you open a franchise.")}</small></div><b class="good">${E(vi.reduce((a, i) => a + M.value(i), 0))}</b></div><div class="strip">${cs}</div>${vi.length ? '' : `<p class="soft">${tr('Press the crown on a card in your inventory to show it off here')}</p>`}`,
+        `<div class="row spread"><div><h2>${tr('Showcase')}</h2><small>${tr("Your gems. They aren't sold, take no slots, and come with you if you open a franchise.")}</small></div>${vi.length ? `<b class="good">${E(vi.reduce((a, i) => a + M.value(i), 0))}</b></div><div class="strip">${cs}</div>` : `</div><p class="soft gap">${tr('Press the crown on a card in your inventory to show it off here')}</p>`}`,
       );
       const C = D.ALBUM_SETS,
         t = k => C[k].k.filter(x => s.album.includes(x)).length;
@@ -1480,7 +1480,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       .map(([k, t]) => button('chart', k, t, { k: 'ch' + (F.chart === k ? ' on' : '') }))
       .join('');
   V.stats = {
-    t: `<div class="title"><div><h1>${tr('Statistics')}</h1><p>${tr("Numbers don't lie. Listings do.")}</p></div></div><div class="panel figures four" id="z1"></div><div class="g2 gap wideLeft"><div class="panel"><div class="row spread"><div><h2>${tr('Profit from sales')}</h2><div class="price" id="z2"></div></div><div class="tabs" id="z3"></div></div><div id="z4"></div></div><div class="panel"><h2>${tr('Where the money goes')}</h2><div class="gap" id="z5"></div></div></div><div class="g3 gap" id="z6"></div>`,
+    t: `<div class="title"><div><h1>${tr('Statistics')}</h1><p>${tr("Numbers don't lie. Listings do.")}</p></div></div><div class="panel figures four" id="z1"></div><div class="g2 gap wideLeft loose"><div class="panel"><div class="row spread"><div><h2>${tr('Profit from sales')}</h2><div class="price" id="z2"></div></div><div class="tabs" id="z3"></div></div><div id="z4"></div></div><div class="panel"><h2>${tr('Where the money goes')}</h2><div class="gap" id="z5"></div></div></div><div class="g3 gap" id="z6"></div>`,
     p() {
       const s = S(),
         t = s.stats,
@@ -1597,25 +1597,33 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         N = M.level(),
         n = D.LEVELS[s.level],
         nn = M.netWorth(),
-        ok = (a, b, t) => `<span class="chipTag" style="${a >= b ? 'color:var(--good)' : ''}">${t}</span>`,
+        need = (t, a, b, f) => dd(t, tr('{0} of {1}', f(a), f(b)), a >= b ? 'good' : ''),
         stars = M.starsAvailable();
       put(
         $('m1'),
-        `<div class="panel highlight"><div class="split"><div class="row"><span class="badge">${icon('crown')}</span><div><small>${tr('Business level {0}', s.level)}</small><h1>${N.n}</h1><p class="soft">${N.d}</p></div></div>${n ? `<div style="text-align:right"><small>${tr('Next:')} <b>${n.n}</b></small><div class="row gap">${ok(s.money, n.c, tr('Costs {0}', E(n.c)))}${ok(nn, n.netWorth, tr('Net worth {0}', E(n.netWorth)))}${ok(s.rep, n.r, tr('Reputation {0}', M.num(n.r)))}</div><div class="gap">${button('level', 0, tr('Level up'), { k: 'brand', no: s.rep < n.r || nn < n.netWorth || s.money < n.c })}</div>${nn < n.netWorth ? `<p class="soft gap">${tr('Net worth is your cash plus your cards. Upgrades, staff and premises use up cash, so they bring it down.')}</p>` : ''}</div>` : ''}</div><div class="g4 gap dataGrid">${dd(tr('Extra listings'), '+' + N.feed)}${dd(tr('Inventory'), tr('{0} slots', M.capacity()))}${dd(tr('Daily reputation'), '+' + N.rep)}${dd(tr('Team positions'), N.team)}</div></div>${s.level === 6 ? `<div class="panel goalBox gap split"><div><h2>${tr('Open a franchise')}</h2><p class="soft">${tr('Sell the business and start another with +25% value on every card per star. You keep your album, achievements, showcase and hall of fame.')}</p><small>${tr('First star at a net worth of €5M, then €20M, €45M…')}</small></div>${button('franchise', 0, stars ? tr(stars === 1 ? 'Hand over for {0} star' : 'Hand over for {0} stars', stars) : tr('You need €5M'), { k: 'gold', no: !stars })}</div>` : ''}`,
+        `<div class="panel highlight"><div class="split"><div class="row"><span class="badge">${icon('crown')}</span><div><small>${tr('Business level {0}', s.level)}</small><h1>${N.n}</h1><p class="soft">${N.d}</p></div></div></div><div class="g4 gap dataGrid">${dd(tr('Extra listings'), '+' + N.feed)}${dd(tr('Inventory'), tr('{0} slots', M.capacity()))}${dd(tr('Daily reputation'), '+' + N.rep)}${dd(tr('Team positions'), N.team)}</div>${n ? `<div class="nextLevel"><div class="split"><h2>${tr('Next level: {0}', n.n)}</h2>${button('level', 0, tr('Level up'), { k: 'brand', no: s.rep < n.r || nn < n.netWorth || s.money < n.c })}</div><div class="g3 dataGrid needs">${need(tr('Cash'), s.money, n.c, E)}${need(tr('Net worth'), nn, n.netWorth, E)}${need(tr('Reputation'), s.rep, n.r, repText)}</div>${nn < n.netWorth ? `<p class="soft">${tr('Net worth is your cash plus your cards. Upgrades, staff and premises use up cash, so they bring it down.')}</p>` : ''}</div>` : ''}</div>${s.level === 6 ? `<div class="panel goalBox gap split"><div><h2>${tr('Open a franchise')}</h2><p class="soft">${tr('Sell the business and start another with +25% value on every card per star. You keep your album, achievements, showcase and hall of fame.')}</p><small>${tr('First star at a net worth of €5M, then €20M, €45M…')}</small></div>${button('franchise', 0, stars ? tr(stars === 1 ? 'Hand over for {0} star' : 'Hand over for {0} stars', stars) : tr('You need €5M'), { k: 'gold', no: !stars })}</div>` : ''}`,
       );
       put(
         $('m2'),
-        D.LEVELS.map(
-          (L, k) =>
-            `<h2 class="gap">${tr('Level {0}: {1} {2}', k + 1, L.n, s.level > k ? '' : `<small>${tr('Locked##level')}</small>`)}</h2><div class="tierGrid">${D.UPGRADES.filter(
-              m => m.lv === k + 1,
-            )
-              .map(m => {
-                const t = M.has(m.id);
-                return `<div class="panel upgradeCard ${t ? 'yes' : s.level > k ? '' : 'no'}"><div class="row spread" style="flex-wrap:nowrap"><h3>${m.n}</h3><small>${E(m.c)}</small></div><small>${m.d}</small>${t ? `<button class="b" disabled>${tr('Owned')}</button>` : s.level <= k ? `<button class="b" disabled>${tr('Reach level {0}', k + 1)}</button>` : s.rep < m.rep ? `<button class="b" disabled>${tr('Needs {0} reputation', m.rep)}</button>` : button('buyUpgrade', m.id, tr('Buy for {0}', E(m.c)), { k: 'gold', c: m.c })}</div>`;
-              })
-              .join('')}</div>`,
-        ).join(''),
+        D.LEVELS.map((L, k) => {
+          const l = D.UPGRADES.filter(m => m.lv === k + 1),
+            owned = l.filter(m => M.has(m.id)),
+            left = l.filter(m => !M.has(m.id));
+          return `<h2 class="gap">${tr('Level {0}: {1} {2}', k + 1, L.n, s.level > k ? '' : `<small>${tr('Locked##level')}</small>`)}</h2>${
+            left.length
+              ? `<div class="tierGrid">${left
+                  .map(
+                    m =>
+                      `<div class="panel upgradeCard ${s.level > k ? '' : 'no'}"><div class="row spread" style="flex-wrap:nowrap"><h3>${m.n}</h3><small>${E(m.c)}</small></div><small>${m.d}</small>${s.level <= k ? `<button class="b" disabled>${tr('Reach level {0}', k + 1)}</button>` : s.rep < m.rep ? `<button class="b" disabled>${tr('Needs {0} reputation', m.rep)}</button>` : button('buyUpgrade', m.id, tr('Buy for {0}', E(m.c)), { k: 'gold', c: m.c })}</div>`,
+                  )
+                  .join('')}</div>`
+              : ''
+          }${
+            owned.length
+              ? `<details class="ownedUpgrades"><summary>${tr(owned.length === 1 ? '{0} owned##one' : '{0} owned', owned.length)}<span>${owned.map(m => m.n).join(', ')}</span></summary>${owned.map(m => `<div class="li"><b>${m.n}</b><small>${m.d}</small></div>`).join('')}</details>`
+              : ''
+          }`;
+        }).join(''),
       );
     },
   };
@@ -2117,7 +2125,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       `<div class="dl"><div class="row spread"><div><small>${sub}</small><h2>${title}</h2></div><div class="row">${[
         [tr('Paid'), E(p), ''],
         [tr('Worth'), E(v), 'good'],
-        [tr('Net, after the fee'), sg(net), net >= 0 ? 'good' : 'bad'],
+        [tr('Net, after the fee'), sg(net), tone(net)],
       ]
         .map(
           x =>
@@ -2145,7 +2153,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       step = Math.min(220, 4000 / l.length);
     hiddenPulls = true;
     openDialog(
-      `<div class="dl"><div class="row spread"><h2>${tr('{0} grades', l.length)}</h2><b class="afterFlip ${g >= 0 ? 'good' : 'bad'}">${tr('Potential balance, after the fee: {0}', sg(g))}</b></div><div class="pulls">${l
+      `<div class="dl"><div class="row spread"><h2>${tr('{0} grades', l.length)}</h2><b class="afterFlip ${tone(g)}">${tr('Potential balance, after the fee: {0}', sg(g))}</b></div><div class="pulls">${l
         .map(
           d =>
             `<button class="vol ${d.n >= 9.5 ? 'top' : ''}" data-action="flip" aria-label="${tr('Flip card')}"><span class="flip" aria-hidden="true">${d.n ? card(d.i) : rawCard(d.i)}<span class="cardBack">${logo(d.house.id)}</span></span><span class="caption" aria-hidden="true"><b class="${d.n >= 9 ? 'mark' : d.n ? '' : 'bad'}">${d.n ? tr('Grade {0}', sealText(d.i)) : tr('Fake')}</b><br>${E(d.valueThen)}${d.i.misprint ? `<br><b class="mark">${D.MISPRINTS[d.i.misprint].n}</b>` : ''}</span></button>`,
@@ -2187,7 +2195,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     const { i, n, house } = d,
       g = M.afterFee(d.valueThen) - (i.paid || 0);
     openDialog(
-      `<div class="dl revealView"><small class="row">${logo(house.id)}${tr('Result from {0} Grading', house.n)}</small><h2>${M.name(i)}</h2><div id="rc">${rawCard(i)}</div><div class="bigGrade" id="rn">?</div><div id="rx" style="width:100%;visibility:hidden"><p class="soft" style="margin-bottom:9px">${n ? D.GRADE_TEXT[n] + (i.misprint ? `</p><p class="box misprintNote"><b>${tr('Printing error: {0}', D.MISPRINTS[i.misprint].n)}</b><br>${D.MISPRINTS[i.misprint].d} ${tr('Collectors pay for this.')}` : '') : tr("They couldn't authenticate it. It's a fake.")}</p><div class="dataGrid">${dd(tr('Spent so far'), E(i.paid || 0))}${dd(tr('Worth now'), E(d.valueThen))}</div><div class="potential gap ${g >= 0 ? 'good' : 'bad'}">${tr('Potential {0}, after the fee: {1}', g >= 0 ? tr('profit##poss') : tr('loss##poss'), sg(g))}</div></div>${button('close', 0, tr('Continue'), { k: 'primary g' })}</div>`,
+      `<div class="dl revealView"><small class="row">${logo(house.id)}${tr('Result from {0} Grading', house.n)}</small><h2>${M.name(i)}</h2><div id="rc">${rawCard(i)}</div><div class="bigGrade" id="rn">?</div><div id="rx" style="width:100%;visibility:hidden"><p class="soft" style="margin-bottom:9px">${n ? D.GRADE_TEXT[n] + (i.misprint ? `</p><p class="box misprintNote"><b>${tr('Printing error: {0}', D.MISPRINTS[i.misprint].n)}</b><br>${D.MISPRINTS[i.misprint].d} ${tr('Collectors pay for this.')}` : '') : tr("They couldn't authenticate it. It's a fake.")}</p><div class="dataGrid">${dd(tr('Spent so far'), E(i.paid || 0))}${dd(tr('Worth now'), E(d.valueThen))}</div><div class="potential gap ${tone(g)}">${tr('Potential {0}, after the fee: {1}', g >= 0 ? tr('profit##poss') : tr('loss##poss'), sg(g))}</div></div>${button('close', 0, tr('Continue'), { k: 'primary g' })}</div>`,
       370,
     );
     let k = 0;

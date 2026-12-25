@@ -406,7 +406,7 @@ a {
 }
 #px {
   position: absolute;
-  right: 8%;
+  right: max(104px, 8.6%); /* inside the counter at any width */
   bottom: 88px;
   display: flex;
   gap: 8px;
@@ -420,7 +420,7 @@ a {
 }
 .figures {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 20px 0;
 }
 .kpi {
@@ -518,6 +518,9 @@ a {
 }
 .li:last-child {
   border: 0;
+}
+.li > b {
+  flex: none;
 }
 .li .row {
   flex-wrap: nowrap;
@@ -807,6 +810,16 @@ h2 + div > .li:first-child {
   font-size: 12px;
   line-height: 16px;
   color: var(--faint);
+}
+.listing .origin {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.listing .origin i {
+  display: inline-block;
+  margin-right: 8px;
 }
 .origin i {
   width: 8px;
@@ -1463,7 +1476,7 @@ dialog.zoom {
   #px {
     bottom: auto;
     top: 116px;
-    right: 8%;
+    right: 76px;
   }
   #px .card,
   #px .slab {
@@ -2084,21 +2097,29 @@ body:has(dialog[open]) .toast button {
 }
 
 /* Pause */
+/* floats at the foot of the page, so nothing moves when you pause */
+.pausedNote:not(.big) {
+  position: fixed;
+  inset: auto 16px 24px;
+  z-index: 13;
+  width: fit-content;
+  max-width: 640px;
+  margin-inline: auto;
+  border-color: var(--hairlineStrong);
+}
 .pausedNote {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
+  gap: 24px;
   padding: 12px 16px;
-  margin-bottom: 24px;
-  border-color: var(--accentText);
 }
 .pausedNote.big {
   padding: 64px 24px;
   flex-direction: column;
   justify-content: center;
   text-align: center;
-  border-color: var(--hairline);
+  gap: 16px;
 }
 [data-paused] [data-live] {
   opacity: 0.45;
@@ -2631,7 +2652,7 @@ body:has(dialog[open]) .toast button {
   font-size: 14px;
 }
 #figures {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .figures button.kpi {
   border-block: 0;
@@ -2673,9 +2694,6 @@ body:has(dialog[open]) .toast button {
   gap: 12px;
   align-items: center;
   padding: 16px;
-}
-.award.ready {
-  border-color: var(--accentText);
 }
 .award small {
   display: block;
@@ -3552,4 +3570,77 @@ input.switch:checked::before {
 .autoRules select {
   width: 96px;
   flex: none;
+}
+.narrowOnly {
+  display: none;
+}
+.loose {
+  align-items: start;
+}
+.listing h3 {
+  min-height: 48px;
+}
+.nextLevel {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hairline);
+}
+.dataGrid.needs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ownedUpgrades {
+  margin: 12px 0 32px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.tierGrid + .ownedUpgrades {
+  margin-top: -20px;
+}
+.ownedUpgrades summary {
+  padding: 8px 0;
+  color: var(--soft);
+  cursor: pointer;
+}
+.ownedUpgrades summary span {
+  margin-left: 12px;
+  color: var(--faint);
+}
+.ownedUpgrades .li small {
+  text-align: right;
+}
+@container main (max-width: 1080px) {
+  .town {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .pausedNote:not(.big) {
+    bottom: 80px;
+  }
+}
+@media (max-width: 700px) {
+  .narrowOnly {
+    display: block;
+  }
+  .pausedNote:not(.big) {
+    width: auto;
+  }
+  .pausedNote:not(.big) p {
+    display: none;
+  }
+  .dataGrid.needs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 701px) {
+  #figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 961px) {
+  .pausedNote:not(.big) {
+    left: 232px;
+  }
 }
