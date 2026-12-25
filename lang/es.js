@@ -1419,4 +1419,11 @@
   'Next level: {0}': 'Siguiente nivel: {0}',
   '{0} owned': '{0} compradas',
   '{0} owned##one': '{0} comprada',
+  'Everything in its place': 'Cada cosa en su sitio',
+  'Upgrades shows how far you are from the next level, and folds away what you already own.': 'Mejoras enseña cuánto te falta para el siguiente nivel y pliega lo que ya has comprado.',
+  'The pause notice sits at the bottom and no longer moves the page.': 'El aviso de pausa va abajo y ya no mueve la página.',
+  'Tidier kiosk, street market, trends, showcase, back room and achievements.': 'Quiosco, mercadillo, modas, vitrina, trastienda y logros, más ordenados.',
+  'Page titles match the menu.': 'Los títulos de las páginas coinciden con el menú, y todo se llama «cromo».',
+  'Shop window sales now say the card was yours.': 'Las ventas del escaparate dicen que el cromo era tuyo.',
+  'Binder spines take the colour of each look.': 'El lomo de las carpetas toma el color de cada aspecto.',
 };

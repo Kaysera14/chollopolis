@@ -5,6 +5,24 @@
   const { tr } = window.I18n;
   window.CHANGELOG = [
     {
+      v: '1.3.1',
+      date: '2026-12-25',
+      title: tr('Everything in its place'),
+      groups: [
+        [
+          tr('Improved'),
+          [
+            tr('Upgrades shows how far you are from the next level, and folds away what you already own.'),
+            tr('The pause notice sits at the bottom and no longer moves the page.'),
+            tr('Tidier kiosk, street market, trends, showcase, back room and achievements.'),
+            tr('Page titles match the menu.'),
+            tr('Shop window sales now say the card was yours.'),
+          ],
+        ],
+        [tr('Fixed'), [tr('Binder spines take the colour of each look.')]],
+      ],
+    },
+    {
       v: '1.3.0',
       date: '2026-12-25',
       title: tr('The assistant'),
