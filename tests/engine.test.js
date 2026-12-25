@@ -42,7 +42,7 @@ test('the set bonus belongs to each save', () => {
 });
 
 test('offline income follows the current sellers, not fired ones', () => {
-  const S = start(5); S.st.equipoBenef = 5e6; S.st.netoMax = 1e9; for (const k of ['ojeador', 'vendedor']) A.contratar(k); const v = S.equipo[1]; v.tareas = 10; v.benef = 100;
+  const S = start(5); S.stats.equipoBenef = 5e6; S.stats.netoMax = 1e9; for (const k of ['ojeador', 'vendedor']) A.contratar(k); const v = S.equipo[1]; v.tareas = 10; v.benef = 100;
   const r = M.avanza(3600); assert.ok(r.g > 0 && r.g <= 3600 / 15 * 10 * .3 + 1, `offline gain ${r.g}`);
 });
 
@@ -61,12 +61,12 @@ test('repeated new cards in one lot count as new once', () => {
 });
 
 test('time stands still while paused, in the tutorial and during a note', () => {
-  const S = start(), snap = () => JSON.stringify([S.hora, S.rot, S.m]); M.pausa(true); let a = snap(); M.avanza(60); assert.equal(snap(), a);
+  const S = start(), snap = () => JSON.stringify([S.hora, S.rot, S.prices]); M.pausa(true); let a = snap(); M.avanza(60); assert.equal(snap(), a);
   M.pausa(false); M.enLeccion(true); M.avanza(60); assert.equal(snap(), a); M.enLeccion(false); M.avanza(1); assert.notEqual(snap(), a);
 });
 
 test('saves survive a round trip and negative totals are kept', () => {
-  const S = start(4, 9); S.st.equipoBenef = -50; M.avanza(60); A.comprar(S.anuncios[0].id); const g = JSON.parse(M.guarda()); M.carga(g, g.ts); assert.equal(M.S.st.equipoBenef, -50); assert.equal(M.S.items.length, S.items.length); assert.equal(M.S.dinero, S.dinero);
+  const S = start(4, 9); S.stats.equipoBenef = -50; M.avanza(60); A.comprar(S.anuncios[0].id); const g = JSON.parse(M.guarda()); M.carga(g, g.ts); assert.equal(M.S.stats.equipoBenef, -50); assert.equal(M.S.items.length, S.items.length); assert.equal(M.S.dinero, S.dinero);
 });
 
 test('a save from version 1.0 still loads in full', () => {
@@ -76,7 +76,7 @@ test('a save from version 1.0 still loads in full', () => {
 
 test('broken or hostile saves are refused or repaired', () => {
   for (const bad of [null, {}, { v: 1 }, { v: 99 }, 'x']) assert.throws(() => M.carga(bad));
-  M.carga({ v: 2, dinero: NaN, items: [{ id: 1, c: 999 }, null], nivel: 88, equipo: [{}], m: [1], noticias: [{ t: '<img src=x>' }], idioma: 'en' }); assert.equal(M.S.dinero, 500); assert.equal(M.S.items.length, 0); assert.equal(M.S.nivel, 6); assert.doesNotMatch(JSON.stringify(M.S), /[<>]/);
+  M.carga({ v: 2, dinero: NaN, items: [{ id: 1, c: 999 }, null], nivel: 88, equipo: [{}], prices: [1], noticias: [{ t: '<img src=x>' }], idioma: 'en' }); assert.equal(M.S.dinero, 500); assert.equal(M.S.items.length, 0); assert.equal(M.S.nivel, 6); assert.doesNotMatch(JSON.stringify(M.S), /[<>]/);
 });
 
 test('every text has a Spanish translation', () => {

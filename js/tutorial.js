@@ -5,9 +5,9 @@
   const { tr } = window.I18n;
   const M = window.Motor, A = M.A, $ = i => document.getElementById(i), q = s => document.querySelector(s);
   const an = g => M.S.anuncios.find(a => a.guion === g), item = () => M.S.items.find(i => i.guion);
-  const enDlg = (g) => { const a = an(g); return a && $('dlg').open && !!q(`#dlg [data-a=ofertar][data-id="${a.id}"]`); };
-  const ficha = g => () => { const a = an(g); return a && q(`#feed [data-a=comprar][data-id="${a.id}"]`)?.closest('.an'); };
-  const mirar = g => () => { const a = an(g); return a ? `[data-a=ver1][data-id="${a.id}"]` : null; };
+  const enDlg = (g) => { const a = an(g); return a && $('dlg').open && !!q(`#dlg [data-action=ofertar][data-id="${a.id}"]`); };
+  const ficha = g => () => { const a = an(g); return a && q(`#feed [data-action=comprar][data-id="${a.id}"]`)?.closest('.an'); };
+  const mirar = g => () => { const a = an(g); return a ? `[data-action=ver1][data-id="${a.id}"]` : null; };
   let U = null; // lo que ui.js nos presta: ver, vista, filtros
 
   const PASOS = [
@@ -16,24 +16,24 @@
     { v: 'mercado', dlg: 'ganga', vuelve: 1, foco: () => q('#dlg .ar1'), t: tr('Always read the description'), d: tr('It was her nephew\'s and it\'s a bit shiny. It\'s a Trunkmander, a rare with foil. She doesn\'t know that. You do.') },
     { v: 'mercado', dlg: 'ganga', vuelve: 1, foco: () => q('#dlg .of'), deja: () => '#dlg .of', t: tr('Offer less'), d: tr('Move the slider and send your offer. Connie is a sweetheart and will say yes. Others take offence if you push it, so be careful.'), hecho: () => !!item() },
     { v: 'mercado', foco: () => q('#nav [data-id=vender]'), t: tr('It\'s all yours'), d: tr('What you buy goes to “My cards”. Open it.'), antes: () => U.olvida('vender'), hecho: () => U.vista() === 'inventario' },
-    { v: 'inventario', foco: () => item() && q(`#il [data-a=vender][data-id="${item().id}"]`)?.closest('.it'), deja: () => item() && `[data-a=vender][data-id="${item().id}"]`, t: tr('Paid, value and margin'), d: tr('Margin is what you\'d make right now. Press “Sell” to list it at value.'), antes: () => U.limpia(), hecho: () => !item() || item().st === 'venta' },
+    { v: 'inventario', foco: () => item() && q(`#il [data-action=vender][data-id="${item().id}"]`)?.closest('.it'), deja: () => item() && `[data-action=vender][data-id="${item().id}"]`, t: tr('Paid, value and margin'), d: tr('Margin is what you\'d make right now. Press “Sell” to list it at value.'), antes: () => U.limpia(), hecho: () => !item() || item().st === 'venta' },
     { v: 'inventario', foco: () => q('#subnav [data-id=online]'), t: tr('Your listing is live'), d: tr('Everything you have for sale is under “Listings”.'), hecho: () => U.vista() === 'online' },
     { v: 'online', foco: () => q('#o2 .it'), t: tr('Now we wait'), d: tr('Near its value it sells soon. Pricier, maybe never. Give it a few seconds, someone is looking.'), antes: () => A.tutoComprador(), hecho: () => !item() && !M.S.pagos.some(p => p.it.guion), mudo: true },
-    { v: 'online', foco: () => q('#o1 > :last-child'), deja: () => '[data-a=retirar]', t: tr('Sold'), d: tr('The money lands in your wallet and Chollópolis takes its fee. Withdraw your share.'), hecho: () => M.S.monedero <= 0 },
+    { v: 'online', foco: () => q('#o1 > :last-child'), deja: () => '[data-action=retirar]', t: tr('Sold'), d: tr('The money lands in your wallet and Chollópolis takes its fee. Withdraw your share.'), hecho: () => M.S.monedero <= 0 },
     { v: 'online', foco: () => q('#nav [data-id=comprar]'), t: tr('First profit made'), d: tr('Buy below value, sell at value. That\'s the whole business. Go back to “Buy”, there\'s an ugly side to see.'), antes: () => U.olvida('comprar'), hecho: () => U.vista() === 'mercado' },
     { v: 'mercado', foco: ficha('estafa'), deja: mirar('estafa'), t: tr('Too good to be true'), d: tr('A gold card for €35. My eyes light up, and that\'s why I\'m wary. Press “Look”.'), antes: () => U.limpia(), hecho: () => enDlg('estafa') },
     { v: 'mercado', dlg: 'estafa', vuelve: 10, foco: () => q('#dlg .ar1'), t: tr('This is what a scam smells like'), d: tr('Capital letters, “100% authentic” and no returns. Sell a fake and get caught, and the card comes back while your reputation drops.') },
-    { v: 'mercado', dlg: 'estafa', foco: () => q('#dlg .dos'), deja: () => '#dlg .dos [data-a=cerrar]', t: tr('Let it go'), d: tr('Knowing when to say no makes money too. Press “Pass”.'), hecho: () => !$('dlg').open },
+    { v: 'mercado', dlg: 'estafa', foco: () => q('#dlg .dos'), deja: () => '#dlg .dos [data-action=cerrar]', t: tr('Let it go'), d: tr('Knowing when to say no makes money too. Press “Pass”.'), hecho: () => !$('dlg').open },
     { v: 'mercado', foco: () => q('.giro'), t: tr('The market rotates'), d: tr('Every 2 minutes it changes completely. While you have it open it waits for you to leave, so take your time.') },
     { v: 'mercado', foco: () => q('#nav [data-id=negocio]'), t: tr('Time to invest'), d: tr('Open “Business”, where upgrades are sold.'), antes: () => U.olvida('negocio'), hecho: () => U.vista() === 'mejoras' },
-    { v: 'mejoras', foco: () => q('#m2 .mej'), deja: () => '[data-a=mejora][data-id=filtros]', t: tr('Your first upgrade'), d: tr('Filters tell you what each listing is worth. Without them you\'re guessing. Buy them.'), hecho: () => M.tiene('filtros') },
+    { v: 'mejoras', foco: () => q('#m2 .mej'), deja: () => '[data-action=mejora][data-id=filtros]', t: tr('Your first upgrade'), d: tr('Filters tell you what each listing is worth. Without them you\'re guessing. Buy them.'), hecho: () => M.tiene('filtros') },
     { v: 'mejoras', foco: () => q('#m1 .pan'), t: tr('Your goal'), d: tr('Cash, net worth and reputation level you up. At level 2 you open a shop, hire people and grade cards.') },
     { v: 'mejoras', t: tr('You know what you need to know'), d: tr('Buy low, distrust perfect bargains and withdraw your money. When you open a new section, I\'ll drop by to explain it.'), b: tr('Get to work'), fin: true },
   ];
 
   // Una lección corta la primera vez que abres cada apartado
   const LECCIONES = {
-    tienda: [[() => q('#t1 .pan'), tr('Your shop window'), tr('Here you sell above value with no fee, but you depend on who walks through the door.')], [() => q('[data-a=expMej]'), tr('Fill it up'), tr('This button puts up your most valuable cards. Anything on display takes no inventory slot.')]],
+    tienda: [[() => q('#t1 .pan'), tr('Your shop window'), tr('Here you sell above value with no fee, but you depend on who walks through the door.')], [() => q('[data-action=expMej]'), tr('Fill it up'), tr('This button puts up your most valuable cards. Anything on display takes no inventory slot.')]],
     equipo: [[() => q('#e1'), tr('Hire in pairs'), tr('The scout buys and the seller moves what comes in. Together they make money even when you close the game.')], [() => q('#reg-max')?.closest('.pan'), tr('Give them rules'), tr('Decide the most they can pay and what rarity to look for. Without rules, they buy very cheerfully.')]],
     cert: [[() => q('#c1'), tr('Three houses, three risks'), tr('Bolt is fast, Noble adds prestige and Dart is a lottery. You need a membership for each, under Upgrades.')], [() => q('#c5')?.closest('.pan'), tr('What\'s worth it'), tr('Send cards that are “Pristine” or better and well centred. A 10 is worth six times more; a 5, less than raw.')]],
     sobres: [[() => q('#s1'), tr('Packs'), tr('Six authentic cards in good shape. On average they return a bit less than they cost.')], [() => q('#s2')?.closest('.pan'), tr('Clear numbers'), tr('Here are the odds for each rarity. Good for filling your album.')]],
@@ -47,7 +47,7 @@
   const paso = () => lec ? { foco: lec.l[lec.i][0], t: lec.l[lec.i][1], d: lec.l[lec.i][2], b: lec.i + 1 < lec.l.length ? tr('Next') : tr('Got it') } : PASOS[M.S.tuto];
   function crea() {
     capa = document.createElement('div'); capa.id = 'tuto';
-    capa.innerHTML = `<div class="foco"></div><section class="voz" role="dialog" aria-live="polite" aria-labelledby="tt"><div class="cara">${U.retrato}</div><div class="crece"><small id="tn"></small><h2 id="tt"></h2><p id="td"></p><div class="fila entre"><button class="txt" data-t="salta" id="ts"></button><button class="b azul" data-t="sigue" id="tb"></button></div></div></section>`;
+    capa.innerHTML = `<div class="foco"></div><section class="voz" role="dialog" aria-live="polite" aria-labelledby="tt"><div class="cara">${U.retrato}</div><div class="crece"><small id="tn"></small><h2 id="tt"></h2><p id="td"></p><div class="fila entre"><button class="txt" data-tour="salta" id="ts"></button><button class="b azul" data-tour="sigue" id="tb"></button></div></div></section>`;
   }
   function pinta() { // solo al cambiar de paso
     const p = paso(); $('tn') || document.body.append(capa);
@@ -94,7 +94,7 @@
   for (const t of ['click', 'submit', 'change']) document.addEventListener(t, frena, true);
   document.addEventListener('pointerdown', e => { if (activo() && capa && !permite(e) && e.target.matches?.('input,select,textarea')) e.preventDefault(); }, true);
   document.addEventListener('cancel', e => { if (activo()) e.preventDefault(); }, true);
-  document.addEventListener('click', e => { const b = e.target.closest?.('[data-t]'); if (!b) return; if (b.dataset.t === 'sigue') sigue(); else fin(false); });
+  document.addEventListener('click', e => { const b = e.target.closest?.('[data-tour]'); if (!b) return; if (b.dataset.tour === 'sigue') sigue(); else fin(false); });
   addEventListener('scroll', () => activo() && capa?.isConnected && coloca(), { passive: true }); addEventListener('resize', () => activo() && capa?.isConnected && coloca());
 
   window.Tutorial = {
