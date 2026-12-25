@@ -3690,6 +3690,8 @@ input.switch:checked::before {
   position: relative;
   display: grid;
   place-items: center;
+  display: grid;
+  place-items: center;
   cursor: pointer;
 }
 .filePick input {

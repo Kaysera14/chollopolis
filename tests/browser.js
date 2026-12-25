@@ -120,6 +120,6 @@ async function start() {
     server.kill();
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
-  return { url, open, stop };
+  return { url, open, stop, goOffline: () => server.kill() };
 }
 module.exports = { browserPath, start, wait };

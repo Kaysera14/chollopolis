@@ -3111,6 +3111,8 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     document.addEventListener('visibilitychange', visibility);
     visibility();
   }
+  // Playing offline. Not while developing, where files change without a new ?v=
+  if (location.protocol === 'https:') navigator.serviceWorker?.register('sw.js').catch(() => {});
   const hot = window.claude?.hot;
   hot?.snapshot?.(() => ({ savedGame: M.save(), view, slot }));
   if (hot?.ready) hot.ready(boot);

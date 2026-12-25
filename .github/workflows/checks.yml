@@ -16,6 +16,8 @@ jobs:
             run: node --test tests/engine.test.js
           - name: Tutorial in a browser
             run: node --test tests/tutorial.test.js
+          - name: Saves and offline play in a browser
+            run: node --test tests/saves.test.js tests/offline.test.js
           - name: A long game in English
             run: node tools/simulate.js
           - name: A long game in Spanish
