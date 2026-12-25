@@ -1,10 +1,25 @@
 /* Game engine: rules and economy. It never touches the DOM, so it runs in the browser and in Node. */
 (function (root) {
   'use strict';
-  const { tr, eur, formatNumber } = root.I18n || require('./i18n.js');
+  const { tr, eur, pct, formatNumber } = root.I18n || require('./i18n.js');
   const D = root.GameData || require('./data.js');
   const migrateSave = root.migrateSave || require('./save-migration.js');
-  const { CR, VARIANTS, RARITIES, HOUSES, MARKETS, SELLERS, LEVELS, UPGRADES, PREMISES, ROLES, RANKS, EVENTS } = D;
+  const {
+    CR,
+    VARIANTS,
+    RARITIES,
+    HOUSES,
+    MARKETS,
+    SELLERS,
+    LEVELS,
+    UPGRADES,
+    PREMISES,
+    ROLES,
+    RANKS,
+    EVENTS,
+    MISPRINTS,
+    STRATEGIES,
+  } = D;
   let rnd = Math.random,
     listener = () => {},
     S;
@@ -30,6 +45,7 @@
   const VERSION = 3,
     DAY_LENGTH = 480,
     ROTATION_SECONDS = 120; // the whole market changes every 2 minutes
+  let background = false; // the page is hidden, so days follow one another without stopping
   let lesson = false; // an open lesson stops time
   let viewing = false; // while the market is on screen, rotation waits
   function newState() {
@@ -56,6 +72,9 @@
       auctionTimer: 0,
       team: [],
       rules: { max: 80, minR: 0, minV: 3, ceiling: 25, keepNew: true, gradingMin: 40, house: 'bolt' },
+      strategy: '',
+      ownRules: null,
+      listing: { percent: 100, ask: true },
       trades: [],
       album: [],
       bestGrade: {},
@@ -68,6 +87,9 @@
       news: [],
       language: '',
       pause: false,
+      dayOver: false,
+      today: null,
+      report: null,
       worthHistory: [],
       profitHistory: [],
       sampleTimer: 0,
@@ -83,6 +105,8 @@
       withdrawAutomatically: true,
       muted: false,
       mode: '',
+      filterSide: 'right',
+      onlyFree: true,
       stats: {
         purchases: 0,
         sales: 0,
@@ -102,6 +126,7 @@
         logoClicks: 0,
         tens: 0,
         blackSeals: 0,
+        misprints: 0,
         auctionsWon: 0,
         storageUnits: 0,
         mythics: 0,
@@ -154,15 +179,15 @@
     setMemo[k] = { n: S.album.length, v };
     return v;
   };
+  // A printing error sets a floor: a bad card in an absurd capsule can beat a normal 10
+  const gradeFactor = i =>
+    Math.max(D.GRADE_FACTORS[i.grade] * HOUSES.find(c => c.id === i.house).m, MISPRINTS[i.misprint]?.m || 0);
   function marketValue(i, fake) {
     // a fake that has been found out is worth next to nothing
     const b = base(i) * market(i);
     if (fake) return roundPrice(b * 0.03);
     return roundPrice(
-      b *
-        (i.grade != null
-          ? D.GRADE_FACTORS[i.grade] * HOUSES.find(c => c.id === i.house).m
-          : conditionOf(i.condition)[2] * (0.82 + (0.2 * i.centring) / 100)),
+      b * (i.grade != null ? gradeFactor(i) : conditionOf(i.condition)[2] * (0.82 + (0.2 * i.centring) / 100)),
     );
   }
   const value = i => marketValue(i, i.fake && i.known);
@@ -192,6 +217,19 @@
     const h = S.time / DAY_LENGTH;
     return h < 0.28 ? 'Morning' : h < 0.55 ? 'Afternoon' : h < 0.78 ? 'Evening' : 'SmallHours';
   };
+  // Every change of reputation has a reason, so the day summary can tell them apart
+  function changeRep(x, reason) {
+    const before = S.rep;
+    S.rep = Math.max(0, S.rep + x);
+    const t = today().rep;
+    t[reason] = (t[reason] || 0) + S.rep - before;
+  }
+  const newDay = () => ({ rep: {}, start: dayStart(), best: null });
+  const dayStart = () => {
+    const { sales, profit, spent, teamProfit, purchases } = S.stats;
+    return { sales, profit, spent, teamProfit, purchases, netWorth: netWorth() };
+  };
+  const today = () => (S.today ||= newDay());
   const isMarketOpen = k => S.rep >= MARKETS[k].rep;
 
   // ───────── Cards and listings ─────────
@@ -227,8 +265,8 @@
     const potential = CR[i.c].potential,
       p = i.condition * 0.55 + i.centring * 0.2 + i.print * 0.15 + potential * 0.1 + between(-7, 7);
     if (rnd() < house.chaos) {
-      const n = rnd() < 0.42 ? pick([9.5, 10, 10]) : pick([1, 2, 3, 5, 7]);
-      return n === 10 && house.id === 'dart' && rnd() < (has('chaos') ? 0.1 : 0.05) ? 11 : n;
+      const n = rnd() < (house.id === 'dart' ? 0.26 : 0.42) ? pick([9.5, 10, 10]) : pick([1, 2, 3, 5, 7]);
+      return n === 10 && house.id === 'dart' && rnd() < (has('chaos') ? 0.2 : 0.1) ? 11 : n;
     }
     let n =
       p >= 87
@@ -264,6 +302,15 @@
     i.house = c.id;
     i.serial = serial();
     return i;
+  }
+  // Dart sometimes gets the capsule wrong, and some collectors pay for that
+  function misprint(i) {
+    let x = rnd();
+    const k = Object.keys(MISPRINTS).find(k => (x -= MISPRINTS[k].chance) < 0);
+    if (!k) return;
+    i.misprint = k;
+    if (k === 'name' || k === 'swap') i.wrongName = (i.c + 1 + Math.floor(rnd() * (CR.length - 1))) % CR.length;
+    S.stats.misprints++;
   }
   const serial = () => Math.floor(between(1e5, 1e6)).toString(36).toUpperCase().padStart(5, '0');
   function makeListing(k) {
@@ -430,7 +477,17 @@
     S.stats.profit += g;
     S.stats.bestSale = Math.max(S.stats.bestSale, g);
     S.stats.worstSale = Math.min(S.stats.worstSale, g);
-    S.rep += clamp(Math.log10(p + 1) * 0.32, 0.15, 1.6);
+    changeRep(clamp(Math.log10(p + 1) * 0.32, 0.15, 1.6), 'sales');
+    if (!today().best || g > today().best.g)
+      today().best = {
+        c: it.c,
+        v: it.v,
+        ed: it.ed,
+        grade: it.grade,
+        house: it.house,
+        p: roundPrice(p),
+        g: +g.toFixed(2),
+      };
     S.recentSales.unshift({ c: it.c, v: it.v, ed: it.ed, grade: it.grade, p: roundPrice(p), g: +g.toFixed(2) });
     S.recentSales.length = Math.min(S.recentSales.length, 12);
   }
@@ -601,7 +658,7 @@
       emit('purchase', { a: d });
       return true;
     },
-    listForSale(id, r = 1) {
+    listForSale(id, r = S.listing.percent / 100) {
       const i = S.items.find(x => x.id === id && x.st === 'inv');
       if (!i) return false;
       i.st = 'listed';
@@ -610,15 +667,11 @@
       emit('listed', { i });
       return true;
     },
-    listAll() {
+    listAll(ids, percent = S.listing.percent) {
       let n = 0;
-      for (const i of itemsIn('inv')) {
-        if (!(i.fake && i.known)) {
-          A.listForSale(i.id);
-          n++;
-        }
-      }
-      notice(n ? tr('{0} cards listed at value.', n) : tr('No cards match that.'));
+      for (const i of itemsIn('inv'))
+        if (!(i.fake && i.known) && (!ids || ids.includes(i.id)) && A.listForSale(i.id, percent / 100)) n++;
+      notice(n ? tr('{0} cards listed at {1} of value.', n, pct(percent / 100)) : tr('No cards match that.'));
       return n;
     },
     cancelListing(id) {
@@ -641,7 +694,7 @@
         t += p;
       }
       S.stats.bundlesSold++;
-      S.rep += 0.3;
+      changeRep(0.3, 'bundles');
       emit('bundleSold', { n: l.length, t });
       return true;
     },
@@ -738,7 +791,7 @@
         i.grade = n;
         i.house = c.id;
         i.serial = serial();
-        if (c.id === 'dart' && rnd() < 0.1) i.wrongName = Math.floor(rnd() * CR.length);
+        if (c.id === 'dart') misprint(i);
         if (n >= 10) S.stats.tens++;
         if (n === 11) S.stats.blackSeals++;
         recordGrade(i);
@@ -750,13 +803,15 @@
           grade: n,
           house: i.house,
           serial: i.serial,
+          misprint: i.misprint,
+          wrongName: i.wrongName,
           valueThen: value(i),
           centring: i.centring,
           condition: i.condition,
         });
         S.hallOfFame.sort((a, b) => b.grade - a.grade || b.valueThen - a.valueThen);
         S.hallOfFame.length = Math.min(S.hallOfFame.length, 24);
-        S.rep += n >= 10 ? 2 : 0.4;
+        changeRep(n >= 10 ? 2 : 0.4, 'grades');
       }
       const d = { i, n, house: c, before, valueThen: value(i), silent };
       emit('graded', d);
@@ -768,6 +823,7 @@
       delete i.grade;
       delete i.house;
       delete i.wrongName;
+      delete i.misprint;
       if (rnd() < 0.08) {
         i.condition = Math.max(5, i.condition - 15);
         notice(tr('You scuffed the card opening the capsule.'));
@@ -891,6 +947,27 @@
     dismiss(id) {
       return !!removeById(S.team, id);
     },
+    // A strategy fills in the rules and locks them. Your own rules come back afterwards.
+    useStrategy(k) {
+      if (!STRATEGIES[k]) return false;
+      if (!S.strategy) S.ownRules = { ...S.rules };
+      S.strategy = k;
+      Object.assign(S.rules, STRATEGIES[k].rules);
+      return true;
+    },
+    useOwnRules() {
+      if (!S.strategy) return false;
+      S.strategy = '';
+      Object.assign(S.rules, S.ownRules);
+      S.ownRules = null;
+      return true;
+    },
+    nextDay() {
+      if (!S.report) return false;
+      S.report = null;
+      S.dayOver = false;
+      return true;
+    },
     rescue(id) {
       const i = S.items.find(x => x.id === id && x.st === 'team');
       if (!i) return false;
@@ -961,6 +1038,11 @@
         'mode',
         'goal',
         'rules',
+        'strategy',
+        'ownRules',
+        'listing',
+        'filterSide',
+        'onlyFree',
         'tutorialStep',
         'tutorialDone',
         'lessons',
@@ -973,10 +1055,28 @@
       n.stats.peakNetWorth = v.stats.peakNetWorth;
       S = n;
       restock(feedCapacity());
+      S.today = newDay();
       emit('franchiseOpened', { k });
       return true;
     },
   };
+  // While paused nothing can be done. Only the tutorial and the day summary are exempt.
+  const ALWAYS = [
+    'tutorialStep',
+    'startTutorial',
+    'setUpTutorial',
+    'tutorialBuyer',
+    'endTutorial',
+    'lesson',
+    'nextDay',
+  ];
+  for (const [k, f] of Object.entries(A))
+    if (!ALWAYS.includes(k))
+      A[k] = (...x) => {
+        if (!S.pause) return f(...x);
+        emit('blocked');
+        return false;
+      };
   const starsAvailable = () => (S.level < 6 ? 0 : Math.floor(Math.sqrt(netWorth() / 5e6)));
   const restoreCost = (i, m) => roundPrice(Math.max(2, marketValue(i) * { clean: 0.03, press: 0.06, polish: 0.05 }[m]));
   const hireCost = k => Math.round((ROLES[k].c * 1.6 ** S.team.length) / 100) * 100;
@@ -1059,7 +1159,7 @@
   function winLot(l, p) {
     S.stats.auctionsWon++;
     S.stats.spent += l.leader === 'you' ? p : 0;
-    S.rep += 1;
+    changeRep(1, 'auctions');
     addCard(l.it, p);
     emit('auctionWon', { l, p });
   }
@@ -1161,7 +1261,7 @@
       if (!i) return logTask(e, tr('No stock to sell.'));
       removeById(S.items, i.id);
       if (i.fake && rnd() < 0.5) {
-        S.rep = Math.max(0, S.rep - 1);
+        changeRep(-1, 'fakes');
         S.stats.fakesFound++;
         return logTask(e, tr('{0} was returned: it was fake.', name(i)), -(i.paid || 0), 1);
       }
@@ -1174,7 +1274,7 @@
       logTask(e, tr('Sold {0} for {1}.', name(i), eur(p)), g, fails);
     } else if (e.k === 'promoter') {
       const r = +(0.6 + e.rank * 0.6).toFixed(1);
-      S.rep += r;
+      changeRep(r, 'promoter');
       logTask(e, tr('A decent video: +{0} reputation.', num(r)));
     } else if (e.k === 'manager')
       logTask(
@@ -1244,7 +1344,7 @@
           if (!i.known) exposeFake(i);
           i.st = 'inv';
           S.items.push(i);
-          S.rep = Math.max(0, S.rep - 2);
+          changeRep(-2, 'fakes');
           emit('saleReturned', { i, who: p.who });
         } else {
           S.wallet += p.p;
@@ -1255,11 +1355,7 @@
     if (S.level >= 2) {
       const l = itemsIn('shop'),
         L = PREMISES[S.premises];
-      if (
-        l.length &&
-        rnd() <
-          (dt / 60) * L.tr * (1 + promo()) * (phase() === 'SmallHours' ? 0.5 : 1) * Math.min(1, 0.4 + l.length / 10)
-      ) {
+      if (rnd() < (dt / 60) * shopRate(l.length).now) {
         const i = l[weightedPick(l.map(x => 1 / Math.sqrt(value(x))))],
           p = roundPrice(value(i) * (1 + L.m));
         removeById(S.items, i.id);
@@ -1270,6 +1366,13 @@
       }
     }
     if (S.wallet > 0 && has('autoWithdraw') && S.withdrawAutomatically) A.withdrawMoney(true);
+  }
+  // Sales per minute in the shop: the most the premises allow, less when half empty or late at night
+  function shopRate(shown = itemsIn('shop').length, k = S.premises) {
+    const max = PREMISES[k].tr * (1 + promo()),
+      fill = Math.min(1, 0.4 + shown / 10),
+      night = phase() === 'SmallHours' ? 0.5 : 1;
+    return { max, fill, night, now: shown ? max * fill * night : 0 };
   }
   function moveTrends(dt) {
     if ((S.trendTimer -= dt) <= 0) {
@@ -1329,8 +1432,9 @@
     }
     if ((S.time += dt) >= DAY_LENGTH) {
       S.time = 0;
+      changeRep(level().rep, 'daily');
+      closeDay();
       S.day++;
-      S.rep += level().rep;
       if (S.level >= 3) refillDeals();
       emit('newDay', {});
     }
@@ -1352,6 +1456,32 @@
       });
     }
   }
+  // Adds the finished day to the summary. Days that end in the background pile up in one summary.
+  function closeDay() {
+    const t = today(),
+      now = dayStart(),
+      r = S.report || {
+        from: S.day,
+        days: 0,
+        rep: {},
+        best: null,
+        sales: 0,
+        profit: 0,
+        spent: 0,
+        teamProfit: 0,
+        purchases: 0,
+        startWorth: t.start.netWorth,
+      };
+    r.days++;
+    r.to = S.day;
+    r.endWorth = now.netWorth;
+    for (const k of ['sales', 'profit', 'spent', 'teamProfit', 'purchases']) r[k] += now[k] - t.start[k];
+    for (const [k, x] of Object.entries(t.rep)) r.rep[k] = (r.rep[k] || 0) + x;
+    if (t.best && (!r.best || t.best.g > r.best.g)) r.best = t.best;
+    S.report = r;
+    S.today = newDay();
+    if (!background) S.dayOver = true;
+  }
   const taskTime = e => ROLES[e.k].t * RANKS[e.rank].v;
   // During the tutorial nothing moves except the scripted buyer
   function runScript(dt) {
@@ -1370,7 +1500,7 @@
     }
     if (S.pause || lesson || !(s > 0)) return null;
     if (s > 120) return awayProgress(s);
-    while (s > 0) {
+    while (s > 0 && !S.dayOver) {
       const d = Math.min(0.25, s);
       step(d);
       s -= d;
@@ -1398,7 +1528,7 @@
     }
     const d = Math.floor(s / DAY_LENGTH);
     S.day += d;
-    S.rep += d * level().rep * 0.3;
+    changeRep(d * level().rep * 0.3, 'daily');
     if (S.level >= 3 && d) refillDeals();
     S.cooldown = Math.max(0, S.cooldown - seg);
     if (S.event && (S.event.t -= seg) <= 0) S.event = null;
@@ -1427,7 +1557,17 @@
     i.rollLow >= 0 &&
     i.rollHigh >= 0 &&
     (i.grade == null || (D.GRADE_FACTORS[i.grade] != null && HOUSES.some(c => c.id === i.house))) &&
+    (i.wrongName == null || isInt(i.wrongName, 0, CR.length - 1)) &&
     (i.paid == null || Number.isFinite(i.paid));
+  // The day in progress and its summary: numbers only, or nothing
+  function readDay(x, parts) {
+    const numbers = o => o && typeof o === 'object' && Object.values(o).every(Number.isFinite);
+    if (!x || typeof x !== 'object' || !parts.every(k => numbers(x[k]))) return null;
+    if (x.best && !(isInt(x.best.c, 0, CR.length - 1) && isInt(x.best.v, 0, 4) && Number.isFinite(x.best.g)))
+      return null;
+    const { best, rep, start, ...rest } = x;
+    return numbers(rest) ? x : null;
+  }
   function load(d, now = Date.now()) {
     if (d?.v === 2) d = migrateSave(d);
     if (!d || typeof d !== 'object' || d.v !== VERSION) throw new Error('Not a save this version can read.');
@@ -1489,7 +1629,12 @@
     if (n.worthHistory.length !== n.profitHistory.length) n.worthHistory = n.profitHistory = [];
     n.dailyDeals = n.dailyDeals.filter(o => o && itemOk(o.it) && o.ask > 0);
     n.hallOfFame = n.hallOfFame.filter(
-      f => f && isInt(f.c, 0, 71) && D.GRADE_FACTORS[f.grade] != null && HOUSES.some(c => c.id === f.house),
+      f =>
+        f &&
+        isInt(f.c, 0, 71) &&
+        (f.wrongName == null || isInt(f.wrongName, 0, 71)) &&
+        D.GRADE_FACTORS[f.grade] != null &&
+        HOUSES.some(c => c.id === f.house),
     );
     n.recentSales = n.recentSales.filter(f => f && isInt(f.c, 0, 71));
     n.trades = n.trades.filter(f => f && isInt(f.c, 0, 71));
@@ -1498,6 +1643,14 @@
       d.event && EVENTS[d.event.k] && d.event.t > 0
         ? { k: d.event.k, set: isInt(d.event.set, 0, 5) ? d.event.set : 0, t: Math.min(300, d.event.t) }
         : null;
+    n.strategy = STRATEGIES[d.strategy] ? d.strategy : '';
+    n.ownRules = n.strategy ? newState().rules : null;
+    if (n.ownRules) merge(n.ownRules, d.ownRules);
+    n.listing.percent = clamp(n.listing.percent, 50, 200);
+    if (n.filterSide !== 'left') n.filterSide = 'right';
+    n.today = readDay(d.today, ['rep', 'start']);
+    n.report = readDay(d.report, ['rep']);
+    n.dayOver = n.dayOver && !!n.report;
     n.rules.house = HOUSES.some(c => c.id === n.rules.house) ? n.rules.house : 'bolt';
     n.lots = [];
     if (d.language !== tr.lang) {
@@ -1537,6 +1690,7 @@
     );
     S = n;
     S.auctionTimer = 0;
+    today();
     S.listings.forEach(addText);
     if (!Array.isArray(d.listings) || d.rotation === undefined || (inTutorial() && !S.listings.some(a => a.scripted)))
       rotate();
@@ -1549,7 +1703,7 @@
     return null;
   }
   function newGame(extra = 0) {
-    viewing = lesson = false;
+    viewing = lesson = background = false;
     S = newState();
     S.language = tr.lang;
     S.money += extra;
@@ -1557,6 +1711,7 @@
     if (!S.listings.some(a => a.it && a.ask < 40)) restock(3);
     addScriptedListings();
     addNews(tr('A new seller opens in Chollópolis. Nobody blinks.'), null);
+    S.today = newDay();
   }
 
   const Engine = {
@@ -1573,7 +1728,13 @@
     setLessonOpen: yes => {
       lesson = yes;
     },
+    setBackground: yes => {
+      if (background && !yes && S.report) S.dayOver = true;
+      background = yes;
+    },
     setViewing,
+    shopRate,
+    today,
     manualRotation,
     DAY_LENGTH,
     num,

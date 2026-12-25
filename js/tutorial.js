@@ -21,6 +21,8 @@
     const a = scriptedListing(g);
     return a ? `[data-action=viewListing][data-id="${a.id}"]` : null;
   };
+  // The same section appears in the side menu and, on small screens, in the bottom bar
+  const navItem = v => () => [...document.querySelectorAll(`[data-nav="${v}"]`)].find(e => e.getClientRects().length);
   let U = null; // what ui.js lends us: views, filters and callbacks
 
   const STEPS = [
@@ -67,10 +69,9 @@
     },
     {
       v: 'market',
-      spotlight: () => q('#nav [data-id=sell]'),
+      spotlight: navItem('inventory'),
       t: tr("It's all yours"),
-      d: tr('What you buy goes to “My cards”. Open it.'),
-      setup: () => U.forgetView('sell'),
+      d: tr('What you buy goes to your inventory. Open it.'),
       done: () => U.view() === 'inventory',
     },
     {
@@ -84,7 +85,7 @@
     },
     {
       v: 'inventory',
-      spotlight: () => q('#subnav [data-id=online]'),
+      spotlight: navItem('online'),
       t: tr('Your listing is live'),
       d: tr('Everything you have for sale is under “Listings”.'),
       done: () => U.view() === 'online',
@@ -107,12 +108,11 @@
     },
     {
       v: 'online',
-      spotlight: () => q('#nav [data-id=buy]'),
+      spotlight: navItem('market'),
       t: tr('First profit made'),
       d: tr(
-        "Buy below value, sell at value. That's the whole business. Go back to “Buy”, there's an ugly side to see.",
+        "Buy below value, sell at value. That's the whole business. Go back to the street market, there's an ugly side to see.",
       ),
-      setup: () => U.forgetView('buy'),
       done: () => U.view() === 'market',
     },
     {
@@ -153,10 +153,9 @@
     },
     {
       v: 'market',
-      spotlight: () => q('#nav [data-id=business]'),
+      spotlight: navItem('upgradeShop'),
       t: tr('Time to invest'),
-      d: tr('Open “Business”, where upgrades are sold.'),
-      setup: () => U.forgetView('business'),
+      d: tr('Open “Upgrades”. That is where your money becomes more money.'),
       done: () => U.view() === 'upgradeShop',
     },
     {
@@ -190,7 +189,7 @@
       [
         () => q('#t1 .panel'),
         tr('Your shop window'),
-        tr('Here you sell above value with no fee, but you depend on who walks through the door.'),
+        tr('It sells on its own, above value and with no fee. The fuller it is, the faster it sells.'),
       ],
       [
         () => q('[data-action=displayBest]'),
@@ -205,16 +204,20 @@
         tr('The scout buys and the seller moves what comes in. Together they make money even when you close the game.'),
       ],
       [
-        () => q('#rule-max')?.closest('.panel'),
-        tr('Give them rules'),
-        tr('Decide the most they can pay and what rarity to look for. Without rules, they buy very cheerfully.'),
+        () => (q('#rules:not([hidden])') ? q('#e6') : q('#e2')),
+        tr('Tell them how to work'),
+        tr(
+          'Once you hire someone, pick a ready-made strategy or set your own rules: how much to pay and what to look for.',
+        ),
       ],
     ],
     grading: [
       [
         () => q('#c1'),
         tr('Three houses, three risks'),
-        tr('Bolt is fast, Noble adds prestige and Dart is a lottery. You need a membership for each, under Upgrades.'),
+        tr(
+          'Bolt is fast, Noble adds prestige and Dart is a lottery. Open an account with the one you like and start sending.',
+        ),
       ],
       [
         () => q('#c5')?.closest('.panel'),
@@ -253,6 +256,20 @@
         () => q('#ol'),
         tr('Daily deals'),
         tr('Four checked, authentic cards at a discount. They change every morning, so stop by daily.'),
+      ],
+    ],
+    collection: [
+      [
+        () => q('#k1'),
+        tr('Your album'),
+        tr(
+          'It writes down every card you have owned. The card stays in your inventory, and selling it does not erase it from here. Fakes do not count.',
+        ),
+      ],
+      [
+        () => q('#k2'),
+        tr('The showcase'),
+        tr('This one does keep the card: it is not sold and takes no slot. Take it out whenever you like.'),
       ],
     ],
     backRoom: [
@@ -307,7 +324,7 @@
     v.style.animation = '';
     if (!p.done) b.focus({ preventScroll: true });
   }
-  function ir(n) {
+  function goTo(n) {
     A.tutorialStep(n);
     current = -1;
   }
@@ -354,7 +371,12 @@
     } else if (x - g - vw > 8) {
       X = x - g - vw;
       Y = Math.min(Math.max(12, y), H - vh - 12);
-    } else Y = r.top + r.height / 2 > H / 2 ? 12 : H - vh - 12;
+    } else {
+      // no room beside it: cover part of the element, but never the button to press
+      const press = p.allow?.() && q(p.allow()),
+        b = press ? press.getBoundingClientRect() : r;
+      Y = b.top + b.height / 2 > H / 2 ? 12 : H - vh - 12;
+    }
     v.style.left = X + 'px';
     v.style.top = Y + 'px';
   }
@@ -374,13 +396,13 @@
       const p = STEPS[M.S.tutorialStep];
       if (!p) return finish(false);
       if (p.done?.() && current === M.S.tutorialStep) {
-        ir(M.S.tutorialStep + 1);
+        goTo(M.S.tutorialStep + 1);
         return tick();
       }
       if (p.dlg && p.backTo && !inDialog(p.dlg)) {
         if (++missedTicks > 4) {
           missedTicks = 0;
-          ir(p.backTo);
+          goTo(p.backTo);
         }
         return;
       }
@@ -391,7 +413,7 @@
         if (p.v !== U.view() && !p.dlg) U.show(p.v);
         p.setup?.();
         if (p.done?.()) {
-          ir(M.S.tutorialStep + 1);
+          goTo(M.S.tutorialStep + 1);
           return tick();
         }
         if (
@@ -428,7 +450,7 @@
     if (activeLesson) {
       if (++activeLesson.i >= activeLesson.l.length) closeLesson();
     } else if (STEPS[M.S.tutorialStep].last) return finish(true);
-    else ir(M.S.tutorialStep + 1);
+    else goTo(M.S.tutorialStep + 1);
     tick();
   }
 

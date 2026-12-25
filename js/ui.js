@@ -27,6 +27,9 @@
     q: '',
     inv: 'all',
     invSort: 'recent',
+    maxPrice: 0,
+    minRarity: 0,
+    onlyMissing: false,
     bundle: false,
     sel: new Set(),
     chart: 60,
@@ -70,8 +73,14 @@
         v.delete(k);
       }
   }
+  // Actions that change the game. The pause blocks all of them.
+  const BLOCKED = new Set(
+    'buy buyFromDialog deal makeOffer viewListing sell price postListing all listAllNow unlist withdraw bundleMode sel selectBulk sellSelection sellBulk showcase putOnDisplay displayBest takeOffDisplay premises sendToGrade cancelGrading reveal revealAll crack restoreCard stopNeedle bidOn buyOut jump ceiling hire train rescue dismiss dismissNow pack claim claimAll buyUpgrade level franchise franchiseNow rotateNow useStrategy useStrategyNow useOwnRules'.split(
+      ' ',
+    ),
+  );
   const button = (a, id, t, o = {}) =>
-    `<button class="b ${o.k || ''}" data-action="${a}" data-id="${id}"${o.c != null ? ` data-cost="${o.c}"` : ''}${o.x ? ` data-extra="${o.x}"` : ''}${o.no ? ' disabled' : ''}${o.t ? ` title="${o.t}"` : ''}>${t}</button>`;
+    `<button class="b ${o.k || ''}"${BLOCKED.has(a) ? ' data-live' : ''} data-action="${a}" data-id="${id}"${o.c != null ? ` data-cost="${o.c}"` : ''}${o.x ? ` data-extra="${o.x}"` : ''}${o.no ? ' disabled' : ''}${o.t ? ` title="${o.t}"` : ''}>${t}</button>`;
   const ICONS = {
     pause: 'M8 5v14M16 5v14',
     play: 'M7 4l13 8-13 8z',
@@ -80,7 +89,16 @@
     book: 'M12 6Q8 3 3 4v15q5-1 9 2 4-3 9-2V4q-5-1-9 2zM12 6v15',
     shop: 'M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18M10 20v-6h4v6',
     stats: 'M4 20V10M10 20V4M16 20v-8M21 20H3',
-    settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+    gear: 'M12 9a3 3 0 100 6 3 3 0 000-6zM19 12l2-1-1-4-2.3 .2-1.4-1.4.2-2.3-4-1-1 2h-1l-1-2-4 1 .2 2.3-1.4 1.4-2.3-.2-1 4 2 1v1l-2 1 1 4 2.3-.2 1.4 1.4-.2 2.3 4 1 1-2h1l1 2 4-1-.2-2.3 1.4-1.4 2.3.2 1-4-2-1z',
+    listings: 'M3 4v7l10 10 7-7L10 4zM7.5 8h.01',
+    upgrades: 'M12 20V5M5 12l7-7 7 7',
+    more: 'M5 12h.01M12 12h.01M19 12h.01',
+    check: 'M5 12l5 5 9-10',
+    scout: 'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5',
+    seller: 'M4 6h16v12H4zM12 15a3 3 0 100-6 3 3 0 000 6zM7 9h.01M17 15h.01',
+    promoter: 'M3 10v4h4l9 5V5L7 10zM19 9q2 3 0 6',
+    appraiser: 'M12 3l8 3v6q0 6-8 9-8-3-8-9V6zM9 12l2 2 4-4',
+    manager: 'M6 4h12v17H6zM9 2h6v4H9zM9 11h6M9 15h6',
     crown: 'M4 18V8l5 4 3-7 3 7 5-4v10z',
   };
   const icon = n => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
@@ -107,10 +125,22 @@
       V = D.VARIANTS[i.v];
     return `<span class="card v${i.v} ra${c.r}" style="--h:${HUES[c.type] ?? 210}"><span class="in"><span class="rays"></span><img src="${sprite(i.c)}" alt="" loading="lazy">${i.signed ? '<svg class="signature" viewBox="0 0 80 22"><path d="M3 15q9-16 13-2t11-3 9 2q5-13 10-2t12-3 18 4"/></svg>' : ''}<span class="num">${c.id + 1}</span>${V.s ? `<span class="variantTag">${V.s}</span>` : ''}${i.ed ? '<span class="ed">' + tr('1st') + '</span>' : ''}<span class="banner"><b>${c.n}</b><span>${'★'.repeat(c.r + 1)}</span></span></span></span>`;
   }
+  const LOGOS = {
+    bolt: '<rect x="1" y="1" width="22" height="22" rx="6" fill="#1c72c4"/><path d="M13.5 3.500L6 13.500h5l-1.5 7L17.5 10h-5z" fill="#fff"/>',
+    noble:
+      '<path d="M12 1l10 3.500V12q0 7.5-10 11Q2 19.5 2 12V4.500z" fill="#a51d25"/><path d="M6.5 15.500v-7l3.3 2.500L12 6.500l2.2 4.5 3.3-2.500v7z" fill="#fff"/>',
+    dart: '<circle cx="12" cy="12" r="11" fill="#c96a12"/><circle cx="12" cy="12" r="7" fill="#fff"/><circle cx="12" cy="12" r="3.2" fill="#c96a12"/><path d="M12 12l8.5-8.5" stroke="#1b1b1a" stroke-width="1.8" stroke-linecap="round"/>',
+  };
+  const logo = k => `<svg class="logoMark" viewBox="0 0 24 24" aria-hidden="true">${LOGOS[k]}</svg>`;
+  const houseOf = k => D.HOUSES.find(c => c.id === k);
+  // A printing error can put a grade that does not exist on the label
+  const sealText = i => (i.misprint === 'impossible' ? '13' : gradeShort(i.grade));
   function card(i) {
     if (i.grade == null) return rawCard(i);
-    const h = D.HOUSES.find(c => c.id === i.house);
-    return `<span class="slab n${Math.floor(i.grade)}" style="--ca:${h.col}">${rawCard(i)}<span class="capsuleLabel"><b>${h.n}</b><small>${i.wrongName != null ? D.CR[i.wrongName].n : i.serial || ''}</small></span><span class="seal">${gradeShort(i.grade)}</span></span>`;
+    const h = houseOf(i.house),
+      swap = i.misprint === 'swap',
+      c = D.CR[i.wrongName != null && !swap ? i.wrongName : i.c];
+    return `<span class="slab n${Math.floor(i.grade)}${i.misprint ? ' misprint ' + i.misprint : ''}" style="--ca:${h.col}"><span class="capsuleLabel">${logo(h.id)}<span class="labelText"><b>${c.n}</b><small>${D.SETS[c.set].n}</small><small>${h.n} ${i.serial || ''}</small></span><span class="labelGrade"><small>${i.grade >= 10 ? (i.grade === 11 ? tr('BLACK') : tr('GEM')) : ''}</small><b>${sealText(i)}</b></span></span>${rawCard(swap ? { ...i, c: i.wrongName } : i)}</span>`;
   }
   // Numbered album slot: the outline of the missing card
   const emptySlot = c =>
@@ -124,12 +154,12 @@
     lot: '<path d="M12 46l38-14 38 14v52l-38 14-38-14z" fill="#c98d4e"/><path d="M50 60l38-14v52l-38 14z" fill="#a86f35"/><path d="M12 46l38 14 38-14-38-14z" fill="#e6b373"/><path d="M12 46L2 60l38 15 10-15zM88 46l10 14-38 15-10-15z" fill="#d9a05f"/><path d="M28 14l20 6-6 26-18-7zM56 12l20 7-9 24-18-6z" fill="#fff"/><path d="M31 19l13 4-4 17-12-4z" fill="#ff5a3c"/><path d="M59 17l13 4-6 17-12-4z" fill="#18a999"/>',
     binder:
       '<path d="M16 16h62q8 0 8 8v78q0 8-8 8H16z" fill="#7a3fb0"/><path d="M16 16h14v94H16z" fill="#56277f"/><path d="M40 34h36v24H40z" fill="#fff"/><path d="M45 42h26M45 50h17" stroke="#7a3fb0" stroke-width="4"/><circle cx="23" cy="34" r="4" fill="#ffd23f"/><circle cx="23" cy="63" r="4" fill="#ffd23f"/><circle cx="23" cy="92" r="4" fill="#ffd23f"/><path d="M78 26h8v18h-8zM78 50h8v18h-8zM78 74h8v18h-8z" fill="#ff5a3c"/>',
-    bag: '<path d="M20 26h60l6 76q0 8-8 8H22q-8 0-8-8z" fill="#18a999"/><path d="M62 26h18l6 76q0 8-8 8H60z" fill="#0d7f73"/><path d="M34 36V22q0-14 16-14t16 14v14" fill="none" stroke="#0a5c54" stroke-width="5"/><circle cx="50" cy="70" r="20" fill="#ffd23f"/><path d="M43 64q0-8 8-8t8 7q0 5-8 8v4M51 82v1" stroke="#22143f" stroke-width="5" fill="none" stroke-linecap="round"/>',
+    bag: '<path d="M27 6h46v64H27z" fill="#e9eef2"/><path d="M30 9h40v14H30z" fill="#fff"/><path d="M30 9h11v14H30z" fill="#1c72c4"/><path d="M45 13h12M45 18h8" stroke="#8d96b0" stroke-width="2.5"/><path d="M62 12.500q4-1 4 2 0 2-2.5 3v1.500M63.5 21v.5" stroke="#c9341a" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M32 27h36v43H32z" fill="#7a5cff"/><path d="M36 31h28v39H36z" fill="#cfc4ff"/><path d="M27 6h46v64H27z" fill="none" stroke="#aeb8c4" stroke-width="2"/><path d="M12 46l6-6 6 6 7-6 6 6 7-6 6 6 6-6 7 6 6-6 7 6 6-6 6 6v64q0 4-4 4H16q-4 0-4-4z" fill="#18a999"/><path d="M12 58h76v6H12z" fill="#0d7f73"/><circle cx="50" cy="88" r="15" fill="#ffd23f"/><path d="M45 84q0-6 6-6t6 5q0 4-6 6v3M51 97v.5" stroke="#22143f" stroke-width="4" fill="none" stroke-linecap="round"/>',
     storageUnit:
       '<path d="M8 40L50 14l42 26v70H8z" fill="#ff5a3c"/><path d="M8 40L50 14l42 26-6 4-36-22-36 22z" fill="#b8321a"/><path d="M20 50h60v60H20z" fill="#d6dbe8"/><path d="M20 58h60M20 68h60M20 78h60M20 88h60M20 98h60" stroke="#8d96b0" stroke-width="3"/><path d="M42 100h16v6H42z" fill="#22143f"/><path d="M40 34h20v10H40z" fill="#fff"/>',
   };
   const lotCard = a =>
-    `<span class="lot ${a.type}"><svg viewBox="0 0 100 120" aria-hidden="true">${LOT_ART[a.type]}</svg><b>${a.type === 'bag' ? tr('1 capsule') : tr('{0} cards', a.its.length)}</b></span>`;
+    `<span class="lot ${a.type}"><svg viewBox="0 0 100 120" aria-hidden="true">${LOT_ART[a.type]}</svg><b>${a.type === 'bag' ? tr('1 graded card') : tr('{0} cards', a.its.length)}</b></span>`;
   const zoomable = i =>
     `<button class="zoomable" data-action="zoom" data-id="${i.id}" aria-label="${tr('Zoom in on {0}', esc(M.name(i)))}">${card(i)}</button>`;
   const rarity = i => D.RARITIES[D.CR[i.c].r].n,
@@ -139,36 +169,32 @@
   // ── Navigation ──
   const NAV = [
     [
-      'kiosk',
-      tr('Kiosk'),
+      null,
       [
         ['home', tr('My kiosk')],
-        ['settings', tr('Settings and credits')],
+        ['stats', tr('Statistics'), () => S().stats.sales >= 1],
       ],
     ],
     [
-      'buy',
       tr('Buy'),
       [
         ['market', tr('Street market')],
         ['deals', tr('Daily deals'), () => S().level >= 3],
-        ['auctions', tr('The Magpie'), () => M.has('paddle')],
         ['packs', tr('Packs'), () => S().level >= 2],
+        ['auctions', tr('The Magpie'), () => M.has('paddle')],
         ['trends', tr('Trends'), () => S().stats.sales >= 1],
       ],
     ],
     [
-      'sell',
       tr('My cards'),
       [
         ['inventory', tr('Inventory')],
         ['online', tr('Listings'), () => S().stats.purchases >= 1],
-        ['grading', tr('Grading'), () => D.HOUSES.some(c => M.has(c.membership)) || S().level >= 2],
+        ['grading', tr('Grading'), () => S().level >= 2],
         ['backRoom', tr('Back room'), () => S().level >= 3],
       ],
     ],
     [
-      'business',
       tr('Business'),
       [
         ['upgradeShop', tr('Upgrades')],
@@ -177,20 +203,16 @@
       ],
     ],
     [
-      'album',
       tr('Album'),
       [
         ['collection', tr('Collection')],
         ['achievements', tr('Achievements')],
-        ['stats', tr('Stats'), () => S().stats.sales >= 1],
       ],
     ],
   ];
-  const GROUP_ICONS = { kiosk: 'shop', buy: 'market', sell: 'inventory', business: 'stats', album: 'book' };
-  const lastView = {};
-  const visibleViews = g => g[2].filter(x => !x[2] || x[2]()),
-    groupOf = v => NAV.find(g => g[2].some(x => x[0] === v));
-  const isViewOpen = v => visibleViews(groupOf(v)).some(x => x[0] === v);
+  const TABS = { market: 'market', inventory: 'inventory', online: 'listings', upgradeShop: 'upgrades' };
+  const VIEWS = NAV.flatMap(g => g[1]);
+  const isViewOpen = v => v === 'settings' || VIEWS.some(x => x[0] === v && (!x[2] || x[2]()));
   const unclaimedCount = () => S().achievements.filter(k => !S().claimed.includes(k)).length,
     readyCount = () => S().grading.filter(j => j.t >= j.t0).length;
   const navCounts = v => {
@@ -202,44 +224,72 @@
         team: s.team.length,
         grading: s.grading.length,
         auctions: s.lots.length,
-        achievements: unclaimedCount(),
         deals: s.dailyDeals.length,
       }[v] || ''
     );
   };
-  function renderNav() {
+
+  // What needs the player. Some marks go away once the section has been visited.
+  const noted = { upgrades: new Set(), outbid: new Set() };
+  const levelReady = () => {
     const s = S(),
-      g = groupOf(view),
-      badges = {
-        sell: readyCount(),
-        album: unclaimedCount(),
-        business:
-          D.LEVELS[s.level] &&
-          s.rep >= D.LEVELS[s.level].r &&
-          s.money >= D.LEVELS[s.level].c &&
-          M.netWorth() >= D.LEVELS[s.level].netWorth
-            ? 1
-            : 0,
-      };
+      n = D.LEVELS[s.level];
+    return !!n && s.rep >= n.r && s.money >= n.c && M.netWorth() >= n.netWorth;
+  };
+  const affordable = () =>
+    D.UPGRADES.filter(m => !M.has(m.id) && m.lv <= S().level && S().rep >= m.rep && S().money >= m.c);
+  const pending = {
+    deals: () => (S().dailyDeals.length && noted.deals !== S().dailyDeals[0].id ? S().dailyDeals.length : 0),
+    auctions: () => S().lots.filter(l => noted.outbid.has(l.id) && l.leader !== 'you').length,
+    online: () => (S().wallet > 0 && !(M.has('autoWithdraw') && S().withdrawAutomatically) ? 1 : 0),
+    grading: readyCount,
+    upgradeShop: () => (levelReady() ? 1 : 0) + affordable().filter(m => !noted.upgrades.has(m.id)).length,
+    shop: () => (!noted.shop && !M.itemsIn('shop').length && M.itemsIn('inv').length ? 1 : 0),
+    team: () =>
+      S().team.length < M.level().team &&
+      noted.team !== M.level().team &&
+      S().money >= Math.min(...Object.keys(D.ROLES).map(M.hireCost))
+        ? 1
+        : 0,
+    achievements: unclaimedCount,
+  };
+  const todo = v => (isViewOpen(v) && pending[v]?.()) || 0;
+  function markSeen(v) {
+    if (v === 'deals') noted.deals = S().dailyDeals[0]?.id;
+    if (v === 'auctions') noted.outbid.clear();
+    if (v === 'upgradeShop') affordable().forEach(m => noted.upgrades.add(m.id));
+    if (v === 'shop') noted.shop = true;
+    if (v === 'team') noted.team = M.level().team;
+  }
+  const mark = n => (n ? `<em aria-label="${tr('{0} to do', n)}">${n}</em>` : '');
+  const navHtml = () =>
+    NAV.map(([title, l]) => {
+      const open = l.filter(x => isViewOpen(x[0]));
+      return `<div class="navGroup">${title ? `<p>${title}</p>` : ''}${open
+        .map(
+          ([v, n]) =>
+            `<button data-action="show" data-id="${v}" data-nav="${v}" aria-current="${v === view}"><span>${n}</span>${mark(todo(v)) || (navCounts(v) ? `<small>${navCounts(v)}</small>` : '')}</button>`,
+        )
+        .join('')}</div>`;
+    }).join('');
+  function renderNav() {
+    markSeen(view);
+    put($('nav'), navHtml());
+    const tabs = Object.keys(TABS).filter(isViewOpen),
+      hiddenWork = VIEWS.filter(x => !TABS[x[0]]).reduce((a, x) => a + todo(x[0]), 0);
     put(
-      $('nav'),
-      NAV.map(
-        x =>
-          `<button data-action="openGroup" data-id="${x[0]}" aria-current="${x === g}">${icon(GROUP_ICONS[x[0]])}<span>${x[1]}</span>${badges[x[0]] ? `<em>${badges[x[0]]}</em>` : ''}</button>`,
-      ).join(''),
+      $('tabbar'),
+      tabs
+        .map(
+          v =>
+            `<button data-action="show" data-id="${v}" data-nav="${v}" aria-current="${v === view}">${icon(TABS[v])}<span>${VIEWS.find(x => x[0] === v)[1]}</span>${mark(todo(v))}</button>`,
+        )
+        .join('') +
+        `<button data-action="more" aria-current="${!TABS[view] && view !== 'settings'}">${icon('more')}<span>${tr('More')}</span>${mark(hiddenWork)}</button>`,
     );
-    const l = visibleViews(g);
-    put(
-      $('subnav'),
-      l.length > 1
-        ? l
-            .map(
-              ([v, n]) =>
-                `<button data-action="show" data-id="${v}" aria-current="${v === view}">${n}${navCounts(v) ? `<em>${navCounts(v)}</em>` : ''}</button>`,
-            )
-            .join('')
-        : '',
-    );
+    const g = $('gear');
+    g.setAttribute('aria-current', view === 'settings');
+    put(g, icon('gear') + (newVersion ? '<em></em>' : ''));
   }
   const GOALS = [
     [
@@ -256,7 +306,9 @@
     ],
     [
       tr('Grade a card'),
-      tr("Buy a membership and send one that's “Pristine” or better. A grade 10 multiplies its value by six."),
+      tr(
+        "Open an account with a grading house and send one that's “Pristine” or better. A grade 10 multiplies its value by six.",
+      ),
       s => s.stats.cardsGraded >= 1,
       'grading',
     ],
@@ -335,7 +387,7 @@ ${house(380, 120, 150, c3, c4)}${house(500, 150, 206, c1, c2)}${house(650, 110, 
 ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) => `<path d="M${x + i * k} 92h${k}v42a${k / 2} 15 0 01-${k} 0z" fill="${i % 2 ? '#fff' : '#ff5a3c'}"/>`).join('')}<path d="M${x} 128h${w}v7H${x}z" fill="#22143f" opacity=".14"/><path d="M${x + w / 2 - 92} 56h184v40H${x + w / 2 - 92}z" fill="#18a999"/><text x="${x + w / 2}" y="84" text-anchor="middle" font-family="Baloo 2,sans-serif" font-weight="800" font-size="25" fill="#fff">${tr('CARDS')}</text></svg>`;
   }
   V.home = {
-    t: `<div class="stack"><div class="hero"><div id="pz"></div><div id="px"></div><div id="ph"></div></div><div class="panel figures" id="packArt"></div><div class="panel goalBox split" id="pn"></div><div class="g2"><div class="panel"><h2>${tr('Latest sales')}</h2><div id="pu"></div></div><div class="panel" id="pc"></div></div><div class="g2 mirrored"><div class="panel"><h2>${tr('Records')}</h2><div id="pb"></div></div><div class="panel"><div class="row spread"><div><h2>${tr('How business is going')}</h2><div class="price" id="pg1"></div></div><div class="tabs" id="pt"></div></div><div id="gr1"></div></div></div></div>`,
+    t: `<div class="stack"><div class="hero"><div id="pz"></div><div id="px"></div><div id="ph"></div></div><div class="panel figures" id="figures"></div><div class="panel goalBox split" id="pn"></div><div class="g2"><div class="panel"><h2>${tr('Latest sales')}</h2><div id="pu"></div></div><div class="panel" id="pc"></div></div><div class="g2 mirrored"><div class="panel"><h2>${tr('Records')}</h2><div id="pb"></div></div><div class="panel"><div class="row spread"><div><h2>${tr('How business is going')}</h2><div class="price" id="pg1"></div></div><div class="tabs" id="pt"></div></div><div id="gr1"></div></div></div></div>`,
     p() {
       const s = S(),
         N = D.LEVELS[s.level - 1],
@@ -361,7 +413,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
           : `<div><h2>${tr("You're the king of cardboard")}</h2><span>${tr("What's left: the album, the rare achievements and a franchise.")}</span></div>${button('show', 'collection', tr('Open the album'))}`,
       );
       put(
-        $('packArt'),
+        $('figures'),
         [
           [tr('Cash'), E(s.money)],
           [tr('In cards'), E(inv)],
@@ -369,19 +421,10 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
           [tr('Profit'), sg(s.stats.profit)],
         ]
           .map(([a, b]) => `<div class="kpi"><small>${a}</small><b>${b}</b></div>`)
-          .join(''),
+          .join('') +
+          `<button class="kpi" data-action="repInfo"><small>${tr('Reputation')}</small><b>${M.num(Math.floor(s.rep))}</b><small class="link">${tr('How it works')}</small></button>`,
       );
-      put(
-        $('pt'),
-        [
-          [12, '1 min'],
-          [60, '5 min'],
-          [180, '15 min'],
-          [360, '30 min'],
-        ]
-          .map(([k, t]) => button('chart', k, t, { k: 'ch' + (F.chart === k ? ' on' : '') }))
-          .join(''),
-      );
+      put($('pt'), rangeTabs());
       put($('pg1'), E(M.netWorth()));
       put($('gr1'), lineChart(s.worthHistory.slice(-F.chart)));
       put(
@@ -447,6 +490,9 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
             (F.type === 'rawCard' && a.type === 'raw') ||
             (F.type === 'slab' && (a.type === 'slab' || a.type === 'bag')) ||
             (F.type === 'lots' && a.its && a.type !== 'bag')) &&
+          (!F.maxPrice || a.ask <= F.maxPrice) &&
+          (!F.minRarity || (a.it && D.CR[a.it.c].r >= F.minRarity)) &&
+          (!F.onlyMissing || missingFromAlbum(a)) &&
           (!q ||
             (
               a.title +
@@ -469,31 +515,55 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   const listingHtml = a => {
     const m = D.MARKETS[a.k],
       i = a.it;
-    return `<div class="tray" style="--c:${m.col}">${a.bargain ? `<span class="flag">${tr('Bargain')}</span>` : ''}<button class="zoomable" data-action="viewListing" data-id="${a.id}" aria-label="${tr('View {0}', esc(a.title))}">${i ? card(i) : lotCard(a)}</button></div><div class="listingBody"><small class="origin"><i style="background:${m.col}"></i>${m.n}, @${a.sellerName}</small><h3>${a.title}</h3><small>${i ? `<b>${rarity(i)}</b>, ${i.grade == null ? conditionOf(i).toLowerCase() : tr('graded')}` : D.LOT_TYPES[a.type].n}${missingFromAlbum(a) ? `, <b class="good">${tr('missing')}</b>` : ''}</small><div class="priceLine"><span class="price">${E(a.ask)}</span>${a.before ? `<s>${E(a.before)}</s>` : ''}</div><small>${tr('Estimate')} <b>${rangeText(a)}</b><br>${risk(a)}</small><div class="acc">${button('viewListing', a.id, tr('Look'), { k: 'quiet' })}${button('buy', a.id, tr('Buy'), { c: a.ask })}</div></div>`;
+    return `<div class="tray" style="--c:${m.col}">${a.bargain ? `<span class="flag">${tr('Bargain')}</span>` : ''}<button class="zoomable" data-live data-action="viewListing" data-id="${a.id}" aria-label="${tr('View {0}', esc(a.title))}">${i ? card(i) : lotCard(a)}</button></div><div class="listingBody"><small class="origin"><i style="background:${m.col}"></i>${m.n}, @${a.sellerName}</small><h3>${a.title}</h3><small>${i ? `<b>${rarity(i)}</b>, ${i.grade == null ? conditionOf(i).toLowerCase() : tr('graded')}` : D.LOT_TYPES[a.type].n}${missingFromAlbum(a) ? `, <b class="good">${tr('missing')}</b>` : ''}</small><div class="priceLine"><span class="price">${E(a.ask)}</span>${a.before ? `<s>${E(a.before)}</s>` : ''}</div><small>${tr('Estimate')} <b>${rangeText(a)}</b><br>${risk(a)}</small><div class="acc">${button('viewListing', a.id, tr('Look'), { k: 'quiet ch' })}${button('buy', a.id, tr('Buy'), { k: 'ch', c: a.ask })}</div></div>`;
   };
   const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  const searchBox = label =>
+    `<input id="q" type="search" placeholder="${tr('Search')}" autocomplete="off" aria-label="${label}">`;
+  const option = (a, id, t, n, on, extra = '') =>
+    `<button class="option${on ? ' on' : ''}" aria-pressed="${on}" data-action="${a}" data-id="${id}" ${extra}><span>${t}</span>${n === '' ? '' : `<small>${n}</small>`}</button>`;
+  const filterButton = () => `<button class="b ch filterToggle" data-action="filters">${tr('Filters')}</button>`;
+  const sortBox = (id, l) =>
+    `<label class="sortBox">${tr('Sort by')} <select id="${id}">${l.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>`;
+  const NO_FILTERS = { mk: -1, type: 'all', q: '', maxPrice: 0, minRarity: 0, onlyMissing: false };
+  const isFiltered = () => Object.keys(NO_FILTERS).some(k => F[k] !== NO_FILTERS[k]);
+  function syncFilters() {
+    for (const k of ['q', 'sortBy', 'invSort', 'minRarity']) if ($(k)) $(k).value = F[k];
+    if ($('maxPrice')) $('maxPrice').value = F.maxPrice || '';
+    if ($('onlyMissing')) $('onlyMissing').checked = F.onlyMissing;
+    if ($('onlyFree')) $('onlyFree').checked = S().onlyFree;
+  }
   V.market = {
-    t: `<div class="title"><div><h1 id="mt"></h1><p id="ms"></p></div><div class="rotationInfo"><div id="gt"></div><i class="bar"><b id="gb"></b></i></div><button class="b g" data-action="rotateNow" id="rf"></button></div><div class="stalls" id="fm"></div><div class="filterBar"><div class="tabs" id="ff"></div><div class="tabs" id="fo"></div><div id="fp"></div></div><div class="cardGrid" id="feed"></div><div id="fv"></div>`,
+    t: `<div class="title"><div><h1 id="mt"></h1><p id="ms"></p></div><div class="rotationInfo"><div id="gt"></div><i class="bar"><b id="gb"></b></i></div><button class="b" data-live data-action="rotateNow" id="rf"></button></div><div class="withFilters"><aside class="filters">${searchBox(tr('Search listings'))}<h3>${tr('Market')}</h3><div id="fm"></div><h3>${tr('Listing type')}</h3><div id="ff"></div><h3>${tr('Card')}</h3><label>${tr('Up to')} <input id="maxPrice" inputmode="numeric" placeholder="${tr('any price')}"></label><label>${tr('Minimum rarity')} <select id="minRarity">${D.RARITIES.map((x, k) => `<option value="${k}">${k ? x.n : tr('Any')}</option>`).join('')}</select></label><label class="check" id="missingBox"><input type="checkbox" id="onlyMissing">${tr('Missing from my album')}</label><div id="fp"></div></aside><div class="results"><div class="listTop">${filterButton()}<span id="clearBox"></span>${sortBox('sortBy', SORTS)}</div><div class="cardGrid" id="feed"></div><div id="fv"></div></div></div>`,
+    m: syncFilters,
     p() {
       const s = S(),
         l = filteredListings(),
-        n = k => s.listings.filter(a => a.k === k).length;
+        n = k => s.listings.filter(a => a.k === k).length,
+        ofType = k =>
+          s.listings.filter(
+            a =>
+              k === 'all' ||
+              (k === 'rawCard' && a.type === 'raw') ||
+              (k === 'slab' && (a.type === 'slab' || a.type === 'bag')) ||
+              (k === 'lots' && a.its && a.type !== 'bag'),
+          ).length;
       put(
         $('fm'),
-        `<button class="${F.mk < 0 ? 'on' : ''}" data-action="filterMarket" data-id="-1"><b>${tr('All##markets')}</b><small>${s.listings.length}</small></button>` +
-          D.MARKETS.map(
-            (m, k) =>
-              `<button class="${F.mk === k ? 'on' : ''}" style="--c:${m.col}" data-action="filterMarket" data-id="${k}" ${M.isMarketOpen(k) ? '' : 'disabled'}><b>${m.n}</b><small>${M.isMarketOpen(k) ? n(k) : `${m.rep} rep`}</small></button>`,
+        option('filterMarket', -1, tr('All##markets'), s.listings.length, F.mk < 0) +
+          D.MARKETS.map((m, k) =>
+            option(
+              'filterMarket',
+              k,
+              m.n,
+              M.isMarketOpen(k) ? n(k) : tr('{0} rep', m.rep),
+              F.mk === k,
+              M.isMarketOpen(k) ? '' : 'disabled',
+            ),
           ).join(''),
       );
-      put(
-        $('ff'),
-        TYPES.map(([k, t]) => button('filterType', k, t, { k: 'ch' + (F.type === k ? ' on' : '') })).join(''),
-      );
-      put(
-        $('fo'),
-        SORTS.map(([k, t]) => button('sortListings', k, t, { k: 'ch' + (F.sortBy === k ? ' on' : '') })).join(''),
-      );
+      put($('ff'), TYPES.map(([k, t]) => option('filterType', k, t, ofType(k), F.type === k)).join(''));
+      $('missingBox').hidden = !M.has('album');
       const lacking = [
         ['filters', tr('filters')],
         ['uv', tr('lamp')],
@@ -502,11 +572,12 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         .filter(x => !M.has(x[0]))
         .map(x => x[1]);
       put($('fp'), lacking.length ? `<small>${tr('You could use: {0}', lacking.join(', '))}</small>` : '');
+      put($('clearBox'), isFiltered() ? button('clearFilters', 0, tr('Clear filters'), { k: 'ch quiet' }) : '');
       put($('mt'), F.q ? tr('Results for “{0}”', esc(F.q)) : F.mk < 0 ? tr('Street market') : D.MARKETS[F.mk].n);
       const g = s.listings.filter(a => a.bargain).length;
       put(
         $('ms'),
-        `${tr(l.length === 1 ? '{0} listing' : '{0} listings', l.length)}${g ? `, <b class="mark">${tr(g === 1 ? '{0} bargain in sight' : '{0} bargains in sight', g)}</b>` : ''}${F.q ? ` <button class="txt" data-action="clearSearch">${tr('Clear search')}</button>` : ''}`,
+        `${tr(l.length === 1 ? '{0} listing' : '{0} listings', l.length)}${g ? `, <b class="mark">${tr(g === 1 ? '{0} bargain in sight' : '{0} bargains in sight', g)}</b>` : ''}`,
       );
       const manual = M.manualRotation(),
         t = Math.ceil(s.rotation);
@@ -558,7 +629,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         s.dailyDeals,
         d => d.id,
         d =>
-          `<div class="tray" style="--c:#ff5a3c"><span class="flag">−${pct(1 - d.ask / d.before)}</span>${zoomable(d.it)}</div><div class="listingBody"><h3>${M.name(d.it)}</h3><small><b>${rarity(d.it)}</b>, ${d.it.grade != null ? M.gradeText(d.it) : conditionOf(d.it).toLowerCase()}</small><div class="priceLine"><span class="price">${E(d.ask)}</span><s>${E(d.before)}</s></div><small>${tr('Worth')} <b>${E(M.value(d.it))}</b><br><b class="good">${tr('Authenticity guaranteed')}</b></small><div class="acc">${button('deal', d.id, tr('Buy'), { c: d.ask })}</div></div>`,
+          `<div class="tray" style="--c:#ff5a3c"><span class="flag">−${pct(1 - d.ask / d.before)}</span>${zoomable(d.it)}</div><div class="listingBody"><h3>${M.name(d.it)}</h3><small><b>${rarity(d.it)}</b>, ${d.it.grade != null ? M.gradeText(d.it) : conditionOf(d.it).toLowerCase()}</small><div class="priceLine"><span class="price">${E(d.ask)}</span><s>${E(d.before)}</s></div><small>${tr('Worth')} <b>${E(M.value(d.it))}</b><br><b class="good">${tr('Authenticity guaranteed')}</b></small><div class="acc">${button('deal', d.id, tr('Buy'), { k: 'ch', c: d.ask })}</div></div>`,
         'listing',
       );
       if (!s.dailyDeals.length) put($('ol'), '');
@@ -668,26 +739,31 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     },
   };
 
-  const PLACE_LABELS = {
-    listed: tr('Listed'),
-    grading: tr('Being graded'),
-    shop: tr('In the shop'),
-    showcase: tr('In the showcase'),
-    team: tr('From the team'),
-  };
+  const INV_TYPES = [
+    ['all', tr('All')],
+    ['rawCard', tr('Raw')],
+    ['slab', tr('Graded')],
+    ['showcase', tr('Showcase')],
+  ];
+  const INV_SORTS = [
+    ['recent', tr('Recent')],
+    ['value', tr('Value')],
+    ['margin', tr('Margin')],
+    ['rarity', tr('Rarity')],
+    ['conditionOf', tr('Condition')],
+  ];
+  const ofInventory = k =>
+    S().items.filter(
+      i =>
+        i.st !== 'team' &&
+        (k === 'showcase'
+          ? i.st === 'showcase'
+          : i.st !== 'showcase' &&
+            (i.st === 'inv' || !S().onlyFree) &&
+            (k === 'all' || (i.grade == null) === (k === 'rawCard'))),
+    );
   function inventoryList() {
-    const l = S().items.filter(
-        i =>
-          i.st !== 'team' &&
-          (F.inv === 'all'
-            ? i.st !== 'showcase' && i.st !== 'shop'
-            : F.inv === 'rawCard'
-              ? i.grade == null && i.st === 'inv'
-              : F.inv === 'slab'
-                ? i.grade != null && i.st === 'inv'
-                : i.st === 'showcase'),
-      ),
-      k = {
+    const k = {
         recent: i => i.id,
         value: M.value,
         margin: i => M.value(i) - (i.paid || 0),
@@ -695,65 +771,88 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         conditionOf: i => i.condition,
       }[F.invSort],
       q = F.q.toLowerCase();
-    return l.filter(i => !q || M.name(i).toLowerCase().includes(q)).sort((a, b) => k(b) - k(a));
+    return ofInventory(F.inv)
+      .filter(i => !q || M.name(i).toLowerCase().includes(q))
+      .sort((a, b) => k(b) - k(a));
   }
-  const bestHouse = i => {
-    const t = D.HOUSES.filter(c => M.has(c.membership)),
-      v = M.value(i);
-    return t.find(c => c.id === 'noble' && v > 90) || t.find(c => c.id === 'bolt') || t[0];
-  };
+  // The free cards on screen: what “List everything” and the bundle work with
+  const listable = () => inventoryList().filter(i => i.st === 'inv' && !(i.fake && i.known));
+  const originText = i =>
+    i.origin >= 0
+      ? tr('From {0}', D.MARKETS[i.origin].n)
+      : {
+          '-1': tr('Daily deal'),
+          '-2': tr('From a pack'),
+          '-3': tr('From the Magpie'),
+          '-4': tr('From the team'),
+        }[i.origin] || '';
+  // The three houses, always in the same order. Without an account the button leads to opening one.
+  const houseButtons = i =>
+    `<div class="houses" role="group" aria-label="${tr('Grade##verb')}">${D.HOUSES.map(h => {
+      const p = h.fee + h.shipping,
+        open = M.has(h.membership);
+      return open
+        ? `<button class="houseButton" data-live data-action="sendToGrade" data-id="${i.id}" data-extra="${h.id}" data-cost="${p}" title="${tr('Grade at {0} for {1}', h.n, E(p))}">${logo(h.id)}<span>${h.n}</span><small>${E(p)}</small></button>`
+        : `<button class="houseButton closed" data-action="show" data-id="grading" title="${tr('You have no account with {0}. Open one in Grading.', h.n)}">${logo(h.id)}<span>${h.n}</span><small>${tr('No account')}</small></button>`;
+    }).join('')}</div>`;
+  const timeLeft = t => (t >= 60 ? clock(t) : tr('{0}s', Math.max(0, Math.ceil(t))));
+  function busyHtml(i) {
+    if (i.st === 'grading') {
+      const j = S().grading.find(x => x.id === i.id),
+        ready = j && j.t >= j.t0;
+      return j
+        ? `<div class="busy"><span class="row">${logo(j.house)}<span><b>${ready ? tr('Ready to reveal') : tr('At {0} Grading', houseOf(j.house).n)}</b><small>${ready ? '' : tr('{0} left', timeLeft(j.t0 - j.t))}</small></span></span>${ready ? button('reveal', i.id, tr('Reveal'), { k: 'ch primary' }) : ''}</div>`
+        : '';
+    }
+    if (i.st === 'listed')
+      return `<div class="busy"><span><b>${tr('For sale at {0}', E(i.price))}</b><small>${tr('{0} left', timeLeft(i.t))}</small></span>${button('unlist', i.id, tr('Take down'), { k: 'ch' })}</div>`;
+    if (i.st === 'shop')
+      return `<div class="busy"><span><b>${tr('In the shop window')}</b><small>${E(M.value(i) * (1 + D.PREMISES[S().premises].m))}</small></span>${button('takeOffDisplay', i.id, tr('Remove'), { k: 'ch' })}</div>`;
+    return `<div class="busy"><span><b>${tr('In the showcase')}</b><small>${tr('Not for sale, takes no slot')}</small></span>${button('showcase', i.id, tr('Take out'), { k: 'ch' })}</div>`;
+  }
   const itemHtml = i => {
     const v = M.value(i),
       g = v - (i.paid || 0),
       isFree = i.st === 'inv',
       L = M.has('magnifier'),
-      c = bestHouse(i);
-    return `<div class="cardRow">${zoomable(i)}<div class="grow"><h3 style="padding-right:38px">${M.name(i)}</h3><small><b>${rarity(i)}</b>, ${i.grade != null ? M.gradeText(i) : conditionOf(i)}<br>${i.origin >= 0 ? tr('From {0}', D.MARKETS[i.origin].n) : { '-1': tr('Daily deal'), '-2': tr('From a pack'), '-3': tr('From the Magpie'), '-4': tr('From the team') }[i.origin] || ''}</small><br>${!isFree ? `<span class="chipTag">${PLACE_LABELS[i.st]}</span>` : ''}</div></div><div class="dataRow">${dd(tr('Paid'), E(i.paid || 0))}${dd(tr('Value'), E(v))}${dd(tr('Margin'), sg(g), g >= 0 ? 'good' : 'bad')}${dd(tr('Market'), changeHtml(i.c))}${dd(tr('Centring'), L ? centring(i) : '?')}${dd(tr('Lean'), L ? M.lean(i) : '?')}</div><div class="acc">${F.bundle ? (isFree ? button('sel', i.id, F.sel.has(i.id) ? tr('Remove from bundle') : tr('Add to bundle'), { k: 'ch' + (F.sel.has(i.id) ? ' gold' : '') }) : '') : isFree ? button('sell', i.id, tr('Sell'), { k: 'ch primary' }) + button('price', i.id, tr('Set price'), { k: 'ch gold' }) + (i.grade == null && !i.known && c ? button('sendToGrade', i.id, tr('Grade at {0}', c.n), { k: 'ch', c: c.fee + c.shipping, x: c.id }) : '') + (S().level >= 2 && M.itemsIn('shop').length < D.PREMISES[S().premises].h ? button('putOnDisplay', i.id, tr('To the shop'), { k: 'ch' }) : '') + (i.grade != null && M.has('recert') ? button('crack', i.id, tr('Crack capsule'), { k: 'ch' }) : '') : i.st === 'listed' ? button('unlist', i.id, tr('Take down listing'), { k: 'ch' }) : ''}</div>${isFree || i.st === 'showcase' ? `<button class="b corner ${i.st === 'showcase' ? 'gold' : ''}" data-action="showcase" data-id="${i.id}" title="${i.st === 'showcase' ? tr('Take out of the showcase') : tr("Put in the showcase: won't be sold and takes no slot")}" aria-label="${tr('Showcase')}">${icon('crown')}</button>` : ''}`;
+      percent = S().listing.percent;
+    return `<div class="cardRow">${zoomable(i)}<div class="grow"><h3>${M.name(i)}</h3><small><b>${rarity(i)}</b>, ${i.grade != null ? M.gradeText(i) : conditionOf(i)}<br>${originText(i)}</small>${i.misprint ? `<span class="chipTag" title="${D.MISPRINTS[i.misprint].d}">${D.MISPRINTS[i.misprint].n}</span>` : ''}</div></div><div class="dataRow">${dd(tr('Paid'), E(i.paid || 0))}${dd(tr('Value'), E(v))}${dd(tr('Margin'), sg(g), g >= 0 ? 'good' : 'bad')}${dd(tr('Market'), changeHtml(i.c))}${dd(tr('Centring'), L ? centring(i) : '?')}${dd(tr('Lean'), L ? M.lean(i) : '?')}</div>${
+      F.bundle
+        ? isFree
+          ? `<button class="pickCard" data-live data-action="sel" data-id="${i.id}" aria-pressed="${F.sel.has(i.id)}"><span class="tick">${icon('check')}</span>${F.sel.has(i.id) ? tr('In the bundle') : tr('Add to bundle')}</button>`
+          : ''
+        : isFree
+          ? `<div class="acc">${button('sell', i.id, percent === 100 ? tr('Sell') : tr('Sell at {0}', pct(percent / 100)), { k: 'ch primary' })}${button('price', i.id, tr('Set price'), { k: 'ch' })}${S().level >= 2 && M.itemsIn('shop').length < D.PREMISES[S().premises].h ? button('putOnDisplay', i.id, tr('To the window'), { k: 'ch' }) : ''}${i.grade != null && M.has('recert') ? button('crack', i.id, tr('Crack capsule'), { k: 'ch' }) : ''}</div>${i.grade == null && !i.known && S().level >= 2 ? houseButtons(i) : ''}<button class="b corner" data-live data-action="showcase" data-id="${i.id}" title="${tr("Put in the showcase: won't be sold and takes no slot")}" aria-label="${tr('Showcase')}">${icon('crown')}</button>`
+          : busyHtml(i)
+    }`;
   };
   V.inventory = {
-    t: `<div class="title"><div><h1>${tr('Inventory')}</h1><p id="iu"></p></div><div class="row"><div class="tabs" id="i1"></div><div class="tabs" id="i2"></div></div></div><div class="panel trendBar"><small>${tr('Your market')}</small><div class="track"><div id="im"></div></div></div><div class="row" id="ia" style="margin-bottom:16px"></div><div class="inv" id="il"></div><div id="iv"></div>`,
+    t: `<div class="title"><div><h1>${tr('Inventory')}</h1><p id="iu"></p></div></div><div class="withFilters"><aside class="filters">${searchBox(tr('Search your cards'))}<h3>${tr('Show')}</h3><div id="i1"></div><label class="check"><input type="checkbox" id="onlyFree">${tr('Only available')}</label><small class="soft">${tr('Hides cards listed for sale, being graded or in the shop window.')}</small><h3>${tr('Your market')}</h3><div id="im"></div></aside><div class="results"><div class="listTop">${filterButton()}<div class="row" id="ia"></div>${sortBox('invSort', INV_SORTS)}</div><div class="inv sameHeight" id="il"></div><div id="iv"></div></div></div>`,
+    m: syncFilters,
     p() {
       const l = inventoryList(),
-        s = S();
+        s = S(),
+        percent = s.listing.percent;
       put($('iu'), tr("{0} of {1} slots. Showcase and shop don't count.", M.usedSlots(), M.capacity()));
       put(
         $('i1'),
-        [
-          ['all', tr('All')],
-          ['rawCard', tr('Raw')],
-          ['slab', tr('Graded')],
-          ['showcase', tr('Showcase')],
-        ]
-          .map(([k, t]) => button('filterInventory', k, t, { k: 'ch' + (F.inv === k ? ' on' : '') }))
-          .join(''),
-      );
-      put(
-        $('i2'),
-        [
-          ['recent', tr('Recent')],
-          ['value', tr('Value')],
-          ['margin', tr('Margin')],
-          ['rarity', tr('Rarity')],
-          ['conditionOf', tr('Condition')],
-        ]
-          .map(([k, t]) => button('sortInventory', k, t, { k: 'ch' + (F.invSort === k ? ' on' : '') }))
-          .join(''),
+        INV_TYPES.map(([k, t]) => option('filterInventory', k, t, ofInventory(k).length, F.inv === k)).join(''),
       );
       const mv = [...new Set(s.items.map(i => i.c))]
-        .slice(0, 12)
-        .map(c => `<span class="mv">${D.CR[c].n} ${changeHtml(c)}</span>`)
+        .sort((a, b) => Math.abs(priceChange(b)) - Math.abs(priceChange(a)))
+        .slice(0, 8)
+        .map(c => `<div class="mv"><span>${D.CR[c].n}</span>${changeHtml(c)}</div>`)
         .join('');
-      put($('im'), mv ? mv : `<span class="soft">${tr('No cards yet.')}</span>`);
+      put($('im'), mv || `<span class="soft">${tr('No cards yet.')}</span>`);
       const sel = s.items.filter(i => F.sel.has(i.id) && i.st === 'inv'),
         total = sel.reduce((a, i) => a + M.value(i), 0) * 0.72,
-        bar = M.itemsIn('inv').filter(i => M.value(i) < bulkThreshold());
+        bulk = M.itemsIn('inv').filter(i => M.value(i) < bulkThreshold()),
+        left = 3 - sel.length;
       put(
         $('ia'),
         F.bundle
-          ? `<b>${tr('Bundle of {0}: {1}', sel.length, E(total))}</b>${button('sellSelection', 0, tr('Sell bundle now'), { k: 'gold', no: sel.length < 3 })}${button('selectBulk', 0, tr('Pick the cheap ones ({0})', bar.length))}${button('bundleMode', 0, tr('Cancel'))}<small>${tr('Sells instantly at 72% of value, no fee.')}</small>`
-          : button('bundleMode', 0, tr('Sell as bundle'), { k: 'gold' }) +
-              button('all', 0, tr('List everything')) +
-              `<small>${tr('“List everything” puts all your free cards up for sale at value.')}</small>`,
+          ? `${button('sellSelection', 0, left > 0 ? tr(left === 1 ? 'Pick {0} more' : 'Pick {0} more##plural', left) : tr('Sell {0} for {1}', sel.length, E(total)), { k: 'ch primary', no: left > 0 })}${button('selectBulk', 0, tr('Pick the cheap ones ({0})', bulk.length), { k: 'ch' })}${button('bundleMode', 0, tr('Cancel'), { k: 'ch' })}<small>${tr('At least 3 cards. Sells instantly at 72% of value, no fee.')}</small>`
+          : `${button('all', 0, s.listing.ask ? tr('List everything') : tr('List everything at {0}', pct(percent / 100)), { k: 'ch' })}${s.listing.ask ? '' : button('all', 'ask', tr('Change'), { k: 'ch quiet' })}${button('bundleMode', 0, tr('Sell as bundle'), { k: 'ch' })}`,
       );
       syncList(
         $('il'),
@@ -768,7 +867,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
           ? `<p class="empty">${tr('And {0} more cards. Use the filters.', l.length - 120)}</p>`
           : l.length
             ? ''
-            : `<div class="panel empty">${tr("Nothing here. The market is full of people who don't know what they have.")}</div>`,
+            : `<div class="panel empty">${s.items.length && s.onlyFree ? tr('No available cards here. Untick “Only available” to see the rest.') : tr("Nothing here. The market is full of people who don't know what they have.")}</div>`,
       );
     },
   };
@@ -818,16 +917,38 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         $('o4')._m.get(String(p.id)).querySelector('.bar b').style.width = (p.t / p.t0) * 100 + '%';
     },
   };
+  const rate = x => M.num(x, x < 10 ? 1 : 0);
   V.shop = {
-    t: `<div id="t1"></div><div class="title gap"><h2 id="t2"></h2><div class="row">${button('displayBest', 0, tr('Fill with the best'), { k: 'primary' })}</div></div><div class="tiles" id="t3"></div>`,
+    t: `<div class="title"><div><h1>${tr('Shop window')}</h1><p>${tr('Your physical shop. It sells on its own, above value and with no fee.')}</p></div></div><div id="t1"></div><div class="title gap"><h2 id="t2"></h2><div class="row">${button('displayBest', 0, tr('Fill with the best'), { k: 'primary' })}</div></div><div class="tiles" id="t3"></div>`,
     p() {
       const s = S(),
         L = D.PREMISES[s.premises],
         n = D.PREMISES[s.premises + 1],
-        l = M.itemsIn('shop');
+        l = M.itemsIn('shop'),
+        now = M.shopRate(),
+        full = M.shopRate(L.h),
+        // cheap cards leave first, so the average is weighted the same way the buyers pick
+        weights = l.map(i => 1 / Math.sqrt(M.value(i))),
+        average = l.length
+          ? l.reduce((a, i, k) => a + M.value(i) * weights[k], 0) / weights.reduce((a, b) => a + b, 0)
+          : 0,
+        income = now.now * average * (1 + L.m),
+        toFill = Math.min(6, L.h) - l.length,
+        why = [
+          l.length && toFill > 0
+            ? tr(
+                toFill === 1 ? 'Display {0} more card to sell faster.' : 'Display {0} more cards to sell faster.',
+                toFill,
+              )
+            : '',
+          now.night < 1 ? tr('It is the small hours: half the usual sales.') : '',
+          M.promo()
+            ? tr('Your promoter adds {0}.', '+' + pct(M.promo()))
+            : tr('A promoter would bring in more people.'),
+        ].filter(Boolean);
       put(
         $('t1'),
-        `<div class="panel"><div class="split"><div class="row"><span class="badge">${icon('shop')}</span><div><h1>${L.n}</h1><p class="soft">${L.d}</p></div></div></div><div class="g4 gap dataGrid">${dd(tr('On display'), tr('{0} of {1}', l.length, L.h))}${dd(tr('Visits'), tr('{0} per minute', M.num(L.tr * (1 + M.promo()), 1)))}${dd(tr('Markup'), '+' + pct(L.m), 'good')}${dd(tr('Shop sales'), M.num(s.stats.shopSales))}</div></div>${n ? `<div class="panel gap split"><div><small>${tr('Next premises')}</small><h2>${n.n}</h2><p class="soft">${n.d}</p><small>${tr('{0} cases', n.h)} <b class="good">(+${n.h - L.h})</b>${tr(', {0} visits per minute, +{1} markup', M.num(n.tr, 1), pct(n.m))}</small></div>${button('premises', 0, tr('Move in for {0}', E(n.c)), { k: 'primary', c: n.c })}</div>` : ''}`,
+        `<div class="panel"><div class="split"><div class="row"><span class="badge">${icon('shop')}</span><div><h2>${L.n}</h2><p class="soft">${L.d}</p></div></div></div><div class="g3 gap"><div class="fact"><small>${tr('You sell about')}</small><b>${l.length ? tr('{0} cards per minute', rate(now.now)) : tr('Nothing on display')}</b><small>${tr('With the window full, {0}', rate(full.max * full.fill * now.night))}</small></div><div class="fact"><small>${tr('You take in about')}</small><b>${l.length ? tr('{0} per minute', E(income)) : E(0)}</b><small>${tr('While you keep it stocked')}</small></div><div class="fact"><small>${tr('You charge')}</small><b>${tr('Value +{0}', pct(L.m))}</b><small>${tr(s.stats.shopSales === 1 ? '{0} card sold so far' : '{0} cards sold so far', M.num(s.stats.shopSales))}</small></div></div><p class="soft gap">${why.join(' ')}</p></div>${n ? `<div class="panel gap split"><div><small>${tr('Next premises')}</small><h2>${n.n}</h2><p class="soft">${n.d}</p><p class="gap">${tr('{0} cards on display (now {1}), up to {2} sales per minute (now {3}) and value +{4} (now +{5})', n.h, L.h, rate(M.shopRate(n.h, s.premises + 1).max), rate(full.max * full.fill), pct(n.m), pct(L.m))}</p></div>${button('premises', 0, tr('Move in for {0}', E(n.c)), { k: 'primary', c: n.c })}</div>` : ''}`,
       );
       const emptyIds = missingCards(L.h);
       put($('t2'), tr('On display ({0} of {1})', l.length, L.h));
@@ -843,70 +964,109 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       );
     },
   };
+  const ruleText = x =>
+    [
+      tr('Pays up to {0} of value', pct(x.max / 100)),
+      tr('Up to {0} of cash per card', pct(x.ceiling / 100)),
+      x.minR ? tr('{0} or rarer', D.RARITIES[x.minR].n) : tr('Any rarity'),
+      x.keepNew ? tr('Hands you the ones missing from your album') : tr('Sells everything it buys'),
+      tr('Grades cards over {0} at {1}', E(x.gradingMin), houseOf(x.house).n),
+    ]
+      .map(t => `<li>${t}</li>`)
+      .join('');
   V.team = {
-    t: `<div class="title"><div><h1>${tr('Team')}</h1><p id="e0"></p></div></div><h2>${tr('Hire')}</h2><div class="tierGrid" id="e1"></div><h2>${tr('Staff')}</h2><div class="inv gap" id="e2"></div><div class="panel gap"><h2>${tr('Buying and grading rules')}</h2><div class="g3 gap"><label>${tr('Pay at most')} <b id="r1"></b> ${tr('of value')}<input type="range" id="rule-max" min="40" max="100" step="5"></label><label>${tr('Spend per card up to')} <b id="r2"></b> ${tr('of cash')}<input type="range" id="rule-ceiling" min="5" max="60" step="5"></label><label>${tr('Minimum rarity')}<br><select id="rule-minR">${D.RARITIES.map((r, i) => `<option value="${i}">${r.n}</option>`).join('')}</select></label><label>${tr('The appraiser sends cards worth over')}<br><input id="rule-gradingMin" inputmode="numeric" size="8"></label><label>${tr('Preferred grading house')}<br><select id="rule-house">${D.HOUSES.map(c => `<option value="${c.id}">${c.n}</option>`).join('')}</select></label><label class="row"><input type="checkbox" id="rule-keepNew">${tr('Move cards missing from my album to my inventory')}</label></div></div><div class="panel gap"><h2>${tr('Cards moving through the shop')}</h2><div class="row gap" id="e3" style="flex-wrap:nowrap;overflow-x:auto"></div></div><div class="panel gap"><h2>${tr('Team stock')} <small id="e5"></small></h2><div class="tiles gap" id="e4"></div></div>`,
-    m() {
-      const r = S().rules;
-      for (const k of ['max', 'ceiling', 'minR', 'gradingMin', 'house']) $('rule-' + k).value = r[k];
-      $('rule-keepNew').checked = r.keepNew;
-    },
+    t: `<div class="title"><div><h1>${tr('Team')}</h1><p id="e0"></p></div></div><div class="crew" id="e2"></div><h2 class="gap">${tr('Hire')}</h2><div class="tierGrid" id="e1"></div><div class="panel" id="rules"><div class="split"><div><h2>${tr('How they work')}</h2><p class="soft">${tr('Pick a ready-made strategy or set your own rules.')}</p></div></div><div class="strategies gap" id="e6"></div><div id="e7"></div><fieldset class="g3 gap" id="ruleFields"><label>${tr('Pay at most')} <b id="r1"></b> ${tr('of value')}<input type="range" id="rule-max" min="40" max="100" step="5"></label><label>${tr('Spend per card up to')} <b id="r2"></b> ${tr('of cash')}<input type="range" id="rule-ceiling" min="5" max="60" step="5"></label><label>${tr('Minimum rarity')}<br><select id="rule-minR">${D.RARITIES.map((r, i) => `<option value="${i}">${r.n}</option>`).join('')}</select></label><label>${tr('The appraiser sends cards worth over')}<br><input id="rule-gradingMin" inputmode="numeric" size="8"></label><label>${tr('Preferred grading house')}<br><select id="rule-house">${D.HOUSES.map(c => `<option value="${c.id}">${c.n} Grading</option>`).join('')}</select></label><label class="check"><input type="checkbox" id="rule-keepNew">${tr('Move cards missing from my album to my inventory')}</label></fieldset></div><div id="e8"><div class="panel gap"><h2>${tr('Team stock')} <small id="e5"></small></h2><div class="tiles gap" id="e4"></div></div><div class="panel gap" id="e9"><h2>${tr('Latest movements')}</h2><div class="strip" id="e3"></div></div></div>`,
+    m: syncRules,
     p() {
       const s = S(),
         positions = M.level().team,
-        r = s.rules;
+        r = s.rules,
+        k0 = s.strategy;
       put(
         $('e0'),
-        `${tr('{0} of {1} positions filled. Team profit:', s.team.length, positions)} <b class="good">${sg(s.stats.teamProfit)}</b>`,
-      );
-      put($('r1'), pct(r.max / 100));
-      put($('r2'), pct(r.ceiling / 100));
-      put(
-        $('e1'),
-        Object.entries(D.ROLES)
-          .map(([k, e]) => {
-            const c = M.hireCost(k);
-            return `<div class="panel upgradeCard"><h3>${e.n}</h3><small>${e.d}</small>${s.team.length >= positions ? `<button class="b" disabled>${tr('No positions: level up')}</button>` : button('hire', k, tr('Hire for {0}', E(c)), { k: 'primary', c })}</div>`;
-          })
-          .join(''),
+        s.team.length
+          ? `${tr('{0} of {1} positions filled. Team profit:', s.team.length, positions)} <b class="${s.stats.teamProfit >= 0 ? 'good' : 'bad'}">${sg(s.stats.teamProfit)}</b>`
+          : tr('A scout buys and a seller sells what comes in. Together they earn, even with the game closed.'),
       );
       syncList(
         $('e2'),
-        s.team.length ? s.team : [{ id: 'v' }],
+        [...s.team, ...Array.from({ length: Math.max(0, positions - s.team.length) }, (_, j) => ({ id: 'free' + j }))],
         e => e.id,
         e => {
-          if (!e.k)
-            return `<span class="soft">${tr("You're on your own. A scout and a seller together work while you sleep.")}</span>`;
+          if (!e.k) return `<span class="badge">+</span><span class="soft">${tr('Free position')}</span>`;
           const n = D.RANKS[e.rank + 1];
-          return `<div class="row spread"><div><h3>${e.n} <span class="mark">${'★'.repeat(e.rank + 1)}</span></h3><small>${D.ROLES[e.k].n}, ${D.RANKS[e.rank].n.toLowerCase()}</small></div>${button('dismiss', e.id, tr('Fire'), { k: 'ch' })}</div><small>${D.ROLES[e.k].doing}</small><i class="bar"><b></b></i><small>${e.last}</small><div class="dataRow">${dd(tr('Profit'), sg(e.profit), e.profit >= 0 ? 'good' : 'bad')}${dd(tr('Tasks'), M.num(e.tasks))}${dd(tr('Mistakes'), e.mistakes)}</div>${n ? button('train', e.id, tr('Train to {0} for {1}', n.n.toLowerCase(), E(n.c)), { c: n.c }) : ''}`;
+          return `<div class="row spread"><div class="row"><span class="badge">${icon(e.k)}</span><div><h3>${e.n}</h3><small>${D.ROLES[e.k].n}, ${D.RANKS[e.rank].n.toLowerCase()} <span class="mark">${'★'.repeat(e.rank + 1)}</span></small></div></div>${button('dismiss', e.id, tr('Fire'), { k: 'ch quiet' })}</div><i class="bar"><b></b></i><small class="lastTask">${e.last || D.ROLES[e.k].doing}</small><div class="dataRow">${dd(tr('Profit'), sg(e.profit), e.profit >= 0 ? 'good' : 'bad')}${dd(tr('Tasks'), M.num(e.tasks))}${dd(tr('Mistakes'), e.mistakes)}</div>${n ? button('train', e.id, tr('Train to {0} for {1}', n.n.toLowerCase(), E(n.c)), { k: 'ch', c: n.c }) : ''}`;
         },
-        'it',
+        e => 'it' + (e.k ? '' : ' freePosition'),
       );
       for (const e of s.team)
         $('e2')._m.get(String(e.id)).querySelector('.bar b').style.width =
           Math.min(100, (e.t / M.taskTime(e)) * 100) + '%';
+      const lacks = ['scout', 'seller'].filter(k => !s.team.some(e => e.k === k));
+      put(
+        $('e1'),
+        s.team.length >= positions
+          ? `<p class="soft">${tr('Every position is filled. Level up the business to get more.')}</p>`
+          : Object.entries(D.ROLES)
+              .map(([k, e]) => {
+                const c = M.hireCost(k),
+                  useful = lacks.includes(k);
+                return `<div class="panel upgradeCard role"><div class="row"><span class="badge">${icon(k)}</span><h3>${e.n}</h3></div><small>${e.d}</small>${button('hire', k, tr('Hire for {0}', E(c)), { k: useful ? 'primary' : '', c })}</div>`;
+              })
+              .join(''),
+      );
+      $('rules').hidden = !s.team.length;
+      put(
+        $('e6'),
+        Object.entries(D.STRATEGIES)
+          .map(
+            ([k, x]) =>
+              `<button class="option strategy${k === k0 ? ' on' : ''}" data-live data-action="useStrategy" data-id="${k}" aria-pressed="${k === k0}"><b>${x.n}</b><small>${x.d}</small></button>`,
+          )
+          .join(''),
+      );
+      put(
+        $('e7'),
+        k0
+          ? `<div class="box gap split"><div><b>${tr('Using “{0}”', D.STRATEGIES[k0].n)}</b><p class="soft">${tr('The rules are locked while it is on. Your own are saved.')}</p></div>${button('useOwnRules', 0, tr('Go back to my rules'), { k: 'ch' })}</div>`
+          : '',
+      );
+      $('ruleFields').disabled = !!k0 || s.pause;
+      put($('r1'), pct(r.max / 100));
+      put($('r2'), pct(r.ceiling / 100));
+      const teamCards = M.itemsIn('team');
+      $('e8').hidden = !s.team.length;
+      $('e9').hidden = !s.trades.length;
       put(
         $('e3'),
         s.trades
           .map(
             c =>
-              `<div class="tile" style="min-width:96px;min-height:0">${card({ ...c, grade: undefined })}<b class="${c.m === 'out' ? 'good' : 'azt'}">${c.m === 'out' ? tr('Out') : tr('In')}</b></div>`,
+              `<div class="tile">${rawCard(c)}<b class="${c.m === 'out' ? 'good' : ''}">${c.m === 'out' ? tr('Sold##movement') : tr('Bought')}</b></div>`,
           )
-          .join('') || `<span class="soft">${tr('Nothing yet.')}</span>`,
+          .join(''),
       );
-      const teamCards = M.itemsIn('team');
       put($('e5'), tr('{0} cards, {1}', teamCards.length, E(teamCards.reduce((a, i) => a + M.value(i), 0))));
       syncList(
         $('e4'),
-        teamCards.slice(0, 40),
+        teamCards.length ? teamCards.slice(0, 40) : [{ id: 'none' }],
         i => i.id,
         i =>
-          `${zoomable(i)}<span>${M.name(i)}<br><b>${E(M.value(i))}</b></span>${button('rescue', i.id, tr('Keep it'), { k: 'ch' })}`,
-        'tile',
+          i.c == null
+            ? `<span class="soft">${tr('Empty for now. What the scout buys goes here until it is sold.')}</span>`
+            : `${zoomable(i)}<span>${M.name(i)}<br><b>${E(M.value(i))}</b></span>${button('rescue', i.id, tr('Keep it'), { k: 'ch' })}`,
+        i => (i.c == null ? '' : 'tile'),
       );
     },
   };
+  function syncRules() {
+    const r = S().rules;
+    if (!$('rule-max')) return;
+    for (const k of ['max', 'ceiling', 'minR', 'gradingMin', 'house']) $('rule-' + k).value = r[k];
+    $('rule-keepNew').checked = r.keepNew;
+  }
   V.grading = {
-    t: `<div class="title"><div><h1>${tr('Grading##title')}</h1><p>${tr('Three houses with different price, speed, prestige and chaos. Pick your poison.')}</p></div></div><div class="g3" id="c1"></div><div class="panel gap"><div class="row spread"><h2 id="c2"></h2><div id="c3"></div></div><div class="stack gap" id="c4"></div></div><div class="panel gap"><h2>${tr('Candidates in your inventory')}</h2><div class="stack gap" id="c5"></div></div><div class="panel gap"><h2>${tr('Hall of fame')}</h2><div class="tiles gap" id="c6"></div></div>`,
+    t: `<div class="title"><div><h1>${tr('Grading##title')}</h1><p>${tr('Three houses that put a grade on your cards. Open an account with one to start sending.')}</p></div></div><div class="g3" id="c1"></div><div class="panel gap"><div class="row spread"><h2 id="c2"></h2><div id="c3"></div></div><div class="stack gap" id="c4"></div></div><div class="panel gap"><h2>${tr('Candidates in your inventory')}</h2><div class="stack gap" id="c5"></div></div><div class="panel gap"><h2>${tr('Hall of fame')}</h2><div class="tiles gap" id="c6"></div></div>`,
     p() {
       const s = S(),
         L = M.has('magnifier');
@@ -915,7 +1075,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         D.HOUSES.map(c => {
           const yes = M.has(c.membership),
             m = D.UPGRADES.find(m => m.id === c.membership);
-          return `<div class="panel"><div class="row spread"><h2>${c.n}</h2><span class="chipTag" ${yes ? 'style="background:var(--good);color:var(--good)"' : ''}>${yes ? tr('Member') : tr('Membership: level {0}', m.lv)}</span></div><p class="soft" style="min-height:40px">${c.d}</p><div class="dataGrid gap">${dd(tr('Fee'), E(c.fee))}${dd(tr('Shipping'), E(c.shipping), 'mark')}${dd(tr('Takes'), tr('{0}s', c.t * (M.has('insta') ? 0.5 : 1)))}${dd(tr('Resale'), `×${M.num(c.m, 2)}`, c.m >= 1 ? 'good' : 'mark')}</div><div class="row spread gap"><small>${tr('Chaos: {0}', pct(c.chaos))}</small><b>Total ${E(c.fee + c.shipping)}</b></div></div>`;
+          return `<div class="panel house"><div class="row">${logo(c.id)}<h2>${c.n} Grading</h2></div><p class="soft">${c.d}</p><div class="dataGrid">${dd(tr('Price per card'), E(c.fee + c.shipping))}${dd(tr('Takes'), tr('{0}s', c.t * (M.has('insta') ? 0.5 : 1)))}${dd(tr('Resale'), `×${M.num(c.m, 2)}`, c.m >= 1 ? 'good' : '')}${dd(tr('Surprises'), pct(c.chaos))}</div>${c.id === 'dart' ? `<small class="soft">${tr('Now and then it prints a capsule wrong, and some collectors pay dearly for that.')}</small>` : ''}${yes ? `<b class="good accountOpen">${icon('check')} ${tr('Account open')}</b>` : s.level < m.lv ? `<button class="b" disabled>${tr('Opens at level {0}', m.lv)}</button>` : button('buyUpgrade', m.id, tr('Open account for {0}', E(m.c)), { k: 'primary', c: m.c })}</div>`;
         }).join(''),
       );
       put($('c2'), tr('Submissions in progress ({0})', s.grading.length));
@@ -937,17 +1097,18 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
             return `<span class="soft">${tr('Nothing sent. You can grade any raw card from your inventory.')}</span>`;
           const i = s.items.find(x => x.id === j.id),
             ready = j.t >= j.t0;
-          return `${card(i)}<div><b>${M.name(i)}</b><br><small>${tr("At {0}, you've spent {1}", D.HOUSES.find(c => c.id === j.house).n, E(i.paid || 0))}</small><i class="bar gap ${ready ? 'accent' : ''}"><b></b></i></div>${ready ? button('reveal', j.id, tr('Reveal'), { k: 'gold' }) : button('cancelGrading', j.id, tr('Cancel'), { k: 'ch', t: tr('You lose the fee') })}`;
+          return `${rawCard(i)}<div><b>${M.name(i)}</b><br><small class="row">${logo(j.house)}${ready ? `<b class="good">${tr('Ready to reveal')}</b>` : tr('{0} left', timeLeft(j.t0 - j.t))}</small>${ready ? '' : '<i class="bar"><b></b></i>'}</div>${ready ? button('reveal', j.id, tr('Reveal'), { k: 'primary' }) : button('cancelGrading', j.id, tr('Cancel'), { k: 'ch', t: tr('You lose the fee') })}`;
         },
         j => (j.house ? 'entryRow' : ''),
       );
-      for (const j of s.grading)
-        $('c4')._m.get(String(j.id)).querySelector('.bar b').style.width = Math.min(100, (j.t / j.t0) * 100) + '%';
+      for (const j of s.grading) {
+        const bar = $('c4')._m.get(String(j.id)).querySelector('.bar b');
+        if (bar) bar.style.width = (j.t / j.t0) * 100 + '%';
+      }
       const candidates = M.itemsIn('inv')
-          .filter(i => i.grade == null && !i.known && i.condition >= 64)
-          .sort((a, b) => M.value(b) - M.value(a))
-          .slice(0, 6),
-        memberHouses = D.HOUSES.filter(c => M.has(c.membership));
+        .filter(i => i.grade == null && !i.known && i.condition >= 64)
+        .sort((a, b) => M.value(b) - M.value(a))
+        .slice(0, 6);
       syncList(
         $('c5'),
         candidates.length ? candidates : [{ id: 'v' }],
@@ -955,7 +1116,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         i =>
           i.c == null
             ? `<span class="soft">${tr('No cards in good shape. Look for “Pristine” and “Gem candidate”.')}</span>`
-            : `${zoomable(i)}<div><b>${M.name(i)}</b><br><small>${tr('{0}, centring {1}, worth {2}', conditionOf(i), L ? centring(i) : '?', E(M.value(i)))}</small></div><div class="row">${memberHouses.map(c => button('sendToGrade', i.id, c.n, { k: 'ch', c: c.fee + c.shipping, x: c.id })).join('') || `<small>${tr('You need a membership')}</small>`}</div>`,
+            : `${zoomable(i)}<div><b>${M.name(i)}</b><br><small>${tr('{0}, centring {1}, worth {2}', conditionOf(i), L ? centring(i) : '?', E(M.value(i)))}</small></div>${houseButtons(i)}`,
         i => (i.c == null ? '' : 'entryRow'),
       );
       put(
@@ -1116,67 +1277,123 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       );
     },
   };
+  const rangeTabs = () =>
+    [
+      [12, '1 min'],
+      [60, '5 min'],
+      [180, '15 min'],
+      [360, '30 min'],
+    ]
+      .map(([k, t]) => button('chart', k, t, { k: 'ch' + (F.chart === k ? ' on' : '') }))
+      .join('');
   V.stats = {
-    t: `<div class="title"><div><h1>${tr('Statistics')}</h1><p>${tr("Numbers don't lie. Listings do.")}</p></div></div><div class="g3" id="z1"></div>`,
+    t: `<div class="title"><div><h1>${tr('Statistics')}</h1><p>${tr("Numbers don't lie. Listings do.")}</p></div></div><div class="panel figures four" id="z1"></div><div class="g2 gap wideLeft"><div class="panel"><div class="row spread"><div><h2>${tr('Profit from sales')}</h2><div class="price" id="z2"></div></div><div class="tabs" id="z3"></div></div><div id="z4"></div></div><div class="panel"><h2>${tr('Where the money goes')}</h2><div class="gap" id="z5"></div></div></div><div class="g3 gap" id="z6"></div>`,
     p() {
       const s = S(),
         t = s.stats,
-        g = (h, l) =>
-          `<div class="panel"><h2>${h}</h2>${l.map(([a, b, k]) => `<div class="li"><span>${a}</span><b class="${k || ''}">${b}</b></div>`).join('')}</div>`;
+        other = Math.max(0, t.spent - t.gradingSpend),
+        spending = [
+          [tr('Cards, upgrades and team'), other],
+          [tr('Grading'), t.gradingSpend],
+          [tr('Selling fees'), t.feesPaid],
+        ].sort((a, b) => b[1] - a[1]),
+        most = Math.max(1, spending[0][1]),
+        list = (h, l) =>
+          `<div class="panel"><h2>${h}</h2><div class="gap">${l.map(([a, b]) => `<div class="li"><span>${a}</span><b>${b}</b></div>`).join('')}</div></div>`;
       put(
         $('z1'),
-        g(tr('Money'), [
-          [tr('Earned'), E(t.earned), 'good'],
-          [tr('Spent'), E(t.spent), 'bad'],
-          [tr('Sales profit'), sg(t.profit), t.profit >= 0 ? 'good' : 'bad'],
-          [tr('Peak net worth'), E(t.peakNetWorth)],
-          [tr('Fees paid'), E(t.feesPaid), 'bad'],
-          [tr('Spent on grading'), E(t.gradingSpend), 'bad'],
+        [
+          [tr('Net worth'), E(M.netWorth()), tr('Highest: {0}', E(t.peakNetWorth))],
+          [tr('Earned'), E(t.earned), tr('Best sale: {0}', sg(t.bestSale))],
+          [tr('Sales'), M.num(t.sales), tr('{0} purchases', M.num(t.purchases))],
+          [tr('Grade 10s'), M.num(t.tens), tr('of {0} graded cards', M.num(t.cardsGraded))],
+        ]
+          .map(([a, b, c]) => `<div class="kpi"><small>${a}</small><b>${b}</b><small>${c}</small></div>`)
+          .join(''),
+      );
+      put($('z2'), sg(t.profit));
+      put($('z3'), rangeTabs());
+      put($('z4'), lineChart(s.profitHistory.slice(-F.chart)));
+      put(
+        $('z5'),
+        spending
+          .map(
+            ([n, x]) =>
+              `<div class="share"><span>${n}</span><b>${E(x)}</b><i class="bar"><b style="width:${(x / most) * 100}%"></b></i></div>`,
+          )
+          .join(''),
+      );
+      put(
+        $('z6'),
+        list(tr('Dealing'), [
+          [tr('Offers accepted'), t.offersAccepted],
+          [tr('Sellers offended'), t.insults],
+          [tr('Auctions won'), t.auctionsWon],
+          [tr('Shop sales'), M.num(t.shopSales)],
           [tr('Team profit'), sg(t.teamProfit)],
         ]) +
-          g(tr('Market'), [
-            [tr('Purchases'), M.num(t.purchases)],
-            [tr('Sales'), M.num(t.sales)],
-            [tr('Offers accepted'), t.offersAccepted],
-            [tr('Sellers offended'), t.insults],
-            [tr('Buyers who bolted'), t.noShows, 'bad'],
-            [tr('Fakes suffered'), t.fakesFound, 'bad'],
-            [tr('Auctions won'), t.auctionsWon],
-          ]) +
-          g(tr('Cards'), [
-            [tr('Graded'), M.num(t.cardsGraded)],
-            [tr('Grade 10s'), t.tens, 'mark'],
-            [tr('Black seals'), t.blackSeals, 'mark'],
+          list(tr('Collection'), [
             [tr('Mythics'), M.num(t.mythics)],
-            [tr('Lots opened'), M.num(t.lotsOpened)],
-            [tr('Storage units opened'), t.storageUnits],
+            [tr('Black seals'), t.blackSeals],
+            [tr('Printing errors'), t.misprints],
             [tr('Packs opened'), t.packsOpened],
+            [tr('Lots opened'), M.num(t.lotsOpened)],
+          ]) +
+          list(tr('Setbacks'), [
+            [tr('Worst sale'), sg(t.worstSale)],
+            [tr('Buyers who bolted'), t.noShows],
+            [tr('Fakes suffered'), t.fakesFound],
+            [tr('Storage units opened'), t.storageUnits],
             [tr('Restorations'), t.restorations],
           ]),
       );
     },
   };
+  const MEDALS = ['#b0713c', '#9aa3ad', '#d9a31a'];
+  const medal = g =>
+    `<svg class="medal" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2l5 8 5-8" fill="none" stroke="${MEDALS[g]}" stroke-width="2.5"/><circle cx="12" cy="15" r="7" fill="${MEDALS[g]}"/><path d="M12 11l1.2 2.5 2.8.4-2 1.9.5 2.7-2.5-1.3-2.5 1.3.5-2.7-2-1.9 2.8-.4z" fill="#fff"/></svg>`;
   V.achievements = {
-    t: `<div class="title"><div><h1>${tr('Achievements')}</h1><p id="g0"></p></div><div id="g1"></div></div><div id="g2"></div>`,
+    t: `<div class="title"><div><h1>${tr('Achievements')}</h1><p id="g0"></p></div><div id="g1"></div></div><i class="bar accent thick"><b id="g3"></b></i><div id="g2"></div>`,
     p() {
-      const s = S();
+      const s = S(),
+        all = D.ACHIEVEMENTS.map((x, k) => ({ ...x, k, p: x.progress(s) })),
+        got = x => s.achievements.includes(x.k),
+        toClaim = all.filter(x => got(x) && !s.claimed.includes(x.k)),
+        next = all
+          .filter(x => !got(x))
+          .sort((a, b) => (a.secret || 0) - (b.secret || 0) || b.p[0] / b.p[1] - a.p[0] / a.p[1] || a.g - b.g),
+        done = all.filter(x => s.claimed.includes(x.k)),
+        section = (t, l, html, k = 'awards') =>
+          l.length
+            ? `<h2 class="gap">${t} <small>${l.length}</small></h2><div class="${k}">${l.map(html).join('')}</div>`
+            : '';
       put($('g0'), tr('{0} of {1} earned', s.achievements.length, D.ACHIEVEMENTS.length));
-      const c = unclaimedCount();
-      put($('g1'), c ? button('claimAll', 0, tr('Claim all ({0})', c), { k: 'gold' }) : '');
+      $('g3').style.width = (s.achievements.length / D.ACHIEVEMENTS.length) * 100 + '%';
+      put(
+        $('g1'),
+        toClaim.length > 1
+          ? button('claimAll', 0, tr('Claim all: {0}', E(toClaim.reduce((a, x) => a + x.eur, 0))), { k: 'brand' })
+          : '',
+      );
       put(
         $('g2'),
-        [tr('Bronze'), tr('Silver'), tr('Gold##short')]
-          .map((n, g) => {
-            const l = D.ACHIEVEMENTS.map((x, k) => [x, k]).filter(x => x[0].g === g);
-            return `<h2 class="mark">${n} <small>${tr('{0} of {1}', l.filter(x => s.achievements.includes(x[1])).length, l.length)}</small></h2><div class="tierGrid">${l
-              .map(([x, k]) => {
-                const yes = s.achievements.includes(k),
-                  co = s.claimed.includes(k);
-                return `<div class="panel upgradeCard ${co ? 'yes' : yes ? 'highlight' : ''}"><h3>${x.n}</h3><small>${x.secret && !yes ? tr('Hidden: earn it to see it.') : x.d}</small><div class="row spread"><b class="good">${E(x.eur)}</b>${yes && !co ? button('claim', k, tr('Claim'), { k: 'ch gold' }) : `<small>${co ? tr('Earned') : tr('Locked')}</small>`}</div></div>`;
-              })
-              .join('')}</div>`;
-          })
-          .join(''),
+        section(
+          tr('Ready to claim'),
+          toClaim,
+          x =>
+            `<div class="panel award ready">${medal(x.g)}<div class="grow"><h3>${x.n}</h3><small>${x.d}</small></div>${button('claim', x.k, tr('Claim {0}', E(x.eur)), { k: 'ch' })}</div>`,
+        ) +
+          section(tr('In progress'), next, x =>
+            x.secret
+              ? `<div class="panel award">${medal(x.g)}<div class="grow"><h3>${tr('Secret achievement')}</h3><small>${tr('Hidden: earn it to see it.')}</small></div></div>`
+              : `<div class="panel award">${medal(x.g)}<div class="grow"><div class="row spread"><h3>${x.n}</h3><small>${E(x.eur)}</small></div><small>${x.d}</small>${x.p[1] > 1 ? `<div class="progress"><i class="bar"><b style="width:${Math.min(100, (x.p[0] / x.p[1]) * 100)}%"></b></i><small>${tr('{0} of {1}', M.num(Math.floor(Math.min(...x.p))), M.num(x.p[1]))}</small></div>` : ''}</div></div>`,
+          ) +
+          section(
+            tr('Earned'),
+            done,
+            x => `<span class="earned" title="${esc(x.d)}">${medal(x.g)}${x.n}</span>`,
+            'earnedList',
+          ),
       );
     },
   };
@@ -1187,8 +1404,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         N = M.level(),
         n = D.LEVELS[s.level],
         nn = M.netWorth(),
-        ok = (a, b, t) =>
-          `<span class="chipTag" style="${a >= b ? 'background:var(--good);color:var(--good)' : ''}">${t}</span>`,
+        ok = (a, b, t) => `<span class="chipTag" style="${a >= b ? 'color:var(--good)' : ''}">${t}</span>`,
         stars = M.starsAvailable();
       put(
         $('m1'),
@@ -1227,16 +1443,29 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
           (d.stars ? tr(', franchise ×{0}', M.num(1 + 0.25 * d.stars, 2)) : '');
     return `<div class="li"><span><b>${tr('Game {0}', f.n)}</b><br><small>${txt}${f.ts ? '<br>' + tr('Last played {0}', formatDate(f.ts)) : ''}</small></span><span class="row rowActions">${isCurrent ? `<span class="chipTag">${tr('Playing')}</span>` : (f.empty ? '' : button('deleteSlot', f.n, tr('Delete'), { k: 'ch danger' })) + (f.unreadable ? '' : button('slot', f.n, f.empty ? tr('New game') : tr('Play'), { k: 'ch' }))}</span></div>`;
   }
+  let newVersion = false;
+  // Highlights only: the first group. In full: every group.
+  const releaseHtml = (x, brief) =>
+    `<div class="release">${brief ? '' : `<h3>${x.v} <span class="soft">${x.title}</span></h3>`}<small>${brief ? x.title + ', ' : ''}${new Date(x.date + 'T12:00').toLocaleDateString(I18N.lang === 'es' ? 'es-ES' : 'en-US', { dateStyle: 'long' })}</small>${(brief ? x.groups.slice(0, 1) : x.groups).map(([t, l]) => `${brief ? '' : `<h4>${t}</h4>`}<ul>${l.map(y => `<li>${y}</li>`).join('')}</ul>`).join('')}</div>`;
   V.settings = {
-    t: `<div class="title"><h1>${tr('Settings')}</h1></div><div class="g2 even"><div class="stack"><div class="panel"><h2>${tr('Language')}</h2><p class="soft">${tr('Automatic follows your system language.')}</p><select class="gap" id="lang" aria-label="${tr('Language')}"><option value="">${tr('Automatic ({0})', I18N.LANGUAGES[I18N.system])}</option>${Object.entries(
+    t: `<div class="title"><h1>${tr('Settings')}</h1></div><div class="g2 even"><div class="stack"><div class="panel" id="versions"><div class="row spread"><h2>${tr("What's new in {0}", window.CHANGELOG[0].v)}</h2>${button('changelog', 0, tr('All versions'), { k: 'ch' })}</div><div class="gap" id="a8"></div></div><div class="panel"><h2>${tr('Language')}</h2><p class="soft">${tr('Automatic follows your system language.')}</p><select class="gap" id="lang" aria-label="${tr('Language')}"><option value="">${tr('Automatic ({0})', I18N.LANGUAGES[I18N.system])}</option>${Object.entries(
       I18N.LANGUAGES,
     )
       .map(([k, n]) => `<option value="${k}" lang="${k}">${n}</option>`)
       .join(
         '',
-      )}</select></div><div class="panel"><h2>${tr('Look and sound')}</h2><div class="tabs gap" id="a1"></div><div class="gap" id="a2"></div></div><div class="panel"><h2>${tr('Time')}</h2><p class="soft">${tr('Press the clock in the header or the space bar. The game also stops while the Magpie is explaining something.')}</p><div class="gap" id="a3"></div></div></div><div class="stack"><div class="panel"><h2>Tutorial</h2><p class="soft">${tr('Replays your first purchase with the Magpie, plus the notes for each section. Your progress is safe.')}</p><div class="gap">${button('tutorial', 0, tr('Replay tutorial'))}</div></div><div class="panel"><h2>${tr('Saved games')}</h2><p class="soft">${tr('Three separate games, saved in this browser every few seconds.')}</p><div class="gap" id="a4"></div><p class="soft gap">${tr('These buttons act on the game you are playing. Use the code to move it to another browser.')}</p><div class="row gap">${button('copySave', 0, tr('Copy save'), { k: 'primary' })}${button('openLoadCode', 0, tr('Load code'))}${button('eraseSave', 0, tr('Start over'), { k: 'danger' })}</div></div><div class="panel credits"><h2>${tr('Credits')}</h2><div class="li"><span>${tr('Created by')}</span><a href="https://github.com/Kaysera14" target="_blank" rel="noopener">Kaysera14</a></div><div class="li"><span>${tr('Source code')}</span><a href="https://github.com/Kaysera14/chollopolis" target="_blank" rel="noopener">github.com/Kaysera14/chollopolis</a></div><div class="li"><span>${tr('Typefaces')}</span><span class="soft">${tr('Figtree and Baloo 2, SIL OFL licence')}</span></div><p class="soft gap">${tr('Inspired by FeeBay Simulator by Lake Country Games. This is an independent project, not affiliated with them. All brands, characters and cards are made up.')}</p></div></div></div>`,
+      )}</select></div><div class="panel"><h2>${tr('Look and sound')}</h2><div class="tabs gap" id="a1"></div><div class="gap" id="a2"></div><h3 class="gap">${tr('Side of the filters')}</h3><div class="tabs gap" id="a5"></div></div><div class="panel"><h2>${tr('Selling')}</h2><label class="gap">${tr('Price of “Sell” and “List everything”:')} <b id="a6"></b><input type="range" id="listPercent" min="50" max="200" step="5"></label><small id="a7"></small><label class="check gap"><input type="checkbox" id="listAsk">${tr('Ask for the price every time I list everything')}</label></div><div class="panel"><h2>${tr('Time')}</h2><p class="soft">${tr('Press the clock in the header or the space bar. While paused, nothing can be bought, sold or changed.')}</p><div class="gap" id="a3"></div></div></div><div class="stack"><div class="panel"><h2>Tutorial</h2><p class="soft">${tr('Replays your first purchase with the Magpie, plus the notes for each section. Your progress is safe.')}</p><div class="gap">${button('tutorial', 0, tr('Replay tutorial'))}</div></div><div class="panel"><h2>${tr('Saved games')}</h2><p class="soft">${tr('Three separate games, saved in this browser every few seconds.')}</p><div class="gap" id="a4"></div><p class="soft gap">${tr('These buttons act on the game you are playing. Use the code to move it to another browser.')}</p><div class="row gap">${button('copySave', 0, tr('Copy save'), { k: 'primary' })}${button('openLoadCode', 0, tr('Load code'))}${button('eraseSave', 0, tr('Start over'), { k: 'danger' })}</div></div><div class="panel credits"><h2>${tr('Credits')}</h2><div class="li"><span>${tr('Created by')}</span><a href="https://github.com/Kaysera14" target="_blank" rel="noopener">Kaysera14</a></div><div class="li"><span>${tr('Source code')}</span><a href="https://github.com/Kaysera14/chollopolis" target="_blank" rel="noopener">github.com/Kaysera14/chollopolis</a></div><div class="li"><span>${tr('Typefaces')}</span><span class="soft">${tr('Figtree and Baloo 2, SIL OFL licence')}</span></div><p class="soft gap">${tr('Inspired by FeeBay Simulator by Lake Country Games. This is an independent project, not affiliated with them. All brands, characters and cards are made up.')}</p></div></div></div>`,
     m() {
       $('lang').value = I18N.pref;
+      $('listPercent').value = S().listing.percent;
+      $('listAsk').checked = S().listing.ask;
+      put($('a8'), releaseHtml(window.CHANGELOG[0], true));
+      if (newVersion) {
+        newVersion = false;
+        try {
+          localStorage.setItem(STORAGE_KEY + '-version', window.CHANGELOG[0].v);
+        } catch {}
+      }
       readSlots();
     },
     p() {
@@ -1251,6 +1480,18 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
           .map(([k, t]) => button('mode', k, t, { k: S().mode === k ? 'on' : '' }))
           .join(''),
       );
+      put(
+        $('a5'),
+        [
+          ['left', tr('Left')],
+          ['right', tr('Right')],
+        ]
+          .map(([k, t]) => button('filterSide', k, t, { k: S().filterSide === k ? 'on' : '' }))
+          .join(''),
+      );
+      const x = S().listing.percent / 100;
+      put($('a6'), tr('{0} of value', pct(x)));
+      put($('a7'), tr('Chance of sale: {0} per minute', pct(M.chancePerMinute(x))));
       put($('a2'), button('sound', 0, S().muted ? tr('Turn sound on') : tr('Turn sound off')));
       put($('a3'), button('pause', 0, S().pause ? tr('Resume') : tr('Pause'), { k: S().pause ? 'primary' : '' }));
     },
@@ -1261,11 +1502,12 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     if (v !== view) scrollTo(0, 0);
     view = v;
     minigame = null;
-    lastView[groupOf(v)[0]] = v;
+    if (F.q) F.q = '';
     M.setViewing(v === 'market');
     const e = $('view');
     e.innerHTML = tidy(V[v].t);
     V[v].m?.();
+    $('view').dataset.view = v;
     render();
     Tutorial.onView(v);
   }
@@ -1300,10 +1542,21 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         : '',
     );
     const m = document.documentElement;
+    m.toggleAttribute('data-paused', paused);
+    m.dataset.filters = s.filterSide;
+    const covered = paused && (view === 'market' || view === 'auctions');
+    $('view').hidden = covered;
+    put(
+      $('pausedBar'),
+      paused
+        ? `<div class="panel pausedNote${covered ? ' big' : ''}"><div><b>${tr('The game is paused')}</b><p class="soft">${covered ? tr('The stalls are covered until you resume.') : tr('You can look around, but not buy, sell or change anything.')}</p></div>${button('pause', 0, tr('Resume'), { k: 'primary' })}</div>`
+        : '',
+    );
     if ((m.dataset.mode || '') !== s.mode) s.mode ? (m.dataset.mode = s.mode) : delete m.dataset.mode;
     renderNav();
     renderGoal();
     V[view].p();
+    showDayReport();
     for (const b of document.querySelectorAll('[data-cost]')) {
       const no = s.money < +b.dataset.cost;
       if (b.disabled !== no) b.disabled = no;
@@ -1311,14 +1564,33 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   }
 
   // ── Toasts and sound ──
+  // The notices live in the top layer, like dialogs. Showing them again puts them above an open one.
+  function raiseToasts() {
+    const c = $('toasts');
+    if (!c.showPopover) return;
+    if (c.matches(':popover-open')) c.hidePopover();
+    if (c.children.length) c.showPopover();
+  }
   function toast(t) {
     const c = $('toasts'),
       d = document.createElement('div');
     d.className = 'toast';
     d.textContent = sentence(t);
     c.append(d);
-    while (c.children.length > (innerWidth > 800 ? 2 : 1)) c.firstChild.remove();
-    setTimeout(() => d.remove(), 4200);
+    while (c.children.length > (innerWidth > 800 ? 3 : 2)) c.firstChild.remove();
+    raiseToasts();
+    setTimeout(() => {
+      d.remove();
+      if (!c.children.length) raiseToasts();
+    }, 4200);
+  }
+  function blockedByPause() {
+    toast(tr('The game is paused. Resume to carry on.'));
+    const b = $('pausedBar').firstElementChild;
+    if (!b) return;
+    b.classList.remove('nudge');
+    void b.offsetWidth;
+    b.classList.add('nudge');
   }
   let ctx,
     last = 0;
@@ -1344,10 +1616,21 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     d.style.setProperty('--width', width + 'px');
     d.innerHTML = tidy(h);
     if (!d.open) d.showModal();
+    if ($('toasts').children.length) raiseToasts();
     d.scrollTop = 0;
     for (const b of d.querySelectorAll('[data-cost]')) b.disabled = S().money < +b.dataset.cost;
   }
-  const closeDialog = () => $('dlg').open && $('dlg').close();
+  // The browser announces the closing later, so the next day starts here, before anything is rendered again
+  const closeDialog = () => {
+    if (!$('dlg').open) return;
+    $('dlg').close();
+    startNextDay();
+  };
+  function startNextDay() {
+    if (!reportOpen) return;
+    reportOpen = false;
+    A.nextDay();
+  }
 
   function showListing(id, msg = '') {
     const a = S().listings.find(x => x.id === id);
@@ -1359,7 +1642,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       L = M.has('magnifier'),
       p0 = Math.round(a.ask * 0.78);
     openDialog(
-      `<div class="dl"><div class="cardRow">${i ? card(i) : lotCard(a)}<div class="grow"><small>${D.MARKETS[a.k].n}</small><h2>${a.title}</h2><small>${tr('Sold by @{0}', a.sellerName)}</small><p class="gap">${a.d}</p><div class="price">${E(a.ask)}${a.before ? `<s>${E(a.before)}</s>` : ''}</div></div></div><div class="dataGrid">${dd(tr('Estimated value'), rangeText(a))}${i ? dd(tr('Condition'), conditionOf(i)) + dd(tr('Rarity'), rarity(i)) + dd(tr('Centring'), L ? `${centring(i)}, ${M.lean(i)}` : tr('You need the magnifying glass')) + dd(tr('Hint'), L ? (i.condition >= 92 ? tr('Perfect corners') : i.condition >= 80 ? tr('Very clean') : i.condition >= 64 ? tr('A few light scuffs') : i.condition >= 45 ? tr('Whitened edges') : tr('Visible creases')) : tr('You need the magnifying glass')) : dd(tr('Contents'), tr(a.its.length === 1 ? '{0} card' : '{0} cards', a.its.length))}${dd(tr('Fake risk'), M.has('uv') ? pct(a.risk / 100) : tr('You need the lamp##cap'))}</div>${msg ? `<b class="mark">${msg}</b>` : ''}${a.of < 2 && a.k !== 5 ? `<div class="of"><b class="mark">${tr('Make an offer')}</b><input type="range" id="offer" min="10" max="100" value="78" aria-label="${tr('Percentage offered')}"><div class="row spread"><span>${tr('You offer')} <b id="ofv">${E(p0)}</b> <small>${tr('of {0}', E(a.ask))}</small></span>${button('makeOffer', a.id, tr('Send offer'), { k: 'gold ch' })}</div></div>` : `<small>${tr("This seller isn't taking any more offers.")}</small>`}<div class="twoCols">${button('close', 0, tr('Pass'))}${button('buyFromDialog', a.id, tr('Buy for {0}', E(a.ask)), { k: 'brand g', c: a.ask })}</div></div>`,
+      `<div class="dl"><div class="cardRow">${i ? card(i) : lotCard(a)}<div class="grow"><small>${D.MARKETS[a.k].n}</small><h2>${a.title}</h2><small>${tr('Sold by @{0}', a.sellerName)}</small><p class="gap">${a.d}</p><div class="price">${E(a.ask)}${a.before ? `<s>${E(a.before)}</s>` : ''}</div></div></div><div class="dataGrid">${dd(tr('Estimated value'), rangeText(a))}${i ? dd(tr('Condition'), conditionOf(i)) + dd(tr('Rarity'), rarity(i)) + dd(tr('Centring'), L ? `${centring(i)}, ${M.lean(i)}` : tr('You need the magnifying glass')) + dd(tr('Hint'), L ? (i.condition >= 92 ? tr('Perfect corners') : i.condition >= 80 ? tr('Very clean') : i.condition >= 64 ? tr('A few light scuffs') : i.condition >= 45 ? tr('Whitened edges') : tr('Visible creases')) : tr('You need the magnifying glass')) : dd(tr('Contents'), tr(a.its.length === 1 ? '{0} card' : '{0} cards', a.its.length))}${dd(tr('Fake risk'), M.has('uv') ? pct(a.risk / 100) : tr('You need the lamp##cap'))}</div>${msg ? `<b class="mark">${msg}</b>` : ''}${a.of < 2 && a.k !== 5 ? `<div class="of"><b class="mark">${tr('Make an offer')}</b><input type="range" id="offer" min="10" max="100" value="78" aria-label="${tr('Percentage offered')}"><div class="row spread"><span>${tr('You offer')} <b id="ofv">${E(p0)}</b> <small>${tr('of {0}', E(a.ask))}</small></span>${button('makeOffer', a.id, tr('Send offer'), { k: 'ch' })}</div><small class="bad" id="offerError"></small></div>` : `<small>${tr("This seller isn't taking any more offers.")}</small>`}<div class="twoCols">${button('close', 0, tr('Pass'))}${button('buyFromDialog', a.id, tr('Buy for {0}', E(a.ask)), { k: 'brand g', c: a.ask })}</div></div>`,
       470,
     );
   }
@@ -1368,7 +1651,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     if (!i) return;
     const v = M.value(i);
     openDialog(
-      `<div class="dl"><div class="cardRow">${card(i)}<div class="grow"><small>${tr('List for sale')}</small><h2>${M.name(i)}</h2><p>${tr('Worth')} <b>${E(v)}</b> <small>${tr('and you paid {0}', E(i.paid || 0))}</small></p><div class="price good gap" id="pv1"></div></div></div><input type="range" id="priceSlider" min="50" max="200" value="105" step="5" aria-label="${tr('Price relative to value')}"><div class="tabs">${[50, 75, 100, 130, 160, 200].map(p => button('presetPrice', p, pct(p / 100), { k: 'ch' })).join('')}</div><div class="box"><div class="row spread"><b>${tr('Chance of sale')}</b><b class="mark" id="pv2"></b></div><small>${tr('The listing lasts 4 minutes. If nobody buys it, the card returns to your inventory.')}</small></div><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('postListing', i.id, tr('Post listing'), { k: 'primary g' })}</div></div>`,
+      `<div class="dl"><div class="cardRow">${card(i)}<div class="grow"><small>${tr('List for sale')}</small><h2>${M.name(i)}</h2><p>${tr('Worth')} <b>${E(v)}</b> <small>${tr('and you paid {0}', E(i.paid || 0))}</small></p><div class="price good gap" id="pv1"></div></div></div><input type="range" id="priceSlider" min="50" max="200" value="${S().listing.percent}" step="5" aria-label="${tr('Price relative to value')}"><div class="tabs">${[50, 75, 100, 130, 160, 200].map(p => button('presetPrice', p, pct(p / 100), { k: 'ch' })).join('')}</div><div class="box"><div class="row spread"><b>${tr('Chance of sale')}</b><b class="mark" id="pv2"></b></div><small>${tr('The listing lasts 4 minutes. If nobody buys it, the card returns to your inventory.')}</small></div><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('postListing', i.id, tr('Post listing'), { k: 'primary g' })}</div></div>`,
       440,
     );
     price();
@@ -1378,6 +1661,103 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       r = $('priceSlider').value / 100;
     put($('pv1'), `${E(M.roundPrice(M.value(i) * r))} <small>${tr('{0} of value', pct(r))}</small>`);
     put($('pv2'), tr('{0} per minute', pct(M.chancePerMinute(r))));
+  }
+  // “List everything”: same choice as a single price, with the total in sight
+  function showListAll() {
+    const l = listable();
+    if (!l.length) return toast(tr('No free cards to list.'));
+    openDialog(
+      `<div class="dl"><div><h2>${tr('List everything')}</h2><p class="soft">${tr(l.length === 1 ? '{0} free card, the ones on screen now' : '{0} free cards, the ones on screen now', l.length)}</p></div><div class="price good" id="la1"></div><input type="range" id="allSlider" min="50" max="200" value="${S().listing.percent}" step="5" aria-label="${tr('Price relative to value')}"><div class="tabs">${[75, 100, 115, 130, 160].map(p => button('presetAll', p, pct(p / 100), { k: 'ch' })).join('')}</div><div class="box"><div class="row spread"><b>${tr('Chance of sale')}</b><b class="mark" id="la2"></b></div><small>${tr('Each listing lasts 4 minutes. Whatever does not sell comes back.')}</small></div><label class="check"><input type="checkbox" id="allKeep" ${S().listing.ask ? '' : 'checked'}>${tr("Remember this and don't ask again")}</label><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('listAllNow', 0, tr(l.length === 1 ? 'List {0} card' : 'List {0} cards', l.length), { k: 'primary g' })}</div></div>`,
+      440,
+    );
+    allPrice();
+  }
+  function allPrice() {
+    const x = $('allSlider').value / 100,
+      total = listable().reduce((a, i) => a + M.roundPrice(M.value(i) * x), 0);
+    put($('la1'), `${E(total)} <small>${tr('{0} of value', pct(x))}</small>`);
+    put($('la2'), tr('{0} per minute', pct(M.chancePerMinute(x))));
+  }
+
+  // ── Reputation ──
+  const REP_NAMES = {
+    sales: tr('Sales'),
+    grades: tr('Grades revealed'),
+    auctions: tr('Auctions won'),
+    bundles: tr('Bundles sold'),
+    promoter: tr('Your promoter'),
+    daily: tr('Daily, for your level'),
+    fakes: tr('Fakes returned'),
+  };
+  const signed = x => (x >= 0 ? '+' : '−') + M.num(Math.abs(Math.round(x * 10) / 10), Math.abs(x) % 1 ? 1 : 0);
+  const repList = rep =>
+    Object.entries(rep)
+      .filter(([, x]) => Math.abs(x) >= 0.05)
+      .sort((a, b) => b[1] - a[1])
+      .map(
+        ([k, x]) =>
+          `<div class="li"><span>${REP_NAMES[k]}</span><b class="${x < 0 ? 'bad' : ''}">${signed(x)}</b></div>`,
+      )
+      .join('');
+  function showReputation() {
+    const s = S(),
+      n = D.LEVELS[s.level],
+      today = repList(M.today().rep),
+      goals = [
+        ...D.MARKETS.map(m => [m.rep, tr('Opens {0}', m.n)]),
+        ...(n ? [[n.r, tr('Lets you reach level {0}', s.level + 1)]] : []),
+        ...D.UPGRADES.filter(m => m.rep && !M.has(m.id)).map(m => [m.rep, tr('Upgrade: {0}', m.n)]),
+      ]
+        .filter(x => x[0] > s.rep)
+        .sort((a, b) => a[0] - b[0])
+        .slice(0, 3);
+    openDialog(
+      `<div class="dl"><div><small>${tr('Reputation')}</small><h1>${M.num(Math.floor(s.rep))}</h1></div>${goals.length ? `<div><h3>${tr('What comes next')}</h3>${goals.map(([x, t]) => `<div class="li"><span>${t}</span><b>${M.num(x)}</b></div>`).join('')}</div>` : ''}<div><h3>${tr('Earned today')}</h3>${today || `<p class="soft gap">${tr('Nothing yet.')}</p>`}</div><div><h3>${tr('How it works')}</h3>${[
+        [tr('Selling a card, more the dearer it is'), '+0.15 – 1.6'],
+        [tr('Revealing a grade'), '+0.4'],
+        [tr('Revealing a grade 10'), '+2'],
+        [tr('Winning an auction'), '+1'],
+        [tr('Selling a bundle'), '+0.3'],
+        [tr("Each of your promoter's videos"), '+0.6 – 1.8'],
+        [tr('Each day, at your level'), '+' + M.level().rep],
+        [tr('A buyer returns a fake'), '−2'],
+      ]
+        .map(
+          ([a, b]) => `<div class="li"><span>${a}</span><b class="${b[0] === '−' ? 'bad' : ''}">${tr.dec(b)}</b></div>`,
+        )
+        .join('')}</div>${button('close', 0, tr('Close'))}</div>`,
+      420,
+    );
+  }
+
+  // ── End of the day ──
+  let reportOpen = false;
+  function showDayReport() {
+    const s = S(),
+      r = s.report;
+    if (!s.dayOver || !r || $('dlg').open || Tutorial.isActive()) return;
+    reportOpen = true;
+    const rows = [
+        [tr('Sold'), tr(r.sales === 1 ? '{0} card' : '{0} cards', M.num(r.sales))],
+        [tr('Profit from sales'), sg(r.profit), r.profit < 0 ? 'bad' : 'good'],
+        [tr('Spent'), E(r.spent)],
+        ...(s.team.length ? [[tr('Earned by the team'), sg(r.teamProfit), r.teamProfit < 0 ? 'bad' : '']] : []),
+      ],
+      work = VIEWS.map(([v, n]) => [n, v === 'deals' ? s.dailyDeals.length : todo(v), v]).filter(x => x[1]),
+      grew = r.endWorth - r.startWorth,
+      total = Object.values(r.rep).reduce((a, x) => a + x, 0);
+    openDialog(
+      `<div class="dl dayReport"><div><small>${M.level().n}</small><h1>${r.days > 1 ? tr('Days {0} to {1}', r.from, r.to) : tr('End of day {0}', r.to)}</h1></div><div class="fact wide"><small>${tr('Net worth')}</small><b>${E(r.endWorth)}</b><small class="${grew >= 0 ? 'good' : 'bad'}">${tr('{0} since the morning', sg(grew))}</small></div><div>${rows.map(([a, b, k]) => `<div class="li"><span>${a}</span><b class="${k || ''}">${b}</b></div>`).join('')}</div>${r.best && r.best.g > 0 ? `<div class="bestSale">${card(r.best)}<div><small>${tr('Best sale')}</small><h3>${M.name(r.best)}</h3><span>${E(r.best.p)}</span> <b class="good">${sg(r.best.g)}</b></div></div>` : ''}<div><div class="row spread"><h3>${tr('Reputation')}</h3><b>${signed(total)}</b></div>${repList(r.rep)}</div>${work.length ? `<div><h3>${tr('Waiting for you tomorrow')}</h3><div class="row gap">${work.map(([n, x, v]) => `<button class="b ch" data-action="dayGo" data-id="${v}">${n} <em>${x}</em></button>`).join('')}</div></div>` : ''}${button('close', 0, tr('Start day {0}', s.day), { k: 'brand g' })}</div>`,
+      460,
+    );
+    playSound([392, 523, 659]);
+  }
+
+  function showChangelog() {
+    openDialog(
+      `<div class="dl"><h2>${tr('Version history')}</h2>${window.CHANGELOG.map(x => releaseHtml(x)).join('')}${button('close', 0, tr('Close'))}</div>`,
+      560,
+    );
   }
   function showZoom(id) {
     const s = S(),
@@ -1389,7 +1769,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     const c = D.CR[i.c],
       k = M.cardKey(i);
     openDialog(
-      `<div class="dl"><div style="position:relative" id="tiltCard">${card(i)}</div><div class="box" style="width:100%"><h2>${M.name(i)}</h2><small>${c.tn}, ${D.SETS[c.set].n}, ${rarity(i)}</small><div class="dataGrid gap">${dd(tr('Value'), E(M.value(i)))}${dd(tr('Market'), changeHtml(i.c))}${dd(tr('Condition'), conditionOf(i))}${dd(tr('Centring'), M.has('magnifier') ? centring(i) : '?')}${dd(tr('Popularity'), c.pop + '/100')}${dd(tr('Scarcity'), 100 - c.supply + '/100')}${dd(tr('Tags'), tagList(c.tags))}${dd(tr("You've had"), '×' + (s.timesOwned[k] || 0))}</div><div class="gap">${mini(s.priceHistory[i.c])}</div></div>${button('close', 0, tr('Close'))}</div>`,
+      `<div class="dl"><div style="position:relative" id="tiltCard">${card(i)}</div><div class="box" style="width:100%"><h2>${M.name(i)}</h2><small>${c.tn}, ${D.SETS[c.set].n}, ${rarity(i)}</small><div class="dataGrid gap">${dd(tr('Value'), E(M.value(i)))}${dd(tr('Market'), changeHtml(i.c))}${dd(tr('Condition'), conditionOf(i))}${dd(tr('Centring'), M.has('magnifier') ? centring(i) : '?')}${dd(tr('Popularity'), c.pop + '/100')}${dd(tr('Scarcity'), 100 - c.supply + '/100')}${dd(tr('Tags'), tagList(c.tags))}${dd(tr("You've had"), '×' + (s.timesOwned[k] || 0))}</div>${i.misprint ? `<p class="gap"><b>${D.MISPRINTS[i.misprint].n}</b><br><small>${D.MISPRINTS[i.misprint].d}</small></p>` : ''}<div class="gap">${mini(s.priceHistory[i.c])}</div></div>${button('close', 0, tr('Close'))}</div>`,
       330,
       'zoom',
     );
@@ -1407,10 +1787,13 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     z.style.setProperty('--mx', x * 100 + '%');
     z.style.setProperty('--my', y * 100 + '%');
   });
+  // Until every card is face up, nothing on screen or in the notices says what is inside
+  let hiddenPulls = false,
+    albumNews = [];
   function showPulls(title, sub, l, p, k, newCards, auto) {
     const v = l.reduce((a, i) => a + M.marketValue(i), 0),
       best = l.reduce((a, b) => (M.marketValue(b) > M.marketValue(a) ? b : a)),
-      bar = l.filter(i => M.marketValue(i) < bulkThreshold()).map(i => i.id);
+      bulk = l.filter(i => M.marketValue(i) < bulkThreshold()).map(i => i.id);
     openDialog(
       `<div class="dl"><div class="row spread"><div><small>${sub}</small><h2>${title}</h2></div><div class="row">${[
         [tr('Paid'), E(p), ''],
@@ -1419,30 +1802,50 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       ]
         .map(
           x =>
-            `<div class="chip afterFlip" style="visibility:hidden"><small style="display:inline">${x[0]}</small> <span class="${x[2]}">${x[1]}</span></div>`,
+            `<div class="chip afterFlip"><small style="display:inline">${x[0]}</small> <span class="${x[2]}">${x[1]}</span></div>`,
+        )
+        .join('')}</div></div><div class="pulls ${k}">${l
+        .map(
+          i =>
+            `<button class="vol ${D.CR[i.c].r >= 3 || i.v >= 3 ? 'top' : ''}" data-action="flip" aria-label="${tr('Flip card')}"><span class="flip">${card(i)}<span class="cardBack"><b>Ch</b></span></span><span class="caption">${D.CR[i.c].n}<br><b class="good">${E(M.marketValue(i))}</b>${newCards.includes(i.id) ? `<br><b class="mark">${tr('New')}</b>` : ''}</span></button>`,
         )
         .join(
           '',
-        )}</div></div><div class="pulls ${k}">${l.map(i => `<button class="vol ${D.CR[i.c].r >= 3 || i.v >= 3 ? 'top' : ''}" data-action="flip"><span class="flip">${card(i)}<span class="cardBack"><b>Ch</b></span></span><span class="caption">${D.CR[i.c].n}<br><b class="good">${E(M.marketValue(i))}</b>${newCards.includes(i.id) ? `<br><b class="mark">${tr('New')}</b>` : ''}</span></button>`).join('')}</div><div class="row spread"><span id="bestPull" style="visibility:hidden">${tr('Best pull:')} <b class="mark">${M.name(best)}</b></span><div class="row">${auto ? '' : button('flipAll', 0, tr('Flip all'))}${bar.length > 2 ? button('sellBulk', bar.join(','), tr('Sell off {0} cheap ones', bar.length)) : ''}${button('close', 0, tr('To inventory'), { k: 'primary' })}</div></div></div>`,
-      l.length > 9 ? 860 : 700,
+        )}</div><div class="row spread"><span class="afterFlip">${tr('Best pull:')} <b class="mark">${M.name(best)}</b></span><div class="row beforeFlip">${auto ? '' : button('flipAll', 0, tr('Flip all'), { k: 'primary' })}</div><div class="row afterFlip">${bulk.length > 2 ? button('sellBulk', bulk.join(','), tr('Sell off {0} cheap ones', bulk.length)) : ''}${button('close', 0, tr('To inventory'), { k: 'primary' })}</div></div></div>`,
+      l.length > 9 ? 860 : l.length === 6 ? 480 : 700,
+      'hiding',
     );
     if (auto) [...$('dlg').querySelectorAll('.vol')].forEach((b, i) => setTimeout(() => flip(b), 350 + i * 170));
+  }
+  function endPulls() {
+    if (!hiddenPulls) return;
+    hiddenPulls = false;
+    $('dlg').classList.remove('hiding');
+    albumNews.splice(0).slice(-3).forEach(toast);
   }
   function flip(b) {
     if (!b.isConnected || b.classList.contains('flipped')) return;
     b.classList.add('flipped');
     playSound(b.classList.contains('top') ? [660, 830, 1050] : [380]);
-    const d = $('dlg');
-    if (!d.querySelector('.vol:not(.flipped)')) {
-      d.querySelector('[data-action=flipAll]')?.remove();
-      d.querySelectorAll('.afterFlip,#bestPull').forEach(x => (x.style.visibility = ''));
-    }
+    if (!$('dlg').querySelector('.vol:not(.flipped)')) endPulls();
+  }
+  // The first new card explains what the album does with it
+  function albumNotice(i) {
+    const s = S();
+    if (M.inTutorial()) return;
+    let t = '';
+    if (!s.lessons.includes('newCard') && !s.lessons.includes('all')) {
+      A.lesson('newCard');
+      t = tr('{0} is now in your album. The card is still yours: you can sell it.', M.name(i));
+    } else if (s.album.length > 8 && D.CR[i.c].r >= 3) t = tr('New in your album: {0}.', M.name(i));
+    // the event that opens a pack arrives right after this one
+    if (t) (albumNews.push(t), setTimeout(() => hiddenPulls || albumNews.splice(0).slice(-3).forEach(toast)));
   }
   function showGrade(d) {
     const { i, n, house } = d,
       g = d.valueThen - (i.paid || 0);
     openDialog(
-      `<div class="dl revealView"><small>${tr('Result from {0}', house.n)}</small><h2>${M.name(i)}</h2><div id="rc">${rawCard(i)}</div><div class="bigGrade" id="rn">?</div><div id="rx" style="width:100%;visibility:hidden"><p class="soft" style="margin-bottom:9px">${n ? D.GRADE_TEXT[n] + (i.wrongName != null ? tr('. They wrote a different name on the label.') : '') : tr("They couldn't authenticate it. It's a fake.")}</p><div class="dataGrid">${dd(tr('Spent so far'), E(i.paid || 0))}${dd(tr('Worth now'), E(d.valueThen))}</div><div class="restored gap ${g >= 0 ? 'good' : 'bad'}">${tr('Potential {0}: {1}', g >= 0 ? tr('profit##poss') : tr('loss##poss'), sg(g))}</div></div>${button('close', 0, tr('Continue'), { k: 'primary g' })}</div>`,
+      `<div class="dl revealView"><small class="row">${logo(house.id)}${tr('Result from {0} Grading', house.n)}</small><h2>${M.name(i)}</h2><div id="rc">${rawCard(i)}</div><div class="bigGrade" id="rn">?</div><div id="rx" style="width:100%;visibility:hidden"><p class="soft" style="margin-bottom:9px">${n ? D.GRADE_TEXT[n] + (i.misprint ? `</p><p class="box misprintNote"><b>${tr('Printing error: {0}', D.MISPRINTS[i.misprint].n)}</b><br>${D.MISPRINTS[i.misprint].d} ${tr('Collectors pay for this.')}` : '') : tr("They couldn't authenticate it. It's a fake.")}</p><div class="dataGrid">${dd(tr('Spent so far'), E(i.paid || 0))}${dd(tr('Worth now'), E(d.valueThen))}</div><div class="potential gap ${g >= 0 ? 'good' : 'bad'}">${tr('Potential {0}: {1}', g >= 0 ? tr('profit##poss') : tr('loss##poss'), sg(g))}</div></div>${button('close', 0, tr('Continue'), { k: 'primary g' })}</div>`,
       370,
     );
     let k = 0;
@@ -1455,7 +1858,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
           return;
         }
         clearInterval(t);
-        e.textContent = n ? gradeShort(n) : tr('Fake');
+        e.textContent = n ? sealText(i) : tr('Fake');
         if (n >= 9.5) e.classList.add('top');
         if (!n) e.classList.add('bad');
         $('rc').innerHTML = n ? card(i) : rawCard(i);
@@ -1471,8 +1874,10 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     if (t === 'notice') toast(d.m);
     else if (t === 'purchase') playSound([330, 440]);
     else if (t === 'newInAlbum') {
-      if (S().album.length > 8 && D.CR[d.i.c].r >= 3) toast(tr('New in your album: {0}.', n));
-    } else if (t === 'lotOpened') {
+      albumNotice(d.i);
+    } else if (t === 'blocked') blockedByPause();
+    else if (t === 'lotOpened') {
+      hiddenPulls = true;
       const a = d.a,
         L = D.LOT_TYPES[a.type];
       setTimeout(() =>
@@ -1486,11 +1891,12 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
           true,
         ),
       );
-    } else if (t === 'packOpened')
+    } else if (t === 'packOpened') {
+      hiddenPulls = true;
       setTimeout(() =>
         showPulls(tr('Pack: {0}', D.SETS[d.set].n), tr('Tap the cards to flip them'), d.l, d.p, '', d.newCards, false),
       );
-    else if (t === 'awaitingPayment') toast(tr('@{0} clicked buy on {1}. Waiting for payment.', d.who, n));
+    } else if (t === 'awaitingPayment') toast(tr('@{0} clicked buy on {1}. Waiting for payment.', d.who, n));
     else if (t === 'sold') {
       toast(tr('Sold {0} for {1}.##toast', n, E(d.p)));
       playSound([660, 880]);
@@ -1516,6 +1922,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     } else if (t === 'gradeReady') {
       if (!d.auto) toast(tr('{0} has its grade. Go and reveal it.', n));
     } else if (t === 'outbid') {
+      noted.outbid.add(d.l.id);
       toast(tr('{0} outbid you on {1}.', d.b.n, M.name(d.l.it)));
       playSound([300, 230]);
     } else if (t === 'bidPlaced') playSound([500]);
@@ -1537,7 +1944,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     } else if (t === 'levelUp') {
       playSound([392, 523, 659, 784, 1046]);
       openDialog(
-        `<div class="dl revealView"><span class="badge">${icon('crown')}</span><small>${tr('Business level {0}', S().level)}</small><h1>${d.n.n}</h1><p>${d.n.d}</p><p class="soft">${[, , tr('You unlock the shop, the team, packs and the first memberships.'), tr("You unlock daily deals, the back room and the Magpie's auctions."), tr('More staff, more listings and better cards.'), tr('You can delegate bids and grade at full speed.'), tr("You've made it to the top. Time to plan a franchise.")][S().level]}</p>${button('close', 0, tr('Get to work'), { k: 'primary g' })}</div>`,
+        `<div class="dl revealView"><span class="badge">${icon('crown')}</span><small>${tr('Business level {0}', S().level)}</small><h1>${d.n.n}</h1><p>${d.n.d}</p><p class="soft">${[, , tr('You unlock the shop, the team, packs and grading.'), tr("You unlock daily deals, the back room and the Magpie's auctions."), tr('More staff, more listings and better cards.'), tr('You can delegate bids and grade at full speed.'), tr("You've made it to the top. Time to plan a franchise.")][S().level]}</p>${button('close', 0, tr('Get to work'), { k: 'primary g' })}</div>`,
         420,
       );
     } else if (t === 'franchiseOpened') {
@@ -1578,7 +1985,10 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       return null;
     }
     try {
-      return M.load(JSON.parse(t));
+      const d = JSON.parse(t);
+      // the original stays in the browser the first time an old save is converted
+      if (d.v === 2) localStorage.setItem(slotKey(slot) + '-v2', t);
+      return M.load(d);
     } catch {
       try {
         localStorage.setItem(slotKey(slot) + '-rota', t);
@@ -1616,16 +2026,17 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   function switchSlot(n) {
     if (!isSlot(n) || n === slot) return;
     save();
-    const { mode, muted } = S();
+    const { mode, muted, filterSide } = S();
     useSlot(n);
     const isNew = !readSlot(n),
       r = loadText(readSlot(n));
-    if (isNew) Object.assign(S(), { mode, muted });
+    if (isNew) Object.assign(S(), { mode, muted, filterSide });
     lastCash = null;
     F.sel.clear();
-    Object.assign(F, { bundle: false, q: '', selectedLot: 0, backRoom: 0 });
-    $('q').value = '';
-    for (const k in lastView) delete lastView[k];
+    Object.assign(F, NO_FILTERS, { bundle: false, selectedLot: 0, backRoom: 0 });
+    noted.outbid.clear();
+    noted.upgrades.clear();
+    noted.deals = noted.shop = noted.team = undefined;
     save();
     showView(S().stats.purchases ? 'home' : 'market');
     toast(tr('Now playing game {0}.', n));
@@ -1661,13 +2072,42 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
   };
 
   const X = {
-    show: showView,
-    close: closeDialog,
-    openGroup: k => {
-      const g = NAV.find(x => x[0] === k),
-        u = lastView[k];
-      showView(u && isViewOpen(u) && g !== groupOf(view) ? u : g[2][0][0]);
+    show: k => {
+      closeDialog();
+      showView(k);
     },
+    close: closeDialog,
+    more: () =>
+      openDialog(
+        `<div class="dl moreMenu"><nav aria-label="${tr('Sections')}">${navHtml()}</nav>${button('close', 0, tr('Close'))}</div>`,
+        420,
+        'sheet',
+      ),
+    repInfo: showReputation,
+    changelog: showChangelog,
+    dayGo: k => {
+      closeDialog();
+      showView(k);
+    },
+    filters: () => $('view').classList.toggle('filtersOpen'),
+    clearFilters: () => {
+      Object.assign(F, NO_FILTERS);
+      syncFilters();
+    },
+    filterSide: k => (S().filterSide = k),
+    useStrategy: k => {
+      if (k === S().strategy) return;
+      const x = D.STRATEGIES[k];
+      openDialog(
+        `<div class="dl"><div><small>${tr('Strategy')}</small><h2>${x.n}</h2><p class="soft">${x.d}</p></div><div class="box"><b>${tr('It will set these rules')}</b><ul>${ruleText({ ...S().rules, ...x.rules })}</ul></div><p class="soft">${tr('Your own rules are saved, and you can go back to them whenever you like.')}</p><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('useStrategyNow', k, tr('Use this strategy'), { k: 'primary g' })}</div></div>`,
+        440,
+      );
+    },
+    useStrategyNow: k => {
+      closeDialog();
+      if (A.useStrategy(k)) syncRules();
+    },
+    useOwnRules: () => A.useOwnRules() && syncRules(),
     logo: () => {
       S().stats.logoClicks++;
       showView('home');
@@ -1684,9 +2124,6 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     filterMarket: k => (F.mk = +k),
     filterType: k => (F.type = k),
     sortListings: k => (F.sortBy = k),
-    clearSearch: () => {
-      F.q = $('q').value = '';
-    },
     rotateNow: () => A.rotateNow(),
     viewListing: k => showListing(+k),
     buy: k => A.buy(+k),
@@ -1701,7 +2138,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       const a = S().listings.find(x => x.id === +k);
       if (!a) return showListing(+k);
       const p = M.roundPrice((a.ask * $('offer').value) / 100);
-      if (p > S().money) return toast(tr("You don't have that much money."));
+      if (p > S().money) return ($('offerError').textContent = tr('You have {0}. Offer less.', E(S().money)));
       const r = A.makeOffer(+k, p);
       if (r === 'yes') {
         closeDialog();
@@ -1729,7 +2166,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     },
     filterInventory: k => (F.inv = k),
     sortInventory: k => (F.invSort = k),
-    sell: k => A.listForSale(+k, 1),
+    sell: k => A.listForSale(+k),
     price: k => showPriceDialog(+k),
     presetPrice: k => {
       $('priceSlider').value = k;
@@ -1740,7 +2177,17 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       closeDialog();
       if (A.listForSale(+k, r)) toast(tr('Listing posted.'));
     },
-    all: () => A.listAll(),
+    all: k => (S().listing.ask || k === 'ask' ? showListAll() : A.listAll(listable().map(i => i.id))),
+    presetAll: k => {
+      $('allSlider').value = k;
+      allPrice();
+    },
+    listAllNow: () => {
+      S().listing.percent = +$('allSlider').value;
+      S().listing.ask = !$('allKeep').checked;
+      closeDialog();
+      A.listAll(listable().map(i => i.id));
+    },
     unlist: k => A.cancelListing(+k),
     withdraw: () => A.withdrawMoney(),
     bundleMode: () => {
@@ -1780,11 +2227,11 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
           .sort((a, b) => b.n - a.n)
           .map(
             d =>
-              `<div class="tile">${d.n ? card(d.i) : rawCard(d.i)}<b class="${d.n >= 9 ? 'mark' : d.n ? '' : 'bad'}">${d.n ? gradeShort(d.n) : tr('Fake')}</b></div>`,
+              `<div class="tile">${d.n ? card(d.i) : rawCard(d.i)}<b class="${d.n >= 9 ? 'mark' : d.n ? '' : 'bad'}">${d.n ? sealText(d.i) : tr('Fake')}</b></div>`,
           )
           .join(
             '',
-          )}</div><div class="restored ${g >= 0 ? 'good' : 'bad'}">${tr('Potential balance: {0}', sg(g))}</div>${button('close', 0, tr('Continue'), { k: 'primary g' })}</div>`,
+          )}</div><div class="potential ${g >= 0 ? 'good' : 'bad'}">${tr('Potential balance: {0}', sg(g))}</div>${button('close', 0, tr('Continue'), { k: 'primary g' })}</div>`,
         720,
       );
       playSound([523, 659, 784, 1046]);
@@ -1885,10 +2332,11 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       try {
         ctx = new (window.AudioContext || window.webkitAudioContext)();
       } catch {}
-    if (e.target === $('dlg')) return closeDialog();
+    if (e.target === $('dlg') && !Tutorial.isActive()) return closeDialog();
     const b = e.target.closest('[data-action]');
     if (!b || b.disabled) return;
     if (e.detail) b.blur();
+    if (S().pause && BLOCKED.has(b.dataset.action)) return blockedByPause();
     X[b.dataset.action]?.(b.dataset.id, b);
     render();
   });
@@ -1905,11 +2353,9 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       render();
     }
   });
-  $('search').addEventListener('submit', e => {
-    e.preventDefault();
-    F.q = $('q').value.trim();
-    if (F.q) S().stats.searches++;
-    if (view !== 'inventory') showView('market');
+  $('dlg').addEventListener('close', () => {
+    endPulls();
+    startNextDay();
     render();
   });
   document.addEventListener('input', e => {
@@ -1917,9 +2363,19 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     if (t.id === 'offer') {
       const a = S().listings.find(x => x.id === +$('dlg').querySelector('[data-action=makeOffer]').dataset.id);
       if (a) $('ofv').textContent = E(M.roundPrice((a.ask * t.value) / 100));
+      $('offerError').textContent = '';
     } else if (t.id === 'priceSlider') price();
-    else if (t.id === 'q' && !t.value) F.q = '';
-    else if (t.id === 'rule-max' || t.id === 'rule-ceiling') S().rules[t.id.slice(5)] = +t.value;
+    else if (t.id === 'allSlider') allPrice();
+    else if (t.id === 'q') {
+      F.q = t.value.trim();
+      render();
+    } else if (t.id === 'maxPrice') {
+      F.maxPrice = Math.max(0, parseAmount(t.value) || 0);
+      render();
+    } else if (t.id === 'listPercent') {
+      S().listing.percent = +t.value;
+      render();
+    } else if (t.id === 'rule-max' || t.id === 'rule-ceiling') S().rules[t.id.slice(5)] = +t.value;
   });
   document.addEventListener('change', e => {
     const t = e.target,
@@ -1931,7 +2387,13 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
         sessionStorage.setItem(STORAGE_KEY + '-view', 'settings');
       } catch {}
       location.reload();
-    } else if (t.id === 'autoWithdrawBox') S().withdrawAutomatically = t.checked;
+    } else if (t.id === 'q') S().stats.searches += t.value.trim() ? 1 : 0;
+    else if (['sortBy', 'invSort'].includes(t.id)) F[t.id] = t.value;
+    else if (t.id === 'minRarity') F.minRarity = +t.value;
+    else if (t.id === 'onlyMissing') F.onlyMissing = t.checked;
+    else if (t.id === 'onlyFree') S().onlyFree = t.checked;
+    else if (t.id === 'listAsk') S().listing.ask = t.checked;
+    else if (t.id === 'autoWithdrawBox') S().withdrawAutomatically = t.checked;
     else if (t.id === 'rule-keepNew') r.keepNew = t.checked;
     else if (t.id === 'rule-minR') r.minR = +t.value;
     else if (t.id === 'rule-house') r.house = t.value;
@@ -1940,6 +2402,7 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       r.gradingMin = v >= 0 ? v : 40;
       t.value = r.gradingMin;
     }
+    render();
   });
 
   // ── Boot ──
@@ -1966,12 +2429,13 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       setTimeout(() => toast(tr('Thanks for playing the first version: you start with an extra €500.')), 600);
     } else r = loadText(t);
     document.documentElement.lang = I18N.lang;
-    $('q').placeholder = tr('Search');
-    $('q').setAttribute('aria-label', tr('Search listings'));
-    $('nav').setAttribute('aria-label', tr('Sections'));
+    for (const k of ['nav', 'tabbar']) $(k).setAttribute('aria-label', tr('Sections'));
+    try {
+      // new players have nothing to catch up on
+      newVersion = !!t && localStorage.getItem(STORAGE_KEY + '-version') !== window.CHANGELOG[0].v;
+    } catch {}
     $('gear').title = tr('Settings');
     $('gear').setAttribute('aria-label', tr('Settings'));
-    $('gear').innerHTML = icon('settings');
     document.querySelectorAll('[data-label]').forEach(e => {
       e.textContent = { rep: tr('Reputation'), netWorth: tr('Net worth'), cash: tr('Cash') }[e.dataset.label];
     });
@@ -1985,21 +2449,10 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
     Tutorial.init({
       show: showView,
       view: () => view,
-      forgetView: g => {
-        delete lastView[g];
-      },
       portrait: MAGPIE_ART,
       resetFilters: () => {
-        Object.assign(F, {
-          mk: -1,
-          type: 'all',
-          sortBy: 'newest',
-          q: '',
-          inv: 'all',
-          invSort: 'recent',
-          bundle: false,
-        });
-        $('q').value = '';
+        Object.assign(F, NO_FILTERS, { sortBy: 'newest', inv: 'all', invSort: 'recent', bundle: false });
+        syncFilters();
         render();
       },
       onFinish: (ok, p) => {
@@ -2019,7 +2472,12 @@ ${Array.from({ length: Math.round(w / 40) }, (_, i, k = w / Math.round(w / 40)) 
       if (++k % 40 === 0) save();
     }, 250);
     addEventListener('pagehide', save);
-    document.addEventListener('visibilitychange', () => document.hidden && save());
+    const visibility = () => {
+      M.setBackground(document.hidden);
+      if (document.hidden) save();
+    };
+    document.addEventListener('visibilitychange', visibility);
+    visibility();
   }
   const hot = window.claude?.hot;
   hot?.snapshot?.(() => ({ savedGame: M.save(), view, slot }));

@@ -36,6 +36,7 @@ M.listen((e, d) => {
 });
 while (t < H * 3600) {
   M.advance(1.5);
+  M.A.nextDay();
   t += 1.5;
   const S = M.S,
     A = M.A;

@@ -1,0 +1,70 @@
+/* Version history, newest first. Settings shows it in both languages.
+   With every release, add an entry on top and change ?v= in index.html, so browsers fetch the new files. */
+(function () {
+  'use strict';
+  const { tr } = window.I18n;
+  window.CHANGELOG = [
+    {
+      v: '1.2',
+      date: '2026-12-25',
+      title: tr('The players speak'),
+      groups: [
+        [
+          tr('New'),
+          [
+            tr('Side menu with every section one click away, and a red mark wherever something needs you.'),
+            tr('Each day ends with a summary: sales, profit, best sale and where your reputation came from.'),
+            tr('Ready-made strategies for your team, and two positions at level 2.'),
+            tr('“List everything” at the percentage you choose. It can remember it and stop asking.'),
+            tr('Dart now makes printing errors that collectors pay for, and a new achievement goes with them.'),
+            tr('This version history.'),
+          ],
+        ],
+        [
+          tr('Improved'),
+          [
+            tr(
+              'Market and inventory filters sit at the side, left or right, with new ones for price, rarity and missing cards.',
+            ),
+            tr('Graded cards look like real capsules, and each grading house has its own logo and name.'),
+            tr('Accounts with the grading houses can be opened from their own page.'),
+            tr('Achievements show how far along you are, and Statistics has a new look.'),
+            tr('The shop window says how many cards you will sell per minute instead of counting visits.'),
+            tr('Reputation explains how it is earned and what it unlocks next.'),
+          ],
+        ],
+        [
+          tr('Fixed'),
+          [
+            tr('Pausing now really stops everything: no buying, selling or bidding until you resume.'),
+            tr('Pack odds and prices are now the real ones. Packs cost more at high levels.'),
+            tr('Packs no longer give away what is inside before you flip the cards.'),
+            tr('Notices show on top of open windows.'),
+            tr('Rivals scared off an auction stay out, and a buyout you cannot afford no longer costs you your bid.'),
+            tr('Away earnings only count the sellers you have now.'),
+          ],
+        ],
+      ],
+    },
+    {
+      v: '1.1',
+      date: '2026-12-25',
+      title: tr('Three games at once'),
+      groups: [[tr('New'), [tr('Three save slots, each with its own level, album and team.')]]],
+    },
+    {
+      v: '1.0',
+      date: '2026-12-25',
+      title: tr('Opening day'),
+      groups: [
+        [
+          tr('New'),
+          [
+            tr('Market, haggling, grading, auctions, shop, team and a 72-creature album.'),
+            tr('Guided tutorial, pause, day and night modes, in English and Spanish.'),
+          ],
+        ],
+      ],
+    },
+  ];
+})();

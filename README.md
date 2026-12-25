@@ -45,19 +45,22 @@ A fake can sell without anyone noticing, or come back with a refund and a dent i
 
 ### Grading
 
-| House | Cost | Time | Resale | Chaos |
-|---|---|---|---|---|
-| Bolt | €31 | 30 s | ×0.90 | 5% |
-| Noble | €94 | 60 s | ×1.20 | 3% |
-| Dart | €19 | 20 s | ×0.85 | 35% |
+Open an account with a house to start sending.
 
-Condition, centring, print quality and the creature's own potential decide the grade. Chaos is the chance that none of that matters.
+| House | Cost | Time | Resale | Surprises |
+|---|---|---|---|---|
+| Bolt Grading | €31 | 30 s | ×0.90 | 5% |
+| Noble Grading | €94 | 60 s | ×1.20 | 3% |
+| Dart Grading | €19 | 20 s | ×0.85 | 35% |
+
+Condition, centring, print quality and the creature's own potential decide the grade. Surprises is the chance that none of that matters. Dart also prints a capsule wrong now and then: wrong name, upside-down label, impossible grade or the wrong card inside. Collectors pay for those, so a bad card in an absurd capsule can beat a normal 10.
 
 ### Selling
 
 - **Online listings** last 4 minutes. The closer to value, the faster they sell. Some buyers pay at once, some take their time and some vanish. The platform keeps 14%, less with levels and upgrades.
-- **Your shop** charges above value with no fee, but depends on foot traffic. Five premises, from a folding table with 4 slots to a headquarters with 40.
-- **Bundles** sell instantly at 72% of value.
+- **Your shop** charges above value with no fee, and sells faster the fuller it is. Five premises, from a folding table with 4 slots to a headquarters with 40.
+- **Bundles** of three cards or more sell instantly at 72% of value.
+- **List everything** puts every free card on screen up for sale at the percentage you choose, and can remember it.
 
 ### The Magpie
 
@@ -67,30 +70,30 @@ Live auctions against named rivals who lurk, sweat and drop out. Bid, jump the p
 
 ### Team
 
-Scouts buy, sellers move the stock, promoters bring visitors, appraisers handle grading and managers speed everyone up. You set the rules: how much of the value they may pay, the minimum rarity, how much cash they can touch. A scout and a seller together keep earning while the game is closed, at 30% and for up to 8 hours.
+Scouts buy, sellers move the stock, promoters bring visitors, appraisers handle grading and managers speed everyone up. Pick one of five ready-made strategies or set your own rules: how much of the value they may pay, the minimum rarity, how much cash they can touch. A scout and a seller together keep earning while the game is closed, at 30% and for up to 8 hours.
 
 ### Progression
 
 | Level | Name | Cost | Net worth | Reputation | Team |
 |---|---|---|---|---|---|
 | 1 | Bedroom reseller | | | | 0 |
-| 2 | Serious side gig | €600 | €1,500 | 8 | 1 |
+| 2 | Serious side gig | €600 | €1,500 | 8 | 2 |
 | 3 | Card shop | €5,000 | €12,000 | 45 | 3 |
 | 4 | Cardboard specialist | €30,000 | €70,000 | 220 | 5 |
 | 5 | Regional distributor | €160,000 | €350,000 | 900 | 7 |
 | 6 | Cardboard empire | €900,000 | €1,800,000 | 2,800 | 10 |
 
-Along the way there are 28 upgrades, 11 market events, 40 achievements with cash rewards, daily deals, packs with published odds, and a showcase for the cards you refuse to sell. At level 6 you can hand over the business and open a franchise: you start again with +25% value on every card per star, keeping your album, achievements and showcase.
+Along the way there are 28 upgrades, 11 market events, 41 achievements with cash rewards, daily deals, packs with published odds, and a showcase for the cards you refuse to sell. At level 6 you can hand over the business and open a franchise: you start again with +25% value on every card per star, keeping your album, achievements and showcase.
 
 ![The album, with numbered gaps for missing cards](docs/album.jpg)
 
 ### Time and pause
 
-A day lasts 8 minutes and moves from morning to the small hours, when buyers thin out and scammers don't. Press the clock in the header or the space bar to pause. The game also stops by itself while the tutorial or a section note is open.
+A day lasts 8 minutes and moves from morning to the small hours, when buyers thin out and scammers don't. Each day ends with a summary of sales, profit, best sale and reputation. Press the clock in the header or the space bar to pause: until you resume, nothing can be bought, sold or changed. The game also stops by itself while the tutorial or a section note is open.
 
 ### Saves and language
 
-There are three independent save slots, each with its own business, album and achievements. The one you're playing is saved in your browser every few seconds, and Settings lets you switch, delete or start another. There is also a save code for moving a game to another device, day and night modes, sound, and the language selector. On the first visit the game uses your system language, and falls back to English.
+There are three independent save slots, each with its own business, album and achievements. The one you're playing is saved in your browser every few seconds, and Settings lets you switch, delete or start another. There is also a save code for moving a game to another device, day and night modes, the side the filters sit on, the version history, sound, and the language selector. On the first visit the game uses your system language, and falls back to English.
 
 ## Run it locally
 
@@ -114,6 +117,7 @@ Opening `index.html` directly also works.
 | `js/ui.js` | Screens and input |
 | `js/tutorial.js` | The scripted tutorial and section notes |
 | `js/sprites.js` | Generates the 72 pixel-art creatures in code |
+| `js/changelog.js` | Version history, shown in Settings |
 | `js/i18n.js`, `lang/es.js` | Language detection, number formats and the Spanish translation |
 | `tools/simulate.js` | A bot that plays the game to check pacing, saves and pause |
 | `tests/engine.test.js` | Regression tests for the rules, the economy and old saves |

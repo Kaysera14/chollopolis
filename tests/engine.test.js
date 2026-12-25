@@ -279,7 +279,7 @@ test('every text has a Spanish translation', () => {
   require('../lang/es.js');
   const same = new Set(['meta', 'cosmos', 'DracoCon']),
     missing = [];
-  for (const f of ['data', 'engine', 'ui', 'tutorial'])
+  for (const f of ['data', 'engine', 'changelog', 'ui', 'tutorial'])
     for (const m of fs
       .readFileSync(path.join(__dirname, `../js/${f}.js`), 'utf8')
       .matchAll(/\btr\(\s*(?:[\w.]+ === 1 \? '((?:[^'\\]|\\.)*)' : )?'((?:[^'\\]|\\.)*)'/g))
@@ -288,4 +288,86 @@ test('every text has a Spanish translation', () => {
         if (key && !(key in globalThis.LANG_ES) && !same.has(key)) missing.push(key);
       }
   assert.deepEqual(missing, []);
+});
+
+test('nothing can be done while paused, and everything can afterwards', () => {
+  const S = start(3),
+    before = () => JSON.stringify([S.money, S.items.length, S.listings.length, S.team.length, S.upgrades, S.level]);
+  M.pause(true);
+  const seen = before();
+  A.buy(S.listings[0].id);
+  A.pack(0);
+  A.hire('scout');
+  A.buyUpgrade('filters');
+  A.levelUp();
+  A.rotateNow();
+  assert.equal(before(), seen);
+  M.pause(false);
+  assert.ok(A.hire('scout'));
+});
+
+test('each day ends with a summary that stops time until the next one starts', () => {
+  const S = start(3);
+  A.hire('promoter');
+  M.advance(100);
+  for (let i = 0; i < 5; i++) M.advance(100);
+  assert.equal(S.dayOver, true);
+  assert.equal(S.day, 2);
+  assert.equal(S.report.days, 1);
+  const parts = Object.values(S.report.rep).reduce((a, x) => a + x, 0);
+  near(parts, S.rep, 1e-6, 'reputation adds up');
+  const t = S.time;
+  M.advance(60);
+  assert.equal(S.time, t);
+  const g = JSON.parse(M.save());
+  M.load(g, g.ts);
+  assert.equal(M.S.dayOver, true);
+  assert.equal(M.S.report.days, 1);
+  A.nextDay();
+  M.advance(5);
+  assert.ok(M.S.time > 0);
+});
+
+test('days that pass in the background come in one summary', () => {
+  const S = start(2);
+  M.setBackground(true);
+  for (let i = 0; i < 12; i++) M.advance(110);
+  assert.equal(S.dayOver, false);
+  assert.equal(S.report.days, 2);
+  M.setBackground(false);
+  assert.equal(S.dayOver, true);
+});
+
+test('a strategy locks the rules and gives yours back', () => {
+  const S = start(3);
+  S.rules.max = 55;
+  A.useStrategy('rare');
+  assert.equal(S.rules.minR, 2);
+  A.useStrategy('fast');
+  const g = JSON.parse(M.save());
+  M.load(g, g.ts);
+  assert.equal(M.S.strategy, 'fast');
+  A.useOwnRules();
+  assert.equal(M.S.rules.max, 55);
+  assert.equal(M.S.strategy, '');
+});
+
+test('list everything uses the chosen percentage and only the cards given', () => {
+  const S = start(3);
+  A.pack(0);
+  const ids = M.itemsIn('inv').map(i => i.id),
+    v = M.value(S.items[0]);
+  assert.equal(A.listAll(ids.slice(0, 2), 130), 2);
+  near(S.items[0].price, M.roundPrice(v * 1.3), 0.01, 'price');
+  assert.equal(M.itemsIn('listed').length, 2);
+});
+
+test("Dart's errors can make a bad card beat a normal 10", () => {
+  const S = start(3);
+  S.upgrades.push('dart');
+  A.pack(0);
+  const i = { ...S.items[0], grade: 10, house: 'bolt' },
+    bad = { ...S.items[0], grade: 1, house: 'dart', misprint: 'swap', wrongName: 3 };
+  assert.ok(M.value(bad) > M.value(i));
+  assert.equal(M.value({ ...bad, misprint: undefined }) < M.value(i), true);
 });
