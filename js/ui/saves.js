@@ -490,16 +490,6 @@ const X = {
   claimAll: () => A.claimAllAchievements(),
   buyUpgrade: k => A.buyUpgrade(k),
   level: () => A.levelUp(),
-  franchise: () =>
-    openDialog(
-      `<div class="dl"><h2>${tr('Hand over the business?')}</h2><p>${tr('You get {0} stars. You lose money, upgrades, premises, team and any cards not in the showcase.', M.starsAvailable())}</p><div class="twoCols">${button('close', 0, tr('Not yet'))}${button('franchiseNow', 0, tr('Hand over'), { k: 'gold' })}</div></div>`,
-      420,
-    ),
-  franchiseNow: () => {
-    closeDialog();
-    A.openFranchise();
-    save();
-  },
   copySave: () => copyText(M.save()),
   downloadSave: () => {
     const a = document.createElement('a');
@@ -535,7 +525,7 @@ const X = {
   slot: k => switchSlot(+k),
   deleteSlot: k =>
     openDialog(
-      `<div class="dl"><h2>${tr('Delete game {0}?', k)}</h2><p>${tr("Everything goes: cards, album, achievements and franchises. This can't be undone.")}</p><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('deleteSlotNow', k, tr('Delete everything'), { k: 'danger' })}</div></div>`,
+      `<div class="dl"><h2>${tr('Delete game {0}?', k)}</h2><p>${tr("Everything goes: cards, album and achievements. This can't be undone.")}</p><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('deleteSlotNow', k, tr('Delete everything'), { k: 'danger' })}</div></div>`,
       400,
     ),
   deleteSlotNow: k => {
@@ -550,7 +540,7 @@ const X = {
   },
   eraseSave: () =>
     openDialog(
-      `<div class="dl"><h2>${tr('Start game {0} over?', slot)}</h2><p>${tr("Everything goes: cards, album, achievements and franchises. This can't be undone.")}</p><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('eraseNow', 0, tr('Delete everything'), { k: 'danger' })}</div></div>`,
+      `<div class="dl"><h2>${tr('Start game {0} over?', slot)}</h2><p>${tr("Everything goes: cards, album and achievements. This can't be undone.")}</p><div class="twoCols">${button('close', 0, tr('Cancel'))}${button('eraseNow', 0, tr('Delete everything'), { k: 'danger' })}</div></div>`,
       400,
     ),
   eraseNow: () => {

@@ -57,7 +57,7 @@ V.home = {
       $('pn'),
       n
         ? `<div><h2>${tr('Next stop: {0}', n.n)}</h2><span>${tr('You need {0}, a net worth of {1} and {2} reputation.', E(n.c), E(n.netWorth), M.num(n.r))}</span></div>${button('show', 'upgradeShop', tr('See upgrades'))}`
-        : `<div><h2>${tr("You're the king of cardboard")}</h2><span>${tr("What's left: the album, the rare achievements and a franchise.")}</span></div>${button('show', 'collection', tr('Open the album'))}`,
+        : `<div><h2>${tr("You're the king of cardboard")}</h2><span>${tr("What's left: the whole album and every achievement.")}</span></div>${button('show', 'collection', tr('Open the album'))}`,
     );
     put(
       $('figures'),

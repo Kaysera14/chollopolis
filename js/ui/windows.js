@@ -52,6 +52,8 @@ function playSound(f, type = 'triangle', v = 0.045) {
 }
 function openDialog(h, width = 440, k = '') {
   const d = $('dlg');
+  endPulls();
+  if (k === 'hiding') hiddenPulls = true;
   d.className = k;
   d.style.setProperty('--width', width + 'px');
   d.innerHTML = tidy(h);
@@ -387,7 +389,6 @@ function showGrades(l, cost) {
   const g = l.reduce((a, d) => a + M.afterFee(d.valueThen) - (d.i.paid || 0), -cost),
     best = l.at(-1),
     step = Math.min(220, 4000 / l.length);
-  hiddenPulls = true;
   openDialog(
     `<div class="dl"><div class="row spread"><h2>${tr('{0} grades', l.length)}</h2><b class="afterFlip ${tone(g)}">${tr('Potential balance, after the fee: {0}', sg(g))}</b></div><div class="pulls">${l
       .map(
@@ -403,7 +404,8 @@ function showGrades(l, cost) {
   [...$('dlg').querySelectorAll('.vol')].forEach((b, k) => setTimeout(() => flip(b), 500 + k * step));
 }
 function endPulls() {
-  if (!hiddenPulls) return;
+  // the closing of the listing a lot was bought from can arrive first, and it is not the end of anything
+  if (!$('dlg').classList.contains('hiding')) return;
   hiddenPulls = false;
   $('dlg').classList.remove('hiding');
   albumNews.splice(0).slice(-3).forEach(toast);
@@ -559,11 +561,8 @@ M.listen((t, d) => {
   } else if (t === 'levelUp') {
     playSound([392, 523, 659, 784, 1046]);
     openDialog(
-      `<div class="dl revealView"><span class="badge">${icon('crown')}</span><small>${tr('Business level {0}', S().level)}</small><h1>${d.n.n}</h1><p>${d.n.d}</p><p class="soft">${[, , tr('You unlock the shop, the team, packs and grading.'), tr("You unlock daily deals, the back room and the Magpie's auctions."), tr('More staff, more listings and better cards.'), tr('You can delegate bids and grade at full speed.'), tr("You've made it to the top. Time to plan a franchise.")][S().level]}</p>${button('close', 0, tr('Get to work'), { k: 'primary g' })}</div>`,
+      `<div class="dl revealView"><span class="badge">${icon('crown')}</span><small>${tr('Business level {0}', S().level)}</small><h1>${d.n.n}</h1><p>${d.n.d}</p><p class="soft">${[, , tr('You unlock the shop, the team, packs and grading.'), tr("You unlock daily deals, the back room and the Magpie's auctions."), tr('More staff, more listings and better cards.'), tr('You can delegate bids and grade at full speed.'), tr("You've made it to the top. Now for the whole album and every achievement.")][S().level]}</p>${button('close', 0, tr('Get to work'), { k: 'primary g' })}</div>`,
       420,
     );
-  } else if (t === 'franchiseOpened') {
-    toast(tr('Franchise opened: +{0} stars.', d.k));
-    showView('home');
   }
 });

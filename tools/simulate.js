@@ -48,7 +48,6 @@ M.listen((e, d) => {
   if (e === 'auctionWon') note('auctions', worthOf([d.l.it]), d.p);
   if (e === 'levelUp') di('LEVEL ' + M.S.level + ' ' + d.n.n);
   if (e === 'milestone') di('  ' + d.m);
-  if (e === 'franchiseOpened') di('FRANCHISE +' + d.k);
 });
 while (t < H * 3600) {
   M.advance(1.5);

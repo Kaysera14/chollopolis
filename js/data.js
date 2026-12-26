@@ -903,7 +903,7 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
     L(tr('Complete album'), tr('Own every card in the game.'), 2, 5e6, s => [s.album.length, TOTAL]),
     L(tr('Golden gavel'), tr('Win 50 auctions.'), 2, 40e3, s => [s.stats.auctionsWon, 50]),
     L(tr('Imperial headquarters'), tr('Open the last premises.'), 2, 500e3, s => [s.premises, 4]),
-    L(tr('New franchise'), tr('Hand over the business.'), 2, 1000, s => [s.stars, 1]),
+    L(tr('Fully equipped'), tr('Own every upgrade.'), 2, 100e3, s => [s.upgrades.length, UPGRADES.length]),
     L(tr('Printing error'), tr('Get a capsule that Dart got wrong.'), 1, 750, s => [s.stats.misprints, 1]),
     L(tr('Trained eye'), tr('Spot 10 fakes just by looking.'), 1, 1500, s => [s.stats.fakesSpotted, 10]),
   ];

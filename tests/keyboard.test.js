@@ -61,6 +61,39 @@ describe('keyboard', { concurrency: true, skip }, () => {
     assert.deepEqual(page.errors, []);
   });
 
+  test('a lot bought from its own window shows what it was worth', { timeout: 30000 }, async () => {
+    const page = await B.open();
+    await page.goto();
+    await page.run(ready);
+    const opened = await page.run(() => {
+      const S = Engine.S;
+      Object.assign(S, { money: 1e6, items: [], upgrades: GameData.UPGRADES.map(u => u.id) });
+      let a;
+      for (let k = 0; k < 300 && !a; k++) {
+        a = S.listings.find(x => x.its);
+        if (!a) {
+          S.cooldown = 0;
+          Engine.A.rotateNow();
+        }
+      }
+      if (!a) return false;
+      showListing(a.id);
+      document.querySelector('#dlg [data-action=buyFromDialog]').click();
+      return true;
+    });
+    assert.ok(opened, 'there is a lot on sale');
+    const hidden = () =>
+      page.run(`(() => {
+        const l = [...document.querySelectorAll('#dlg .afterFlip')];
+        return l.length ? l.filter(e => getComputedStyle(e).visibility === 'hidden').length : -1;
+      })()`);
+    await wait(150);
+    assert.ok((await hidden()) > 0, 'the result waits for the cards');
+    for (let k = 0; k < 60 && (await hidden()); k++) await wait(100);
+    assert.equal(await hidden(), 0, 'and then shows, with its buttons');
+    assert.deepEqual(page.errors, []);
+  });
+
   test('every control has a name, in every section', { timeout: 30000 }, async () => {
     const page = await B.open();
     await page.goto();

@@ -90,7 +90,7 @@ Scouts buy, sellers move the stock, promoters bring visitors, appraisers handle 
 | 5 | Regional distributor | €160,000 | €350,000 | 900 | 7 |
 | 6 | Cardboard empire | €900,000 | €1,800,000 | 2,800 | 10 |
 
-Along the way there are 34 upgrades, 11 market events, 42 achievements with cash rewards, daily deals, packs with published odds, and a showcase for the cards you refuse to sell. At level 6 you can hand over the business and open a franchise: you start again with +25% value on every card per star, keeping your album, achievements and showcase.
+Along the way there are 34 upgrades, 11 market events, 42 achievements with cash rewards, daily deals, packs with published odds, and a showcase for the cards you refuse to sell.
 
 ![The album, with numbered gaps for missing cards](docs/album.jpg)
 

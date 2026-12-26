@@ -14,7 +14,7 @@ V.collection = {
     const cs = vi.map(i => zoomable(i)).join('') + freeSlot.repeat(Math.max(1, 5 - vi.length));
     put(
       $('k2'),
-      `<div class="row spread"><div><h2>${tr('Showcase')}</h2><small>${tr("Your gems. They aren't sold, take no slots, and come with you if you open a franchise.")}</small></div>${vi.length ? `<b class="good">${E(vi.reduce((a, i) => a + M.value(i), 0))}</b></div><div class="strip">${cs}</div>` : `</div><p class="soft gap">${tr('Press the crown on a card in your inventory to show it off here')}</p>`}`,
+      `<div class="row spread"><div><h2>${tr('Showcase')}</h2><small>${tr("Your gems. They aren't sold and they take no slots.")}</small></div>${vi.length ? `<b class="good">${E(vi.reduce((a, i) => a + M.value(i), 0))}</b></div><div class="strip">${cs}</div>` : `</div><p class="soft gap">${tr('Press the crown on a card in your inventory to show it off here')}</p>`}`,
     );
     const C = D.ALBUM_SETS,
       t = k => C[k].k.filter(x => s.album.includes(x)).length;
@@ -167,11 +167,10 @@ V.upgradeShop = {
       N = M.level(),
       n = D.LEVELS[s.level],
       nn = M.netWorth(),
-      need = (t, a, b, f) => dd(t, tr('{0} of {1}', f(a), f(b)), a >= b ? 'good' : ''),
-      stars = M.starsAvailable();
+      need = (t, a, b, f) => dd(t, tr('{0} of {1}', f(a), f(b)), a >= b ? 'good' : '');
     put(
       $('m1'),
-      `<div class="panel highlight"><div class="split"><div class="row"><span class="badge">${icon('crown')}</span><div><small>${tr('Business level {0}', s.level)}</small><h1>${N.n}</h1><p class="soft">${N.d}</p></div></div></div><div class="g4 gap dataGrid">${dd(tr('Extra listings'), '+' + N.feed)}${dd(tr('Inventory'), tr('{0} slots', M.capacity()))}${dd(tr('Daily reputation'), '+' + N.rep)}${dd(tr('Team positions'), N.team)}</div>${n ? `<div class="nextLevel"><div class="split"><h2>${tr('Next level: {0}', n.n)}</h2>${button('level', 0, tr('Level up'), { k: 'brand', no: s.rep < n.r || nn < n.netWorth || s.money < n.c })}</div><div class="g3 dataGrid needs">${need(tr('Cash'), s.money, n.c, E)}${need(tr('Net worth'), nn, n.netWorth, E)}${need(tr('Reputation'), s.rep, n.r, repText)}</div>${nn < n.netWorth ? `<p class="soft">${tr('Net worth is your cash plus your cards. Upgrades, staff and premises use up cash, so they bring it down.')}</p>` : ''}</div>` : ''}</div>${s.level === 6 ? `<div class="panel goalBox gap split"><div><h2>${tr('Open a franchise')}</h2><p class="soft">${tr('Sell the business and start another with +25% value on every card per star. You keep your album, achievements, showcase and hall of fame.')}</p><small>${tr('First star at a net worth of €5M, then €20M, €45M…')}</small></div>${button('franchise', 0, stars ? tr(stars === 1 ? 'Hand over for {0} star' : 'Hand over for {0} stars', stars) : tr('You need €5M'), { k: 'gold', no: !stars })}</div>` : ''}`,
+      `<div class="panel highlight"><div class="split"><div class="row"><span class="badge">${icon('crown')}</span><div><small>${tr('Business level {0}', s.level)}</small><h1>${N.n}</h1><p class="soft">${N.d}</p></div></div></div><div class="g4 gap dataGrid">${dd(tr('Extra listings'), '+' + N.feed)}${dd(tr('Inventory'), tr('{0} slots', M.capacity()))}${dd(tr('Daily reputation'), '+' + N.rep)}${dd(tr('Team positions'), N.team)}</div>${n ? `<div class="nextLevel"><div class="split"><h2>${tr('Next level: {0}', n.n)}</h2>${button('level', 0, tr('Level up'), { k: 'brand', no: s.rep < n.r || nn < n.netWorth || s.money < n.c })}</div><div class="g3 dataGrid needs">${need(tr('Cash'), s.money, n.c, E)}${need(tr('Net worth'), nn, n.netWorth, E)}${need(tr('Reputation'), s.rep, n.r, repText)}</div>${nn < n.netWorth ? `<p class="soft">${tr('Net worth is your cash plus your cards. Upgrades, staff and premises use up cash, so they bring it down.')}</p>` : ''}</div>` : ''}</div>`,
     );
     put(
       $('m2'),

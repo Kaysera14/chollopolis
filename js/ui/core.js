@@ -122,7 +122,7 @@ const goneHtml = (x, t) => `<div class="goneCard" style="min-height:${x.height}p
 
 // Actions that change the game. The pause blocks all of them.
 const BLOCKED = new Set(
-  'buy buyFromDialog deal makeOffer viewListing sell price postListing listSelection gradeSelection selectAll scrap scrapAll scrapAllNow repriceAll repriceNow all listAllNow unlist withdraw bundleMode sel selectBulk sellSelection sellBulk showcase putOnDisplay displayBest takeOffDisplay premises sendToGrade sendToGradeNow cancelGrading accuse reveal revealAll crack restoreCard restoreAuto stopNeedle bidOn buyOut jump ceiling hire trainNow rescue dismiss dismissNow pack claim claimAll buyUpgrade level franchise franchiseNow rotateNow'.split(
+  'buy buyFromDialog deal makeOffer viewListing sell price postListing listSelection gradeSelection selectAll scrap scrapAll scrapAllNow repriceAll repriceNow all listAllNow unlist withdraw bundleMode sel selectBulk sellSelection sellBulk showcase putOnDisplay displayBest takeOffDisplay premises sendToGrade sendToGradeNow cancelGrading accuse reveal revealAll crack restoreCard restoreAuto stopNeedle bidOn buyOut jump ceiling hire trainNow rescue dismiss dismissNow pack claim claimAll buyUpgrade level rotateNow'.split(
     ' ',
   ),
 );

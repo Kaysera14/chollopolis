@@ -515,8 +515,8 @@
     if (b.dataset.tour === 'next') next();
     else finish(false);
   });
-  addEventListener('scroll', () => isActive() && layer?.isConnected && placeCard(), { passive: true });
-  addEventListener('resize', () => isActive() && layer?.isConnected && placeCard());
+  addEventListener('scroll', () => layer?.isConnected && isActive() && placeCard(), { passive: true });
+  addEventListener('resize', () => layer?.isConnected && isActive() && placeCard());
 
   window.Tutorial = {
     init(u) {

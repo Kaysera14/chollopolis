@@ -199,6 +199,7 @@
   };
   const market = i =>
     S.prices[i.c] * eventFactor(i.c) * (S.event && EVENTS[S.event.k].ed && i.ed ? EVENTS[S.event.k].m : 1);
+  // Stars come from the franchises of versions up to 1.4. Whoever earned them keeps the bonus.
   const starFactor = () => 1 + 0.25 * S.stars;
   const base = i =>
     CR[i.c].base *
@@ -1273,54 +1274,6 @@
           tr(n === 1 ? 'You collect {0} from {1} achievement.' : 'You collect {0} from {1} achievements.', eur(t), n),
         );
     },
-    openFranchise() {
-      const k = starsAvailable();
-      if (!k) return false;
-      const v = S,
-        n = newState();
-      for (const c of [
-        'album',
-        'bestGrade',
-        'timesOwned',
-        'hallOfFame',
-        'achievements',
-        'claimed',
-        'stats',
-        'nextId',
-        'muted',
-        'volume',
-        'textSize',
-        'contrast',
-        'mode',
-        'goal',
-        'rules',
-        'strategy',
-        'ownRules',
-        'listing',
-        'keep',
-        'auto',
-        'warnGradingCost',
-        'filterSide',
-        'onlyFree',
-        'notices',
-        'inventoryShow',
-        'inventorySort',
-        'tutorialStep',
-        'tutorialDone',
-        'lessons',
-        'language',
-      ])
-        n[c] = v[c];
-      n.items = v.items.filter(i => i.st === 'showcase');
-      n.stars = v.stars + k;
-      n.money = 500 * (1 + n.stars);
-      n.stats.peakNetWorth = v.stats.peakNetWorth;
-      S = n;
-      restock(feedCapacity());
-      S.today = newDay();
-      emit('franchiseOpened', { k });
-      return true;
-    },
   };
   // While paused nothing can be bought, sold or started. Planning how the team works is fine.
   const ALWAYS = [
@@ -1342,7 +1295,6 @@
         emit('blocked');
         return false;
       };
-  const starsAvailable = () => (S.level < 6 ? 0 : Math.floor(Math.sqrt(netWorth() / 5e6)));
   const restoreCost = (i, m) => roundPrice(Math.max(2, marketValue(i) * { clean: 0.03, press: 0.06, polish: 0.05 }[m]));
   // Opening capsules one by one is free. All at once costs money until the upgrades bring it down to nothing.
   const revealPrice = () => (has('bulkReveal') ? 0 : has('openingTable') ? 2 : has('letterOpener') ? 4 : 6);
@@ -2229,7 +2181,6 @@
     assistantReason,
     assistantRuleReason,
     promo,
-    starsAvailable,
     fits,
     setComplete,
     base,
