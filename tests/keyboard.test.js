@@ -124,12 +124,39 @@ describe('keyboard', { concurrency: true, skip }, () => {
     assert.deepEqual(page.errors, []);
   });
 
+  test('a gap in the album goes on the wish list and comes off it', { timeout: 30000 }, async () => {
+    const page = await B.open();
+    await page.goto();
+    await page.run(ready);
+    const r = await page.run(() => {
+      const S = Engine.S,
+        press = s => document.querySelector(s).click(),
+        seen = [];
+      S.upgrades.push('errands');
+      S.stats.sales = 3;
+      showView('collection');
+      render();
+      press('.albumSet .missing');
+      seen.push(S.wishes.length, document.querySelectorAll('.wishes > div').length);
+      press('.wishes [data-action=wish]');
+      seen.push(S.wishes.length);
+      showView('orders');
+      render();
+      press('[data-action=errandMax][data-id="120"]');
+      press('#errand-on');
+      seen.push(S.errands.max, S.errands.on);
+      return seen;
+    });
+    assert.deepEqual(r, [1, 1, 0, 120, false]);
+    assert.deepEqual(page.errors, []);
+  });
+
   test('every control has a name, in every section', { timeout: 30000 }, async () => {
     const page = await B.open();
     await page.goto();
     await page.run(
       ready +
-        `; Engine.A.pack(0); Engine.A.hire('scout'); Engine.A.hire('manager'); Engine.S.stats.sales = 3; Engine.S.orderTimer = 0; Engine.step(0.1); 0`,
+        `; Engine.A.pack(0); Engine.A.hire('scout'); Engine.A.hire('manager'); Engine.S.stats.sales = 3; Engine.S.upgrades.push('errands'); Engine.A.toggleWish(GameData.ALBUM_SETS[11].k.at(-1)); Engine.S.orderTimer = 0; Engine.step(0.1); 0`,
     );
     await wait(200);
     const bad = await page.run(async () => {

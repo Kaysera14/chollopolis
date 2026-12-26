@@ -1147,7 +1147,7 @@ h2 + div > .li:first-child {
   gap: 20px 8px;
   margin-top: 16px;
 }
-.albumSet div {
+.albumSet > * {
   font-size: 12px;
   text-align: center;
   line-height: 16px;
@@ -4152,4 +4152,56 @@ kbd {
 }
 .unmet b {
   color: var(--soft);
+}
+
+/* Wish list: any gap in the album can be asked for */
+.albumSet > button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.albumSet > button:hover .card,
+.albumSet > button[aria-pressed='true'] .card {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.albumSet small.mark {
+  color: var(--accentText);
+}
+.wishes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 16px 12px;
+  margin-top: 16px;
+}
+.wishes > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.wishes small {
+  font-size: 12px;
+  line-height: 16px;
+}
+.wishes .card {
+  --w: 64px;
+}
+.wishes .b {
+  margin-top: auto;
+}
+.errands {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.errandMax {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 14px;
 }

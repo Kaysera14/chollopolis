@@ -112,6 +112,11 @@ while (t < H * 3600) {
       r = A.reveal(l.id);
     note('grading, ' + j.n, r.valueThen - r.before, j.fee + j.shipping);
   }
+  // half way through the album it starts asking for what is missing
+  if (t % 60 === 0 && S.album.length > D.TOTAL / 2 && S.wishes.length < M.MAX_WISHES) {
+    const missing = D.ALBUM_SETS.flatMap(x => x.k).filter(k => !S.album.includes(k) && !S.wishes.includes(k));
+    if (missing.length) A.toggleWish(missing[(t / 60) % missing.length]);
+  }
   // orders: deliver what fits, unless the card is worth more than what they pay
   for (const o of S.orders.slice()) {
     const i = M.orderCards(o)[0];

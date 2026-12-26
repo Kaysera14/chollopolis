@@ -499,6 +499,8 @@ const NOTICE_OF = {
   achievementEarned: 'achievements',
   orderPlaced: 'orders',
   orderExpired: 'orders',
+  wishFound: 'wishes',
+  errandBought: 'errands',
 };
 const wanted = k => S().notices[k];
 M.listen((t, d) => {
@@ -582,7 +584,11 @@ M.listen((t, d) => {
   else if (t === 'orderDelivered') {
     toast(tr('{0} pays you {1} for {2}.', D.COLLECTORS[d.o.who].n, E(d.o.pay), n));
     playSound([523, 659, 880]);
-  } else if (t === 'eventStarted') {
+  } else if (t === 'wishFound') {
+    toast(tr('From your wish list: {0}, in {1}.', n, d.place));
+    playSound([587, 740]);
+  } else if (t === 'errandBought') toast(tr('Your errand runner buys {0} for {1}.', n, E(d.p)));
+  else if (t === 'eventStarted') {
     toast(d.t);
     playSound([392, 494, 587]);
   } else if (t === 'achievementEarned') {

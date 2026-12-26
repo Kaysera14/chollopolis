@@ -189,7 +189,7 @@ const isOrdered = i => !!i && S().orders.some(o => M.orderFits(i.grade == null ?
 const listingHtml = a => {
   const m = D.MARKETS[a.k],
     i = a.it;
-  return `<div class="tray" style="--c:${m.col}">${a.reserved ? `<span class="flag">${tr('Kept for you')}</span>` : isOrdered(i) ? `<span class="flag">${tr('Ordered##card')}</span>` : a.bargain ? `<span class="flag">${tr('Bargain')}</span>` : ''}<button class="zoomable" data-live data-action="viewListing" data-id="${a.id}" aria-label="${tr('View {0}', esc(a.title))}">${i ? card(i) : lotCard(a)}</button></div><div class="listingBody"><small class="origin"><i style="background:${m.col}"></i>${m.n}, @${a.sellerName}</small><h3>${a.title}</h3><small>${i ? `<b>${rarity(i)}</b>, ${i.grade == null ? conditionOf(i).toLowerCase() : tr('graded')}` : D.LOT_TYPES[a.type].n}${missingFromAlbum(a) ? `, <b class="good">${tr('missing')}</b>` : ''}</small>${moodMark(M.relation(a))}<div class="priceLine"><span class="price">${E(a.ask)}</span>${a.before ? `<s>${E(a.before)}</s>` : ''}</div><small>${tr('Estimate')} <b>${rangeText(a)}</b><br>${risk(a)}</small><div class="acc">${button('viewListing', a.id, tr('Look'), { k: 'quiet ch' })}${button('buy', a.id, tr('Buy'), { k: 'ch', c: a.ask })}</div></div>`;
+  return `<div class="tray" style="--c:${m.col}">${a.reserved ? `<span class="flag">${tr('Kept for you')}</span>` : isOrdered(i) ? `<span class="flag">${tr('Ordered##card')}</span>` : i && M.isWished(i) ? `<span class="flag">${tr('Wished##card')}</span>` : a.bargain ? `<span class="flag">${tr('Bargain')}</span>` : ''}<button class="zoomable" data-live data-action="viewListing" data-id="${a.id}" aria-label="${tr('View {0}', esc(a.title))}">${i ? card(i) : lotCard(a)}</button></div><div class="listingBody"><small class="origin"><i style="background:${m.col}"></i>${m.n}, @${a.sellerName}</small><h3>${a.title}</h3><small>${i ? `<b>${rarity(i)}</b>, ${i.grade == null ? conditionOf(i).toLowerCase() : tr('graded')}` : D.LOT_TYPES[a.type].n}${missingFromAlbum(a) ? `, <b class="good">${tr('missing')}</b>` : ''}</small>${moodMark(M.relation(a))}<div class="priceLine"><span class="price">${E(a.ask)}</span>${a.before ? `<s>${E(a.before)}</s>` : ''}</div><small>${tr('Estimate')} <b>${rangeText(a)}</b><br>${risk(a)}</small><div class="acc">${button('viewListing', a.id, tr('Look'), { k: 'quiet ch' })}${button('buy', a.id, tr('Buy'), { k: 'ch', c: a.ask })}</div></div>`;
 };
 const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const searchBox = label =>
@@ -339,12 +339,31 @@ function orderHtml(o) {
   }</p><div class="orderTime"><i class="bar"><b style="width:${Math.round((o.t / o.t0) * 100)}%"></b></i><small>${tr('{0} left', clock(o.t))}</small></div><div class="acc">${l.length ? button('deliver', o.id, l.length > 1 ? tr('Choose which') : tr('Deliver'), { k: 'ch primary' }) : button(toGrade ? 'show' : 'findOrder', toGrade ? 'grading' : o.id, toGrade ? tr('Go to grading') : tr('Look in the market'), { k: 'ch' })}${button('declineOrder', o.id, tr('Turn down'), { k: 'ch' })}</div>`;
 }
 const isSameCard = (o, i) => i.c === o.c && (!o.v || i.v === o.v) && !(i.fake && i.known);
+// The errand runner's switches, or how to get one
+function errandsHtml() {
+  const R = S().errands,
+    m = D.UPGRADES.find(x => x.id === 'errands');
+  if (!M.has('errands'))
+    return `<div class="split"><div><h2>${m.n}</h2><p class="soft">${m.d}</p></div>${button('show', 'upgradeShop', tr('Level {0} upgrade, {1}', m.lv, E(m.c)))}</div>`;
+  const box = (k, t) =>
+    `<label class="check"><input type="checkbox" id="errand-${k}" ${R[k] ? 'checked' : ''} ${R.on ? '' : 'disabled'}>${t}</label>`;
+  return `<div class="row spread"><div><h2>${m.n}</h2><p class="soft">${tr('Never spends more than a quarter of your cash on one card, and avoids listings that look risky.')}</p></div><input type="checkbox" class="switch" id="errand-on" aria-label="${m.n}" ${R.on ? 'checked' : ''}></div><div class="errands">${box('deliver', tr('Deliver orders, unless the card is worth more than they pay'))}${box('grade', tr('Get cards graded when an order asks for a grade'))}${box('buyOrders', tr('Buy what an order asks for, if it leaves a profit'))}${box('buyWishes', tr('Buy what is on your wish list'))}${
+    R.on && R.buyWishes
+      ? `<div class="errandMax" role="group" aria-label="${tr('For a wish, pay up to this much of its value')}"><span>${tr('For a wish, pay up to this much of its value')}</span><div class="segmented">${segmented(
+          'errandMax',
+          [80, 100, 120, 150].map(x => [x, pct(x / 100)]),
+          R.max,
+        )}</div></div>`
+      : ''
+  }</div>`;
+}
 V.orders = {
-  t: `<div class="title"><div><h1>${tr('Orders')}</h1><p>${tr('Collectors who want one card and pay more for it, with no fee. If you do not make it in time, nothing happens.')}</p></div></div><div class="orderGrid" id="or"></div><div class="empty panel" id="on" hidden>${tr('Nobody is asking for anything right now. Someone will call soon.')}</div><div class="panel gap" id="ob"></div>`,
+  t: `<div class="title"><div><h1>${tr('Orders')}</h1><p>${tr('Collectors who want one card and pay more for it, with no fee. If you do not make it in time, nothing happens.')}</p></div></div><div class="orderGrid" id="or"></div><div class="empty panel" id="on" hidden>${tr('Nobody is asking for anything right now. Someone will call soon.')}</div><div class="panel gap" id="oe2"></div><div class="panel gap" id="ob"></div>`,
   p() {
     const s = S();
     syncList($('or'), s.orders, o => o.id, orderHtml, 'panel order');
     $('on').hidden = !!s.orders.length;
+    put($('oe2'), errandsHtml());
     put(
       $('ob'),
       `<div class="row spread"><h2>${tr('Your collectors')}</h2><small>${tr('{0} of {1} served', s.served.length, D.COLLECTORS.length)}</small></div><div class="collectors">${D.COLLECTORS.map((w, k) => `<div class="${s.served.includes(k) ? '' : 'unmet'}"><b>${w.n}</b><small>${w.d}. ${tr('Collects: {0}', D.TAG_NAMES[w.tag])}</small><small class="${s.served.includes(k) ? 'good' : ''}">${s.served.includes(k) ? tr('Served') : tr('Not served yet')}</small></div>`).join('')}</div>`,

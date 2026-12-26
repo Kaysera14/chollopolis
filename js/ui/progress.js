@@ -1,8 +1,10 @@
 /* Album, statistics, achievements, upgrades and settings.
    The files in js/ui/ share their top-level names and load in the order index.html gives. */
 'use strict';
+// The card an album key stands for
+const cardOfKey = k => ({ ed: k >= 5000 ? 1 : 0, c: Math.floor((k % 5000) / 10), v: k % 10 });
 V.collection = {
-  t: `<div class="title"><div><h1>${tr('Collection')}</h1><p>${tr('Every card that has passed through your hands. A complete set is worth 10% more.')}</p></div></div><div class="panel" id="k1"></div><div class="panel showcase gap" id="k2"></div><div class="tabs gap" id="k3"></div><div class="panel gap" id="k4"></div>`,
+  t: `<div class="title"><div><h1>${tr('Collection')}</h1><p>${tr('Every card that has passed through your hands. A complete set is worth 10% more.')}</p></div></div><div class="panel" id="k1"></div><div class="panel showcase gap" id="k2"></div><div class="panel gap" id="k5"></div><div class="tabs gap" id="k3"></div><div class="panel gap" id="k4"></div>`,
   p() {
     const s = S(),
       n = s.album.length,
@@ -15,6 +17,19 @@ V.collection = {
     put(
       $('k2'),
       `<div class="row spread"><div><h2>${tr('Showcase')}</h2><small>${tr("Your gems. They aren't sold and they take no slots.")}</small></div>${vi.length ? `<b class="good">${E(vi.reduce((a, i) => a + M.value(i), 0))}</b></div><div class="strip">${cs}</div>` : `</div><p class="soft gap">${tr('Press the crown on a card in your inventory to show it off here')}</p>`}`,
+    );
+    put(
+      $('k5'),
+      `<div class="row spread"><h2>${tr('Wish list')}</h2><small>${tr('{0} of {1}', s.wishes.length, M.MAX_WISHES)}</small></div><p class="soft">${tr('They turn up a bit more often, and you are told when one is on sale. To add one, press it in the album below.')}</p>${
+        s.wishes.length
+          ? `<div class="wishes">${s.wishes
+              .map(k => {
+                const x = cardOfKey(k);
+                return `<div>${emptySlot(x.c)}<span>${M.name(x)}</span><small>${tr('About {0}', E(M.marketValue({ ...x, condition: 70, centring: 85 })))}</small>${button('wish', k, tr('Take off'), { k: 'ch' })}</div>`;
+              })
+              .join('')}</div>`
+          : ''
+      }`,
     );
     const C = D.ALBUM_SETS,
       t = k => C[k].k.filter(x => s.album.includes(x)).length;
@@ -32,9 +47,12 @@ V.collection = {
       $('k4'),
       `<div class="row spread"><h2>${c.n}${c.ed ? tr(', first edition') : ''}</h2><b class="${h === c.k.length ? 'good' : 'soft'}">${h === c.k.length ? tr('Complete: +10% value') : tr('{0} of {1}, {2}', h, c.k.length, pct(h / c.k.length))}</b></div><div class="albumSet">${c.k
         .map(k => {
-          const x = { ed: k >= 5000 ? 1 : 0, c: Math.floor((k % 5000) / 10), v: k % 10 },
-            yes = s.album.includes(k);
-          return `<div class="${yes ? '' : 'missing'}">${yes ? rawCard(x) : emptySlot(x.c)}<span>${M.name({ ...x, ed: 0 })}</span><small>${yes ? `×${s.timesOwned[k] || 1}${s.bestGrade[k] ? tr(', grade {0}', gradeShort(s.bestGrade[k])) : ''}` : tr('Missing')}</small></div>`;
+          const x = cardOfKey(k),
+            yes = s.album.includes(k),
+            wished = s.wishes.includes(k);
+          if (!yes)
+            return `<button class="missing" data-action="wish" data-id="${k}" aria-pressed="${wished}" title="${wished ? tr('Take off the wish list') : tr('Add to the wish list')}">${emptySlot(x.c)}<span>${M.name({ ...x, ed: 0 })}</span><small class="${wished ? 'mark' : ''}">${wished ? tr('Wished##card') : tr('Missing')}</small></button>`;
+          return `<div>${rawCard(x)}<span>${M.name({ ...x, ed: 0 })}</span><small>×${s.timesOwned[k] || 1}${s.bestGrade[k] ? tr(', grade {0}', gradeShort(s.bestGrade[k])) : ''}</small></div>`;
         })
         .join('')}</div>`,
     );
@@ -369,6 +387,8 @@ const NOTICE_GROUPS = [
     [
       ['events', tr('Market events')],
       ['orders', tr('Collector orders')],
+      ['wishes', tr('Wishes on sale')],
+      ['errands', tr('What the errand runner buys')],
       ['prices', tr('Price alerts')],
       ['album', tr('New cards in the album')],
       ['achievements', tr('Achievements earned')],

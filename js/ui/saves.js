@@ -305,6 +305,8 @@ const X = {
     closeDialog();
     deliverCard(+k, +b.dataset.extra);
   },
+  wish: k => A.toggleWish(+k),
+  errandMax: k => (S().errands.max = +k),
   declineOrder: k => A.declineOrder(+k),
   findOrder: k => {
     const o = S().orders.find(x => x.id === +k);

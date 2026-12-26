@@ -72,6 +72,8 @@
       orders: [], // what collectors are asking for
       orderTimer: 45,
       served: [], // collectors who have had something from you
+      wishes: [], // cards missing from the album that the player is after
+      errands: { on: true, deliver: true, grade: true, buyOrders: true, buyWishes: true, max: 100 },
       auctionTimer: 0,
       team: [],
       rules: { max: 80, minR: 0, minV: 3, ceiling: 25, keepNew: false, gradingMin: 40, house: 'bolt' },
@@ -147,6 +149,8 @@
         achievements: true,
         prices: true,
         orders: true,
+        wishes: true,
+        errands: true,
       },
       inventoryShow: 'all',
       inventorySort: 'recent',
@@ -451,6 +455,14 @@
 
   // ───────── Collector orders ─────────
   const ORDER_HELP = 0.06; // how often a card on sale is one that somebody has asked you for
+  const WISH_HELP = 0.007, // the same for the wish list, so the last cards do not depend on luck alone
+    MAX_WISHES = 10;
+  function wishedFor(i) {
+    const k = pick(S.wishes);
+    Object.assign(i, { c: Math.floor((k % 5000) / 10), v: k % 10, ed: k >= 5000 ? 1 : 0 });
+  }
+  const isWished = i => S.wishes.includes(cardKey(i));
+  const noticeWish = (i, place) => isWished(i) && !inTutorial() && emit('wishFound', { i, place });
   const maxOrders = () => 1 + Math.ceil(S.level / 2);
   function askedFor(i) {
     const o = pick(S.orders);
@@ -554,6 +566,7 @@
     if (type === 'raw' || type === 'slab') {
       const i = card(M.tilt, k === 6 ? 2 : 0);
       if (S.orders.length && rnd() < ORDER_HELP) askedFor(i);
+      else if (S.wishes.length && rnd() < WISH_HELP) wishedFor(i);
       if (type === 'slab') encapsulate(i);
       const p = V.f * (M.fakeFactor ?? 1) * (type === 'slab' ? 0.35 : 1);
       if (rnd() < p) makeFake(i);
@@ -561,6 +574,7 @@
       i.origin = k;
       a.it = i;
       a.ask = Math.max(1, roundPrice((marketValue(i) / Math.sqrt(market(i))) * f));
+      noticeWish(i, M.n);
     } else {
       const Lt = D.LOT_TYPES[type],
         n =
@@ -678,6 +692,7 @@
       i.fake = 0;
       i.origin = -1;
       const v = marketValue(i);
+      noticeWish(i, tr('Daily deals'));
       return { id: S.nextId++, it: i, before: roundPrice(v * 1.15), ask: roundPrice(v * between(0.58, 0.8)) };
     });
   }
@@ -723,6 +738,7 @@
     const k = cardKey(i);
     if (!i.fake && !S.album.includes(k)) {
       S.album.push(k);
+      if (S.wishes.includes(k)) S.wishes = S.wishes.filter(x => x !== k);
       emit('newInAlbum', { i });
     }
     if (!i.fake) {
@@ -1105,6 +1121,15 @@
       emit('orderDelivered', { o, i });
       return 'done';
     },
+    toggleWish(k) {
+      if (S.wishes.includes(k)) S.wishes = S.wishes.filter(x => x !== k);
+      else if (S.album.includes(k) || !D.ALBUM_SETS.some(x => x.k.includes(k))) return false;
+      else if (S.wishes.length >= MAX_WISHES) {
+        notice(tr('Your wish list is full: {0} cards at most.', MAX_WISHES));
+        return false;
+      } else S.wishes.push(k);
+      return true;
+    },
     declineOrder: id => !!removeById(S.orders, id),
     submitForGrading(id, house) {
       const i = S.items.find(x => x.id === id && (x.st === 'inv' || x.st === 'team')),
@@ -1402,6 +1427,7 @@
     'useStrategy',
     'useOwnRules',
     'toggleAlert',
+    'toggleWish',
   ];
   for (const [k, f] of Object.entries(A))
     if (!ALWAYS.includes(k))
@@ -1464,6 +1490,7 @@
     if (rnd() < 0.35) encapsulate(i);
     if (rnd() < (i.grade ? 0.01 : 0.05)) makeFake(i);
     i.origin = -3;
+    noticeWish(i, tr('The Magpie'));
     const v = marketValue(i),
       bazaar = S.event && EVENTS[S.event.k].magpie,
       n = Math.round(between(2, bazaar ? 3 : 5.4));
@@ -1628,6 +1655,68 @@
         .slice(0, Math.max(0, PREMISES[S.premises].h - itemsIn('shop').length))
         .forEach(i => A.putOnDisplay(i.id));
     for (const i of loose) if (i.st === 'inv' && toList(i) && A.listForSale(i.id)) i.byAssistant = 1;
+  }
+  // The errand runner: delivers orders, gets cards graded for them and buys what is wanted.
+  // It never spends more than a quarter of the cash at once, nor touches a listing that looks risky.
+  const MAX_RISK = 15;
+  const wantsCard = (o, i) => i.c === o.c && (!o.v || i.v === o.v) && !(i.fake && i.known);
+  const errandHouse = () =>
+    [S.auto.house, 'noble', 'bolt', 'dart'].map(id => HOUSES.find(h => h.id === id)).find(h => h && has(h.membership));
+  function runErrands() {
+    const R = S.errands;
+    if (!has('errands') || !R.on) return;
+    const house = errandHouse(),
+      fee = house ? house.fee + house.shipping : 0;
+    for (const j of submissions().filter(x => x.t >= x.t0)) {
+      const i = S.items.find(x => x.id === j.id);
+      if (!i?.errand) continue;
+      delete i.errand;
+      A.reveal(j.id, true);
+    }
+    for (const o of S.orders.slice()) {
+      // in the shop or listed it is already busy, and worth more than they pay it is a bad deal
+      const ready = orderCards(o).find(i => i.st === 'inv');
+      if (ready) {
+        if (R.deliver && value(ready) <= o.pay) A.deliverOrder(o.id, ready.id);
+        continue;
+      }
+      if (S.items.some(i => i.st === 'grading' && !i.team && wantsCard(o, i))) continue;
+      if (o.grade && R.grade && house && fee <= S.money / 4 && o.t > house.t + 10) {
+        const raw = itemsIn('inv')
+          .filter(i => wantsCard(o, i) && i.grade == null && !i.byHand && i.condition >= 70 && i.centring >= 60)
+          .sort((a, b) => b.condition - a.condition)[0];
+        if (raw && value(raw) + fee <= o.pay && A.submitForGrading(raw.id, house.id)) {
+          raw.errand = 1;
+          continue;
+        }
+      }
+      if (!R.buyOrders || !fits()) continue;
+      const found = S.listings
+        .filter(
+          a =>
+            a.it &&
+            a.risk <= MAX_RISK &&
+            a.ask <= S.money / 4 &&
+            (orderFits(o, a.it)
+              ? a.ask <= o.pay * 0.95
+              : o.grade &&
+                R.grade &&
+                house &&
+                wantsCard(o, a.it) &&
+                a.it.grade == null &&
+                a.it.condition >= 80 &&
+                a.it.centring >= 70 &&
+                a.ask + fee <= o.pay * 0.7),
+        )
+        .sort((a, b) => a.ask - b.ask)[0];
+      if (found && A.buy(found.id)) emit('errandBought', { i: found.it, p: found.ask });
+    }
+    if (!R.buyWishes) return;
+    const good = (i, ask) => isWished(i) && ask <= (marketValue(i) * R.max) / 100 && ask <= S.money / 4 && fits();
+    for (const a of S.listings.slice())
+      if (a.it && a.risk <= MAX_RISK && good(a.it, a.ask) && A.buy(a.id)) emit('errandBought', { i: a.it, p: a.ask });
+    for (const d of S.dailyDeals.slice())
+      if (good(d.it, d.ask) && A.deal(d.id)) emit('errandBought', { i: d.it, p: d.ask });
   }
   // Why the assistant leaves a free card alone, in words. Nothing while it is off or about to act.
   function assistantReason(i, isKept = keptIds().has(i.id)) {
@@ -1921,6 +2010,7 @@
     if (S.rotation <= 0 && (!viewing || !S.listings.length)) rotate();
     if ((S.autoTimer -= dt) <= 0) {
       S.autoTimer = 3;
+      runErrands(); // first, so what is ordered goes before the assistant looks at it
       runAssistant();
     }
     moveTrends(dt);
@@ -2148,6 +2238,8 @@
           o.t0 > 0,
       )
       .slice(0, 6);
+    n.wishes = [...new Set(n.wishes)].filter(k => allKeys.has(k) && !n.album.includes(k)).slice(0, MAX_WISHES);
+    n.errands.max = clamp(n.errands.max, 50, 200);
     n.served = [...new Set(n.served)].filter(k => isInt(k, 0, D.COLLECTORS.length - 1));
     n.hallOfFame = n.hallOfFame.filter(
       f =>
@@ -2317,6 +2409,8 @@
     orderFits,
     orderCards,
     orderedCards,
+    isWished,
+    MAX_WISHES,
     assistantReason,
     assistantRuleReason,
     promo,

@@ -986,6 +986,137 @@ test('orders run out, never pile up, stay within reach of the level and survive 
   }
 });
 
+test('wishes are missing cards, up to ten, and go away once they are in the album', () => {
+  const S = start(4),
+    keys = D.ALBUM_SETS[0].k;
+  S.album.push(keys[0]);
+  assert.ok(!A.toggleWish(keys[0]), 'you have it already');
+  assert.ok(!A.toggleWish(123456));
+  for (const k of keys.slice(1, 14)) A.toggleWish(k);
+  assert.equal(S.wishes.length, M.MAX_WISHES);
+  A.toggleWish(keys[1]);
+  assert.ok(!S.wishes.includes(keys[1]));
+  const k = keys[2];
+  S.dailyDeals = [{ id: 1, it: cardFor(S, { c: Math.floor(k / 10), v: k % 10 }), before: 9, ask: 5 }];
+  S.items.pop();
+  assert.ok(A.deal(1) && S.album.includes(k) && !S.wishes.includes(k));
+  const g = JSON.parse(M.save());
+  g.wishes.push(keys[0], 'x', null);
+  M.load(g, g.ts);
+  assert.deepEqual(M.S.wishes, S.wishes);
+});
+
+test('what is wished for turns up more often', () => {
+  const S = start(4),
+    k = D.ALBUM_SETS[6].k.at(-1),
+    count = () => {
+      let n = 0;
+      for (let j = 0; j < 400; j++) {
+        S.rotation = 0;
+        M.setViewing(false);
+        n += S.listings.filter(a => a.it && M.cardKey(a.it) === k).length;
+      }
+      return n;
+    };
+  const before = count();
+  A.toggleWish(k);
+  const after = count();
+  assert.ok(after > before + 10, `${before} without asking, ${after} asking`);
+});
+
+// Puts one card on sale and nothing else
+const onSale = (S, i, ask, more = {}) => {
+  S.items = S.items.filter(x => x !== i);
+  S.listings = [
+    {
+      id: S.nextId++,
+      k: 0,
+      type: 'raw',
+      sellerType: 'normal',
+      ui: 0,
+      di: 0,
+      ti: 0,
+      of: 0,
+      minOffer: 0.8,
+      it: i,
+      ask,
+      risk: 2,
+      ...more,
+    },
+  ];
+};
+
+test('the errand runner delivers, buys what is wanted at a good price and respects its switches', () => {
+  const S = start(4);
+  S.eventTimer = 1e9;
+  M.setViewing(true);
+  const o = orderOf(S, x => !x.grade);
+  let i = cardFor(S, o);
+  o.pay = M.value(i) * 2;
+  M.step(3);
+  assert.ok(S.orders.includes(o), 'not without the upgrade');
+  S.upgrades.push('errands');
+  S.errands.deliver = false;
+  M.step(3);
+  assert.ok(S.orders.includes(o), 'not with the switch off');
+  S.errands.deliver = true;
+  o.pay = M.value(i) / 2;
+  M.step(3);
+  assert.ok(S.orders.includes(o), 'never at a loss');
+  // the same card, now on sale for less than they pay
+  onSale(S, i, 1);
+  o.pay = M.value(i) * 2;
+  S.orderTimer = 1e9;
+  M.step(3);
+  assert.ok(S.items.includes(i), 'buys it');
+  M.step(3);
+  assert.ok(!S.items.includes(i) && !S.orders.includes(o), 'and delivers it');
+
+  const k = D.ALBUM_SETS[0].k.find(x => !S.album.includes(x));
+  A.toggleWish(k);
+  i = cardFor(S, { c: Math.floor(k / 10), v: k % 10 });
+  const v = M.value(i);
+  for (const [ask, more] of [
+    [v * 1.3, {}],
+    [v * 0.9, { risk: 60 }],
+  ]) {
+    onSale(S, i, ask, more);
+    M.step(3);
+    assert.ok(!S.album.includes(k), 'too dear or too risky');
+  }
+  onSale(S, i, v * 0.9);
+  S.money = v;
+  M.step(3);
+  assert.ok(!S.album.includes(k), 'more than a quarter of the cash');
+  S.money = 1e6;
+  S.errands.on = false;
+  M.step(3);
+  assert.ok(!S.album.includes(k), 'switched off');
+  S.errands.on = true;
+  M.step(3);
+  assert.ok(S.album.includes(k));
+});
+
+test('the errand runner gets cards graded for an order and collects them', () => {
+  const S = start(4);
+  S.upgrades.push('bolt', 'errands');
+  M.setViewing(true);
+  const o = orderOf(S, x => x.grade),
+    i = cardFor(S, o, { condition: 100, centring: 100, print: 100 });
+  o.pay = 1e6;
+  o.t = 1e4;
+  S.orderTimer = 1e9;
+  M.step(3);
+  assert.equal(i.st, 'grading');
+  for (let k = 0; k < 400 && i.st === 'grading'; k++) M.step(0.5);
+  assert.ok(i.grade != null, 'opened on its own');
+  if (i.grade >= o.grade && !i.fake) {
+    M.step(3);
+    M.step(3);
+    assert.ok(!S.items.includes(i), 'and delivered');
+  }
+});
+
 test('progress says 100% only when nothing is missing, and it can be reached', () => {
   M.newGame();
   A.endTutorial();
