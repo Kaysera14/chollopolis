@@ -45,16 +45,19 @@ describe('tutorial', { concurrency: true, skip }, () => {
         assert.equal(await page.run('document.documentElement.lang'), lang);
         await page.run(() => {
           window.steps = [];
+          // the page itself keeps the titles, because a slow machine could miss one by looking from outside
+          window.titles = new Set();
+          const note = () => titles.add(document.querySelector('#tour-title')?.textContent || '');
+          note();
+          new MutationObserver(note).observe(document.body, { childList: true, subtree: true, characterData: true });
           const go = Engine.A.tutorialStep;
           Engine.A.tutorialStep = n => (window.steps.push(n), go(n));
         });
-        const last = await page.run('Tutorial.STEPS.length'),
-          titles = new Set();
+        const last = await page.run('Tutorial.STEPS.length');
         let covered = '',
           blocked = 0;
         for (const end = Date.now() + 50000; Date.now() < end; await wait(120)) {
           if (!(await page.run('Engine.inTutorial()'))) break;
-          titles.add(await page.run('document.querySelector("#tour-title")?.textContent || ""'));
           const c = await page.run(nextClick);
           if (c?.covered) {
             covered = c.covered;
@@ -66,6 +69,7 @@ describe('tutorial', { concurrency: true, skip }, () => {
         }
         const state = await page.run(() => ({
           steps: window.steps,
+          titles: [...window.titles].filter(Boolean).length,
           inTutorial: Engine.inTutorial(),
           done: Engine.S.tutorialDone,
           sales: Engine.S.stats.sales,
@@ -79,7 +83,7 @@ describe('tutorial', { concurrency: true, skip }, () => {
           Array.from({ length: last - 1 }, (_, i) => i + 1),
         );
         assert.ok(state.done && state.filters && state.sales === 1);
-        assert.ok(titles.size >= last, 'every step has its own title');
+        assert.ok(state.titles >= last, 'every step has its own title');
         assert.ok(state.wide <= 0, 'nothing sticks out sideways');
         assert.deepEqual(page.errors, []);
       });
