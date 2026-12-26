@@ -973,7 +973,7 @@ test('orders run out, never pile up, stay within reach of the level and survive 
       most = Math.max(most, S.orders.length);
       for (const o of S.orders) {
         seen = Math.max(seen, o.id);
-        assert.ok(D.CR[o.c].r <= level && o.t > 0 && o.pay >= 10);
+        assert.ok(D.CR[o.c].r <= level && o.t > 0 && o.pay >= 6);
       }
     }
     assert.ok(seen && most <= 1 + Math.ceil(level / 2));

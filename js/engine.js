@@ -516,7 +516,7 @@
       v,
       grade: minGrade,
       condition,
-      pay: roundPrice(Math.max(10, marketValue(sample) * between(1.5, 1.9) + (graded ? 35 : 0))),
+      pay: roundPrice(Math.max(6, marketValue(sample) * between(1.25, 1.5) + (graded ? 35 : 0))),
       says: Math.floor(rnd() * 2),
       t,
       t0: t,
