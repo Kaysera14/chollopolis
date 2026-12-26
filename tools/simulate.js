@@ -112,11 +112,22 @@ while (t < H * 3600) {
       r = A.reveal(l.id);
     note('grading, ' + j.n, r.valueThen - r.before, j.fee + j.shipping);
   }
-  const bulk = inv.filter(i => M.value(i) < 4 + S.level ** 2 * 1.5);
+  // orders: deliver what fits, unless the card is worth more than what they pay
+  for (const o of S.orders.slice()) {
+    const i = M.orderCards(o)[0];
+    if (!i || M.value(i) > o.pay) continue;
+    const worth = M.value(i);
+    if (A.deliverOrder(o.id, i.id) === 'done') note('orders', o.pay, worth);
+    else note('orders, fake', 0, worth);
+  }
+  const bulk = inv.filter(i => i.st === 'inv' && M.value(i) < 4 + S.level ** 2 * 1.5);
   if (bulk.length > 5) A.sellBundle(bulk.map(i => i.id));
   else if (S.level >= 2 && M.itemsIn('shop').length < D.PREMISES[S.premises].h && inv[0]) A.displayTheBest();
   else {
-    const v = inv.find(i => !(house && i.grade == null && i.condition >= 72 && M.value(i) > 28));
+    const asked = M.orderedCards(),
+      v = inv.find(
+        i => i.st === 'inv' && !asked.has(i.id) && !(house && i.grade == null && i.condition >= 72 && M.value(i) > 28),
+      );
     if (v) A.listForSale(v.id, 1);
   }
   if (t % 6) continue;
@@ -147,7 +158,7 @@ for (const [k, r] of Object.entries(returns).sort((a, b) => b[1].worth / b[1].pa
     ('spent ' + M.num(r.paid)).padStart(18),
   );
 if (H >= 4)
-  for (const k of ['offersAccepted', 'auctionsWon', 'packsOpened', 'restorations', 'lotsOpened', 'shopSales'])
+  for (const k of ['offersAccepted', 'auctionsWon', 'packsOpened', 'restorations', 'lotsOpened', 'shopSales', 'orders'])
     if (!M.S.stats[k]) throw new Error('the bot never got to use: ' + k);
 console.log();
 console.log(

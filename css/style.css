@@ -4094,3 +4094,62 @@ kbd {
     gap: 12px 8px;
   }
 }
+
+/* Collector orders */
+.orderGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 16px;
+}
+.order {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.orderTop {
+  display: flex;
+  gap: 16px;
+}
+.orderTop .card,
+.orderTop .slab {
+  --w: 80px;
+  flex: none;
+}
+.orderTop small {
+  display: block;
+}
+.orderTop .price {
+  margin-top: 8px;
+}
+.order q {
+  font-size: 14px;
+  line-height: 20px;
+}
+.order > p {
+  font-size: 14px;
+  line-height: 20px;
+}
+.orderTime {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+}
+.order .acc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.collectors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(208px, 100%), 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.collectors small {
+  display: block;
+}
+.unmet b {
+  color: var(--soft);
+}

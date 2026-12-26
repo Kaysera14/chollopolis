@@ -69,6 +69,9 @@
       grading: [],
       lots: [],
       dailyDeals: [],
+      orders: [], // what collectors are asking for
+      orderTimer: 45,
+      served: [], // collectors who have had something from you
       auctionTimer: 0,
       team: [],
       rules: { max: 80, minR: 0, minV: 3, ceiling: 25, keepNew: false, gradingMin: 40, house: 'bolt' },
@@ -143,6 +146,7 @@
         album: true,
         achievements: true,
         prices: true,
+        orders: true,
       },
       inventoryShow: 'all',
       inventorySort: 'recent',
@@ -167,6 +171,7 @@
         tens: 0,
         blackSeals: 0,
         misprints: 0,
+        orders: 0,
         auctionsWon: 0,
         storageUnits: 0,
         mythics: 0,
@@ -444,6 +449,82 @@
       })
       .sort((a, b) => b.trust - a.trust || b.deals - a.deals);
 
+  // ───────── Collector orders ─────────
+  const ORDER_HELP = 0.06; // how often a card on sale is one that somebody has asked you for
+  const maxOrders = () => 1 + Math.ceil(S.level / 2);
+  function askedFor(i) {
+    const o = pick(S.orders);
+    i.c = o.c;
+    if (o.v || !D.variantsOf(o.c).includes(i.v)) i.v = o.v;
+  }
+  const orderFits = (o, i) =>
+    i.c === o.c &&
+    (!o.v || i.v === o.v) &&
+    !(i.fake && i.known) &&
+    (o.grade ? i.grade >= o.grade : i.condition >= o.condition);
+  // The cards that would do, cheapest first. Showcase and grading stay out of it.
+  const orderCards = o =>
+    S.items
+      .filter(i => ['inv', 'listed', 'shop'].includes(i.st) && orderFits(o, i))
+      .sort((a, b) => value(a) - value(b));
+  // One free card for each order, so nobody sells it by accident
+  function orderedCards() {
+    const m = new Map();
+    for (const o of S.orders) {
+      const i = orderCards(o).find(x => x.st === 'inv' && !m.has(x.id));
+      if (i) m.set(i.id, o);
+    }
+    return m;
+  }
+  function makeOrder() {
+    const low = [0, 0, 0, 1, 1, 2, 2][S.level],
+      busy = S.orders.map(o => o.who),
+      wants = k =>
+        CR.filter(
+          c =>
+            c.tags.includes(D.COLLECTORS[k].tag) && c.r >= low && c.r <= S.level && !S.orders.some(o => o.c === c.id),
+        );
+    const who = pick(D.COLLECTORS.map((_, k) => k).filter(k => !busy.includes(k) && wants(k).length));
+    if (who == null) return null;
+    const l = wants(who),
+      w = rarityWeights(0, low),
+      c = l[weightedPick(l.map(x => w[x.r]))],
+      graded = HOUSES.some(h => has(h.membership)) && rnd() < 0.5,
+      minGrade = graded ? pick(S.level >= 4 ? [7, 8, 8, 9] : [7, 7, 8]) : 0,
+      condition = graded ? 0 : pick([0, 64, 64]),
+      v = S.level >= 4 && rnd() < 0.3 ? 1 + Math.floor(rnd() * 2) : 0,
+      // what a card that just meets the request is worth, plus something for the search
+      sample = { c: c.id, v, condition: Math.max(condition, 50), centring: 90 };
+    if (graded) Object.assign(sample, { grade: minGrade, house: 'bolt' });
+    const t = graded ? 1500 : 900;
+    return {
+      id: S.nextId++,
+      who,
+      c: c.id,
+      v,
+      grade: minGrade,
+      condition,
+      pay: roundPrice(Math.max(10, marketValue(sample) * between(1.5, 1.9) + (graded ? 35 : 0))),
+      says: Math.floor(rnd() * 2),
+      t,
+      t0: t,
+    };
+  }
+  function tickOrders(dt) {
+    for (const o of S.orders.slice())
+      if ((o.t -= dt) <= 0) {
+        removeById(S.orders, o.id);
+        emit('orderExpired', { o });
+      }
+    // they start asking once you have shown that you sell
+    if (S.stats.sales < 3 || S.orders.length >= maxOrders() || (S.orderTimer -= dt) > 0) return;
+    S.orderTimer = between(110, 190);
+    const o = makeOrder();
+    if (!o) return;
+    S.orders.push(o);
+    emit('orderPlaced', { o });
+  }
+
   function makeListing(k) {
     const M = MARKETS[k],
       types = Object.keys(M.w),
@@ -472,6 +553,7 @@
     const f = between(...V.ask) * M.ask * (1 - clamp(known, -4, 5) * 0.015);
     if (type === 'raw' || type === 'slab') {
       const i = card(M.tilt, k === 6 ? 2 : 0);
+      if (S.orders.length && rnd() < ORDER_HELP) askedFor(i);
       if (type === 'slab') encapsulate(i);
       const p = V.f * (M.fakeFactor ?? 1) * (type === 'slab' ? 0.35 : 1);
       if (rnd() < p) makeFake(i);
@@ -974,7 +1056,7 @@
       if (!free.length) {
         notice(
           kept.size
-            ? tr('Every free card is one you chose to keep.')
+            ? tr('Every free card is one you chose to keep or one you have been asked for.')
             : itemsIn('listed').length
               ? tr('No free cards: they are listed for sale. Take some down first.')
               : tr('No free cards to put in the window.'),
@@ -1002,6 +1084,28 @@
       emit('milestone', { m: tr('New premises: {0}', l.n) });
       return true;
     },
+    deliverOrder(id, itemId) {
+      const o = S.orders.find(x => x.id === id),
+        i = o && orderCards(o).find(x => x.id === itemId);
+      if (!i) return null;
+      removeById(S.orders, id);
+      if (i.fake) {
+        // these people look closely
+        exposeFake(i);
+        i.st = 'inv';
+        changeRep(-2, 'fakes');
+        return 'fake';
+      }
+      removeById(S.items, i.id);
+      S.money += o.pay;
+      S.stats.orders++;
+      if (!S.served.includes(o.who)) S.served.push(o.who);
+      recordSale(i, o.pay);
+      changeRep(o.grade ? 2 : 1, 'orders');
+      emit('orderDelivered', { o, i });
+      return 'done';
+    },
+    declineOrder: id => !!removeById(S.orders, id),
     submitForGrading(id, house) {
       const i = S.items.find(x => x.id === id && (x.st === 'inv' || x.st === 'team')),
         c = HOUSES.find(x => x.id === house);
@@ -1480,6 +1584,7 @@
           kept.add(i.id);
         }
     }
+    for (const id of orderedCards().keys()) kept.add(id);
     return kept;
   }
   const toList = i => (S.auto.sell && value(i) <= S.auto.sellMax) || (S.auto.sellGraded && i.grade != null);
@@ -1542,6 +1647,8 @@
     }
     if (!a.sell && !a.display && !a.sellGraded)
       return a.grade ? tr('It is not worth grading by your rules, and nothing else is on.') : '';
+    const order = isKept && orderedCards().get(i.id);
+    if (order) return tr('{0} has asked you for it.', D.COLLECTORS[order.who].n);
     if (isKept) return tr('It is one of those you chose to keep.');
     if (waits(i) && (a.display || toList(i)))
       return eventFactor(i.c) < 1
@@ -1819,6 +1926,7 @@
     moveTrends(dt);
     serveBuyers(dt);
     auctions(dt);
+    tickOrders(dt);
     for (const j of S.grading)
       if (j.t < j.t0 && (j.t += dt) >= j.t0)
         emit('gradeReady', { i: S.items.find(x => x.id === j.id), team: j.team, auto: autoOn('reveal') });
@@ -2025,6 +2133,22 @@
     for (const k of ['worthHistory', 'profitHistory']) n[k] = n[k].filter(Number.isFinite);
     if (n.worthHistory.length !== n.profitHistory.length) n.worthHistory = n.profitHistory = [];
     n.dailyDeals = n.dailyDeals.filter(o => o && itemOk(o.it) && o.ask > 0);
+    n.orders = n.orders
+      .filter(
+        o =>
+          o &&
+          isInt(o.id, 1, 1e15) &&
+          isInt(o.who, 0, D.COLLECTORS.length - 1) &&
+          isInt(o.c, 0, CR.length - 1) &&
+          isInt(o.v, 0, 4) &&
+          isInt(o.grade, 0, 10) &&
+          o.condition >= 0 &&
+          o.pay > 0 &&
+          o.t >= 0 &&
+          o.t0 > 0,
+      )
+      .slice(0, 6);
+    n.served = [...new Set(n.served)].filter(k => isInt(k, 0, D.COLLECTORS.length - 1));
     n.hallOfFame = n.hallOfFame.filter(
       f =>
         f &&
@@ -2190,6 +2314,9 @@
     takesOffers,
     roleStacking,
     keptIds,
+    orderFits,
+    orderCards,
+    orderedCards,
     assistantReason,
     assistantRuleReason,
     promo,

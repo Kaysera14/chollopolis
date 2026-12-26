@@ -94,10 +94,43 @@ describe('keyboard', { concurrency: true, skip }, () => {
     assert.deepEqual(page.errors, []);
   });
 
+  test('an order is delivered from its page', { timeout: 30000 }, async () => {
+    const page = await B.open();
+    await page.goto();
+    await page.run(ready);
+    const r = await page.run(() => {
+      const S = Engine.S,
+        press = a => document.querySelector(`[data-action=${a}]`).click();
+      S.stats.sales = 3;
+      Engine.A.pack(0);
+      const [one, two] = S.items;
+      Object.assign(two, { c: one.c, v: one.v });
+      const order = { v: 0, condition: 0, grade: 0, says: 0, t: 500, t0: 500 };
+      S.orders = [
+        { ...order, id: 9001, who: 0, c: one.c, pay: 111 },
+        { ...order, id: 9002, who: 1, c: one.c, pay: 222 },
+      ];
+      S.items = [one, two];
+      showView('orders');
+      render();
+      const start = S.money;
+      press('deliver'); // two would do, so it asks which
+      const asked = document.querySelectorAll('#dlg [data-action=deliverThis]').length;
+      press('deliverThis');
+      press('deliver'); // only one is left
+      return { asked, earned: S.money - start, items: S.items.length, orders: S.orders.length, served: S.served };
+    });
+    assert.deepEqual(r, { asked: 2, earned: 333, items: 0, orders: 0, served: [0, 1] });
+    assert.deepEqual(page.errors, []);
+  });
+
   test('every control has a name, in every section', { timeout: 30000 }, async () => {
     const page = await B.open();
     await page.goto();
-    await page.run(ready + `; Engine.A.pack(0); Engine.A.hire('scout'); Engine.A.hire('manager'); 0`);
+    await page.run(
+      ready +
+        `; Engine.A.pack(0); Engine.A.hire('scout'); Engine.A.hire('manager'); Engine.S.stats.sales = 3; Engine.S.orderTimer = 0; Engine.step(0.1); 0`,
+    );
     await wait(200);
     const bad = await page.run(async () => {
       const out = [];

@@ -368,6 +368,7 @@ const NOTICE_GROUPS = [
     tr('Market and album'),
     [
       ['events', tr('Market events')],
+      ['orders', tr('Collector orders')],
       ['prices', tr('Price alerts')],
       ['album', tr('New cards in the album')],
       ['achievements', tr('Achievements earned')],

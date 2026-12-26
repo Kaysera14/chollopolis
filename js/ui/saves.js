@@ -295,6 +295,23 @@ const X = {
           : tr('@{0} says no, and to stop asking.', a.sellerName),
       );
   },
+  deliver: k => {
+    const o = S().orders.find(x => x.id === +k),
+      l = o ? M.orderCards(o) : [];
+    if (l.length > 1) showOrderCards(o, l);
+    else if (l[0]) deliverCard(o.id, l[0].id);
+  },
+  deliverThis: (k, b) => {
+    closeDialog();
+    deliverCard(+k, +b.dataset.extra);
+  },
+  declineOrder: k => A.declineOrder(+k),
+  findOrder: k => {
+    const o = S().orders.find(x => x.id === +k);
+    if (!o) return;
+    Object.assign(F, NO_FILTERS, { q: D.CR[o.c].n });
+    showView('market');
+  },
   zoom: k => showZoom(+k),
   compare: k => showCompare(+k),
   accuse: (k, b) => showVerdict(+k, +b.dataset.extra),

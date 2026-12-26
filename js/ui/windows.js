@@ -167,6 +167,7 @@ const REP_NAMES = {
   grades: tr('Grades revealed'),
   auctions: tr('Auctions won'),
   bundles: tr('Bundles sold'),
+  orders: tr('Orders delivered'),
   promoter: tr('Your promoter'),
   daily: tr('Daily, for your level'),
   fakes: tr('Fakes returned'),
@@ -202,6 +203,7 @@ function showReputation() {
       [tr('Winning an auction'), '+1'],
       [tr('Reporting a fake you spot in the market'), '+0.5'],
       [tr('Selling a bundle'), '+0.3'],
+      [tr('Delivering an order, more if it had to be graded'), '+1 – 2'],
       [tr("Each of your promoter's videos"), '+0.6 – 1.8'],
       [tr('Each day, at your level'), '+' + M.level().rep],
       [tr('Destroying a fake you have found out'), '+0.2'],
@@ -221,6 +223,7 @@ let reportOpen = false;
 const WAITING = {
   online: () => tr('Withdraw {0}', E(M.afterFee(S().wallet))),
   grading: n => tr(n === 1 ? 'Reveal {0} grade' : 'Reveal {0} grades', n),
+  orders: n => tr(n === 1 ? 'Deliver {0} order' : 'Deliver {0} orders', n),
   achievements: n => tr(n === 1 ? 'Claim {0} achievement' : 'Claim {0} achievements', n),
   upgradeShop: () => (levelReady() ? tr('Level up') : tr('Buy an upgrade')),
   team: () => tr('Hire someone'),
@@ -313,6 +316,27 @@ function showVerdict(id, tell) {
       `<div class="dl"><h2>${tr('There is nothing wrong there')}</h2><p class="soft">${tr('It may be genuine, or a fake of the good ones. A grading house will tell you.')}</p>${button('close', 0, tr('Continue'), { k: 'primary g' })}</div>`,
       380,
     );
+}
+// Several cards would do: which one goes
+const showOrderCards = (o, l) =>
+  openDialog(
+    `<div class="dl"><div><h2>${tr('Which one do you deliver?')}</h2><p class="soft">${tr('{0} pays {1} for any of them.', D.COLLECTORS[o.who].n, E(o.pay))}</p></div><div>${l
+      .slice(0, 8)
+      .map(
+        i =>
+          `<div class="li"><span><b>${M.name(i)}</b><br><small>${i.grade != null ? M.gradeText(i) : conditionOf(i)}, ${tr('worth {0}', E(M.value(i)))}</small></span>${button('deliverThis', o.id, tr('Deliver'), { k: 'ch', x: i.id })}</div>`,
+      )
+      .join('')}</div>${button('close', 0, tr('Cancel'))}</div>`,
+    420,
+  );
+function deliverCard(id, itemId) {
+  const o = S().orders.find(x => x.id === id);
+  if (A.deliverOrder(id, itemId) !== 'fake') return;
+  playSound([200, 150]);
+  openDialog(
+    `<div class="dl"><h2>${tr('It was a fake')}</h2><p class="soft">${tr('{0} noticed at once, gives it back and cancels the order. You lose 2 reputation.', D.COLLECTORS[o.who].n)}</p>${button('close', 0, tr('Continue'), { k: 'primary g' })}</div>`,
+    380,
+  );
 }
 const showContacts = () => {
   const l = M.contacts();
@@ -473,6 +497,8 @@ const NOTICE_OF = {
   priceAlert: 'prices',
   newInAlbum: 'album',
   achievementEarned: 'achievements',
+  orderPlaced: 'orders',
+  orderExpired: 'orders',
 };
 const wanted = k => S().notices[k];
 M.listen((t, d) => {
@@ -548,6 +574,14 @@ M.listen((t, d) => {
       ),
     );
     playSound(d.change > 0 ? [523, 659] : [392, 330]);
+  } else if (t === 'orderPlaced') {
+    toast(tr('{0} is looking for {1} and pays {2}.', D.COLLECTORS[d.o.who].n, D.CR[d.o.c].n, E(d.o.pay)));
+    playSound([440, 587]);
+  } else if (t === 'orderExpired')
+    toast(tr('{0} has stopped waiting for {1}.', D.COLLECTORS[d.o.who].n, D.CR[d.o.c].n));
+  else if (t === 'orderDelivered') {
+    toast(tr('{0} pays you {1} for {2}.', D.COLLECTORS[d.o.who].n, E(d.o.pay), n));
+    playSound([523, 659, 880]);
   } else if (t === 'eventStarted') {
     toast(d.t);
     playSound([392, 494, 587]);

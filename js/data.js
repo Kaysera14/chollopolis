@@ -502,6 +502,69 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
       hype: [tr('People like you are why the chart goes down.')],
     },
   };
+  // Collectors who place orders. Each one only wants creatures with their tag.
+  const COLLECTORS = [
+    {
+      n: tr('Remedios'),
+      d: tr('Grandmother of nine'),
+      tag: 'cute',
+      says: [
+        tr('It is for my grandson. The favourite, but do not tell the others.'),
+        tr('If it has big eyes, I want it.'),
+      ],
+    },
+    {
+      n: tr('Bruno'),
+      d: tr('Retired firefighter'),
+      tag: 'fire',
+      says: [
+        tr('Thirty years putting them out. Now I collect them.'),
+        tr('Send it well wrapped. You never know with these.'),
+      ],
+    },
+    {
+      n: tr('Marina'),
+      d: tr('Lighthouse keeper'),
+      tag: 'water',
+      says: [
+        tr('There is not much to do up here. Take your time, but not too much.'),
+        tr('If it smells of salt, better.'),
+      ],
+    },
+    {
+      n: tr('Ovidio'),
+      d: tr('Night porter'),
+      tag: 'shadow',
+      says: [tr('Bring it after midnight. Or whenever, I am always here.'), tr('I do not sleep, so I collect.')],
+    },
+    {
+      n: tr('Amelia'),
+      d: tr('Pilot afraid of heights'),
+      tag: 'flying',
+      says: [tr('Somebody has to enjoy flying.'), tr('I keep it in the cockpit. It calms me down.')],
+    },
+    {
+      n: tr('Professor Canto'),
+      d: tr('Geologist'),
+      tag: 'rock',
+      says: [
+        tr('My students say I have a heart of stone. I wish.'),
+        tr('I have waited two hundred million years. I can wait a bit more.'),
+      ],
+    },
+    {
+      n: tr('Tino'),
+      d: tr('Dentist'),
+      tag: 'claw',
+      says: [tr('Look at those fangs. Not one cavity.'), tr('It is for the waiting room. It helps people behave.')],
+    },
+    {
+      n: tr('Valeria'),
+      d: tr('Former champion'),
+      tag: 'meta',
+      says: [tr('I lost a final to this card. Now I want it on my side.'), tr('I do not play any more. I only win.')],
+    },
+  ];
   const LEANS = [
     tr('centred'),
     tr('left##lean'),
@@ -906,6 +969,12 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
     L(tr('Fully equipped'), tr('Own every upgrade.'), 2, 100e3, s => [s.upgrades.length, UPGRADES.length]),
     L(tr('Printing error'), tr('Get a capsule that Dart got wrong.'), 1, 750, s => [s.stats.misprints, 1]),
     L(tr('Trained eye'), tr('Spot 10 fakes just by looking.'), 1, 1500, s => [s.stats.fakesSpotted, 10]),
+    L(tr('Special delivery'), tr('Deliver a collector order.'), 0, 40, s => [s.stats.orders, 1]),
+    L(tr('By appointment'), tr('Deliver 25 collector orders.'), 1, 3000, s => [s.stats.orders, 25]),
+    L(tr('Little black book'), tr('Deliver an order to every collector.'), 2, 25e3, s => [
+      s.served.length,
+      COLLECTORS.length,
+    ]),
   ];
   const D = {
     MISPRINTS,
@@ -922,6 +991,7 @@ Noctarion|Dragon|dragon|270|0|hwsg|dragon,shadow`,
     SETS,
     CR,
     ALBUM_SETS,
+    COLLECTORS,
     TOTAL,
     variantsOf,
     CONDITIONS,

@@ -906,6 +906,86 @@ test('sellers remember how they are treated, and forget with time', () => {
   M.step(0.25);
   assert.ok(M.relation(enemy).trust > was, 'time heals');
 });
+// The first order that comes up and meets the condition
+function orderOf(S, ok = () => true) {
+  S.stats.sales = 3;
+  for (let k = 0; k < 400; k++) {
+    S.orders = [];
+    S.orderTimer = 0;
+    M.step(0.25);
+    if (S.orders[0] && ok(S.orders[0])) return S.orders[0];
+  }
+  assert.fail('no such order');
+}
+const cardFor = (S, o, more = {}) => {
+  const i = { id: S.nextId++, c: o.c, v: o.v, ed: 0, signed: 0, condition: 95, centring: 95, lean: 1, print: 90 };
+  Object.assign(i, { rollLow: 0.5, rollHigh: 0.5, st: 'inv', paid: 1 }, more);
+  S.items.push(i);
+  return i;
+};
+
+test('an order pays more than the card is worth, without a fee, and is kept from being sold', () => {
+  const S = start(4),
+    o = orderOf(S, x => !x.grade),
+    i = cardFor(S, o);
+  assert.ok(M.keptIds().has(i.id), 'selling everything leaves it alone');
+  const money = S.money,
+    rep = S.rep;
+  assert.equal(A.deliverOrder(o.id, i.id), 'done');
+  near(S.money, money + o.pay, 1e-6, 'paid in full');
+  assert.ok(S.rep > rep && S.stats.orders === 1 && S.served.includes(o.who));
+  assert.ok(!S.items.includes(i) && !S.orders.includes(o));
+  assert.equal(A.deliverOrder(o.id, i.id), null, 'only once');
+});
+
+test('an order only takes what it asked for', () => {
+  const S = start(4);
+  S.upgrades.push('bolt');
+  const o = orderOf(S, x => x.grade >= 8),
+    raw = cardFor(S, o),
+    low = cardFor(S, o, { grade: 7, house: 'bolt' }),
+    shown = cardFor(S, o, { grade: 10, house: 'bolt', st: 'showcase' }),
+    good = cardFor(S, o, { grade: 9, house: 'bolt' });
+  for (const i of [raw, low, shown]) assert.equal(A.deliverOrder(o.id, i.id), null);
+  assert.deepEqual(M.orderCards(o), [good]);
+});
+
+test('collectors notice fakes', () => {
+  const S = start(4),
+    o = orderOf(S, x => !x.grade),
+    i = cardFor(S, o, { fake: 1 });
+  S.rep = 10;
+  const money = S.money;
+  assert.equal(A.deliverOrder(o.id, i.id), 'fake');
+  assert.ok(i.known && S.items.includes(i) && !S.orders.length);
+  near(S.rep, 8, 1e-6, 'reputation');
+  assert.equal(S.money, money);
+});
+
+test('orders run out, never pile up, stay within reach of the level and survive a save', () => {
+  for (const level of [1, 3, 6]) {
+    const S = start(level);
+    S.stats.sales = 3;
+    let seen = 0,
+      most = 0;
+    for (let k = 0; k < 4000; k++) {
+      M.step(0.5);
+      most = Math.max(most, S.orders.length);
+      for (const o of S.orders) {
+        seen = Math.max(seen, o.id);
+        assert.ok(D.CR[o.c].r <= level && o.t > 0 && o.pay >= 10);
+      }
+    }
+    assert.ok(seen && most <= 1 + Math.ceil(level / 2));
+    const g = JSON.parse(M.save());
+    M.load(g, g.ts);
+    assert.deepEqual(M.S.orders, g.orders);
+    g.orders = [{ id: 1, c: 999 }, null, { ...g.orders[0], who: 99 }];
+    M.load(g, g.ts);
+    assert.deepEqual(M.S.orders, []);
+  }
+});
+
 test('progress says 100% only when nothing is missing, and it can be reached', () => {
   M.newGame();
   A.endTutorial();

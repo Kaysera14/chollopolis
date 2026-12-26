@@ -184,10 +184,12 @@ const moodEffect = r =>
     : r.trust < 0
       ? tr(r.haggles ? 'Asks {0} more.' : 'Asks {0} more and will not haggle with you.', pct(r.ask - 1, 1))
       : tr('Treats you like anybody else.');
+// A card on sale that somebody has ordered, or would once graded
+const isOrdered = i => !!i && S().orders.some(o => M.orderFits(i.grade == null ? { ...o, grade: 0 } : o, i));
 const listingHtml = a => {
   const m = D.MARKETS[a.k],
     i = a.it;
-  return `<div class="tray" style="--c:${m.col}">${a.reserved ? `<span class="flag">${tr('Kept for you')}</span>` : a.bargain ? `<span class="flag">${tr('Bargain')}</span>` : ''}<button class="zoomable" data-live data-action="viewListing" data-id="${a.id}" aria-label="${tr('View {0}', esc(a.title))}">${i ? card(i) : lotCard(a)}</button></div><div class="listingBody"><small class="origin"><i style="background:${m.col}"></i>${m.n}, @${a.sellerName}</small><h3>${a.title}</h3><small>${i ? `<b>${rarity(i)}</b>, ${i.grade == null ? conditionOf(i).toLowerCase() : tr('graded')}` : D.LOT_TYPES[a.type].n}${missingFromAlbum(a) ? `, <b class="good">${tr('missing')}</b>` : ''}</small>${moodMark(M.relation(a))}<div class="priceLine"><span class="price">${E(a.ask)}</span>${a.before ? `<s>${E(a.before)}</s>` : ''}</div><small>${tr('Estimate')} <b>${rangeText(a)}</b><br>${risk(a)}</small><div class="acc">${button('viewListing', a.id, tr('Look'), { k: 'quiet ch' })}${button('buy', a.id, tr('Buy'), { k: 'ch', c: a.ask })}</div></div>`;
+  return `<div class="tray" style="--c:${m.col}">${a.reserved ? `<span class="flag">${tr('Kept for you')}</span>` : isOrdered(i) ? `<span class="flag">${tr('Ordered##card')}</span>` : a.bargain ? `<span class="flag">${tr('Bargain')}</span>` : ''}<button class="zoomable" data-live data-action="viewListing" data-id="${a.id}" aria-label="${tr('View {0}', esc(a.title))}">${i ? card(i) : lotCard(a)}</button></div><div class="listingBody"><small class="origin"><i style="background:${m.col}"></i>${m.n}, @${a.sellerName}</small><h3>${a.title}</h3><small>${i ? `<b>${rarity(i)}</b>, ${i.grade == null ? conditionOf(i).toLowerCase() : tr('graded')}` : D.LOT_TYPES[a.type].n}${missingFromAlbum(a) ? `, <b class="good">${tr('missing')}</b>` : ''}</small>${moodMark(M.relation(a))}<div class="priceLine"><span class="price">${E(a.ask)}</span>${a.before ? `<s>${E(a.before)}</s>` : ''}</div><small>${tr('Estimate')} <b>${rangeText(a)}</b><br>${risk(a)}</small><div class="acc">${button('viewListing', a.id, tr('Look'), { k: 'quiet ch' })}${button('buy', a.id, tr('Buy'), { k: 'ch', c: a.ask })}</div></div>`;
 };
 const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const searchBox = label =>
@@ -301,6 +303,51 @@ V.market = {
                 : tr('{0} has nothing right now. New stock arrives when you leave the market.', D.MARKETS[F.mk].n)
               : tr('Nothing with those filters. Change them or come back after the market rotates.')
           }</div>`,
+    );
+  },
+};
+// What is asked for, in words
+const orderText = o =>
+  [
+    o.v ? D.VARIANTS[o.v].n : '',
+    o.grade
+      ? tr('grade {0} or better', o.grade)
+      : o.condition
+        ? tr('{0} or better', M.conditionOf(o.condition)[1].toLowerCase())
+        : tr('in any condition'),
+  ]
+    .filter(Boolean)
+    .join(', ');
+function orderHtml(o) {
+  const w = D.COLLECTORS[o.who],
+    c = D.CR[o.c],
+    l = M.orderCards(o),
+    toGrade = !l.length && o.grade && M.itemsIn('inv').some(i => i.grade == null && isSameCard(o, i)),
+    atGrading = !l.length && M.itemsIn('grading').some(i => !i.team && isSameCard(o, i));
+  return `<div class="orderTop">${l[0] ? zoomable(l[0]) : emptySlot(o.c)}<div class="grow"><small><b>${w.n}</b>, ${w.d.toLowerCase()}</small><h3>${c.n}</h3><small>${sentence(orderText(o))}</small><div class="price">${E(o.pay)}</div></div></div><q>${sentence(w.says[o.says] || w.says[0])}</q><p class="soft">${
+    l.length
+      ? tr(
+          l.length === 1 ? 'You have {0} that fits, worth {1}' : 'You have {0} that fit. The cheapest is worth {1}',
+          l.length,
+          E(M.value(l[0])),
+        )
+      : atGrading
+        ? tr('You have one being graded')
+        : toGrade
+          ? tr('You have one, but it has to be graded first')
+          : tr('You have none that fits yet')
+  }</p><div class="orderTime"><i class="bar"><b style="width:${Math.round((o.t / o.t0) * 100)}%"></b></i><small>${tr('{0} left', clock(o.t))}</small></div><div class="acc">${l.length ? button('deliver', o.id, l.length > 1 ? tr('Choose which') : tr('Deliver'), { k: 'ch primary' }) : button(toGrade ? 'show' : 'findOrder', toGrade ? 'grading' : o.id, toGrade ? tr('Go to grading') : tr('Look in the market'), { k: 'ch' })}${button('declineOrder', o.id, tr('Turn down'), { k: 'ch' })}</div>`;
+}
+const isSameCard = (o, i) => i.c === o.c && (!o.v || i.v === o.v) && !(i.fake && i.known);
+V.orders = {
+  t: `<div class="title"><div><h1>${tr('Orders')}</h1><p>${tr('Collectors who want one card and pay more for it, with no fee. If you do not make it in time, nothing happens.')}</p></div></div><div class="orderGrid" id="or"></div><div class="empty panel" id="on" hidden>${tr('Nobody is asking for anything right now. Someone will call soon.')}</div><div class="panel gap" id="ob"></div>`,
+  p() {
+    const s = S();
+    syncList($('or'), s.orders, o => o.id, orderHtml, 'panel order');
+    $('on').hidden = !!s.orders.length;
+    put(
+      $('ob'),
+      `<div class="row spread"><h2>${tr('Your collectors')}</h2><small>${tr('{0} of {1} served', s.served.length, D.COLLECTORS.length)}</small></div><div class="collectors">${D.COLLECTORS.map((w, k) => `<div class="${s.served.includes(k) ? '' : 'unmet'}"><b>${w.n}</b><small>${w.d}. ${tr('Collects: {0}', D.TAG_NAMES[w.tag])}</small><small class="${s.served.includes(k) ? 'good' : ''}">${s.served.includes(k) ? tr('Served') : tr('Not served yet')}</small></div>`).join('')}</div>`,
     );
   },
 };
