@@ -1782,4 +1782,13 @@
   'What the errand runner buys': 'Lo que compra el recadero',
   'From your wish list: {0}, in {1}.': 'De tu lista de deseos: {0}, en {1}.',
   'Your errand runner buys {0} for {1}.': 'Tu recadero compra {0} por {1}.',
+  'Made to order': 'Por encargo',
+  'Orders: eight collectors ask for one exact card and pay more than it is worth, with no fee.': 'Encargos: ocho coleccionistas piden un cromo concreto y lo pagan por encima de su valor, sin comisión.',
+  'Wish list: press the gaps in your album. Those cards turn up a bit more often and you are told.': 'Lista de deseos: pulsa los huecos de tu álbum. Esos cromos aparecen algo más y te avisamos.',
+  'Errand runner, a level 4 upgrade: delivers your orders and buys what you want.': 'Recadero, una mejora de nivel 4: entrega tus encargos y compra lo que buscas.',
+  'Progress: how much of the game you have completed, and what is closest.': 'Progreso: cuánto llevas completado del juego y qué tienes más cerca.',
+  'Four new achievements. One of them replaces “New franchise”.': 'Cuatro logros nuevos. Uno sustituye a «Nueva franquicia».',
+  'Changed': 'Cambios',
+  'No more franchises: your game goes on as the game grows. If you had opened one, you keep its bonus.': 'Adiós a las franquicias: tu partida continúa a medida que el juego crece. Si habías abierto una, conservas su bonificación.',
+  'Lots bought from their own window show again what they were worth, with their buttons.': 'Los lotes comprados desde su ventana vuelven a enseñar lo que valían, con sus botones.',
 };

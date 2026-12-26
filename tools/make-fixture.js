@@ -40,6 +40,10 @@ for (let t = 0; t < 900; t += 0.25) {
 }
 const keep = M.itemsIn('inv')[0];
 if (keep) A.showcase(keep.id);
+const missing = require(path.join(source, 'js/data.js'))
+  .ALBUM_SETS.flatMap(x => x.k)
+  .find(k => !M.S.album.includes(k));
+if (missing) A.toggleWish?.(missing);
 const file = path.join(__dirname, `../tests/fixtures/save-${version}.json`),
   text = M.save(),
   d = JSON.parse(text);

@@ -5,6 +5,28 @@
   const { tr } = window.I18n;
   window.CHANGELOG = [
     {
+      v: '1.5',
+      date: '2026-12-26',
+      title: tr('Made to order'),
+      groups: [
+        [
+          tr('New'),
+          [
+            tr('Orders: eight collectors ask for one exact card and pay more than it is worth, with no fee.'),
+            tr('Wish list: press the gaps in your album. Those cards turn up a bit more often and you are told.'),
+            tr('Errand runner, a level 4 upgrade: delivers your orders and buys what you want.'),
+            tr('Progress: how much of the game you have completed, and what is closest.'),
+            tr('Four new achievements. One of them replaces “New franchise”.'),
+          ],
+        ],
+        [
+          tr('Changed'),
+          [tr('No more franchises: your game goes on as the game grows. If you had opened one, you keep its bonus.')],
+        ],
+        [tr('Fixed'), [tr('Lots bought from their own window show again what they were worth, with their buttons.')]],
+      ],
+    },
+    {
       v: '1.4',
       date: '2026-12-25',
       title: tr('Familiar faces'),
