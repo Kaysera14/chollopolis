@@ -53,6 +53,15 @@ const save = () => {
     localStorage.setItem(slotKey(slot), M.save());
   } catch {}
 };
+const canStore = () => {
+  try {
+    localStorage.setItem(STORAGE_KEY + '-prueba', 1);
+    localStorage.removeItem(STORAGE_KEY + '-prueba');
+    return true;
+  } catch {
+    return false;
+  }
+};
 const readSlot = n => {
   try {
     return localStorage.getItem(slotKey(n));

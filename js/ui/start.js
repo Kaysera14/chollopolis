@@ -228,6 +228,12 @@ function boot(snapshot) {
     setTimeout(() => toast(tr('Thanks for playing the first version: you start with an extra €500.')), 600);
   } else r = loadText(t);
   document.documentElement.lang = I18N.lang;
+  // some browsers block storage for a game embedded in another site, and nobody should find out by losing one
+  if (!canStore())
+    $('main').insertAdjacentHTML(
+      'afterbegin',
+      `<div class="panel split noSaves"><p><b>${tr('This browser is not letting the game save.')}</b> ${tr('Download your game before you leave, or it will be lost.')}</p>${button('downloadSave', 0, tr('Download'), { k: 'ch' })}</div>`,
+    );
   for (const k of ['nav', 'tabbar']) $(k).setAttribute('aria-label', tr('Sections'));
   const unread = t ? unreadReleases() : [];
   if (unread.length) newVersion = true;
@@ -285,8 +291,9 @@ function boot(snapshot) {
   document.addEventListener('visibilitychange', visibility);
   visibility();
 }
-// Playing offline. Not while developing, where files change without a new ?v=
-if (location.protocol === 'https:') navigator.serviceWorker?.register('sw.js').catch(() => {});
+// Playing offline, only where the game can be installed. Not while developing, where files change without a new ?v=
+if (location.protocol === 'https:' && document.querySelector('link[rel=manifest]'))
+  navigator.serviceWorker?.register('sw.js').catch(() => {});
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ savedGame: M.save(), view, slot }));
 if (hot?.ready) hot.ready(boot);

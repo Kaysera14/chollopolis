@@ -1791,4 +1791,6 @@
   'Changed': 'Cambios',
   'No more franchises: your game goes on as the game grows. If you had opened one, you keep its bonus.': 'Adiós a las franquicias: tu partida continúa a medida que el juego crece. Si habías abierto una, conservas su bonificación.',
   'Lots bought from their own window show again what they were worth, with their buttons.': 'Los lotes comprados desde su ventana vuelven a enseñar lo que valían, con sus botones.',
+  'This browser is not letting the game save.': 'Este navegador no deja guardar la partida.',
+  'Download your game before you leave, or it will be lost.': 'Descárgala antes de salir o la perderás.',
 };

@@ -4205,3 +4205,8 @@ kbd {
   gap: 8px 12px;
   font-size: 14px;
 }
+
+.noSaves {
+  margin-bottom: 16px;
+  padding: 12px 20px;
+}
