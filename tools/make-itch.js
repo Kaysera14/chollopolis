@@ -6,7 +6,7 @@ const fs = require('fs'),
 const root = path.join(__dirname, '..'),
   out = path.join(root, 'itch/web');
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const version = html.match(/style\.css\?v=([\d.]+)/)[1];
+const version = fs.readFileSync(path.join(root, 'js/changelog.js'), 'utf8').match(/v: '([\d.]+)'/)[1];
 // Installing and offline play belong to the game's own site. Without the manifest the page does not ask for sw.js.
 html = html.replace(/\s*<link rel="manifest"[^>]*>/, '');
 
