@@ -43,7 +43,7 @@ if (keep) A.showcase(keep.id);
 const missing = require(path.join(source, 'js/data.js'))
   .ALBUM_SETS.flatMap(x => x.k)
   .find(k => !M.S.album.includes(k));
-if (missing) A.toggleWish?.(missing);
+if (missing != null) A.toggleWish?.(missing);
 const file = path.join(__dirname, `../tests/fixtures/save-${version}.json`),
   text = M.save(),
   d = JSON.parse(text);
