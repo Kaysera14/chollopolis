@@ -486,6 +486,10 @@ const X = {
   },
   pack: k => A.pack(+k),
   albumSet: k => (F.albumSet = +k),
+  openSet: k => {
+    F.albumSet = +k;
+    showView('collection');
+  },
   claim: k => A.claimAchievement(+k),
   claimAll: () => A.claimAllAchievements(),
   buyUpgrade: k => A.buyUpgrade(k),

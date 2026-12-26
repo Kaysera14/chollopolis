@@ -906,6 +906,20 @@ test('sellers remember how they are treated, and forget with time', () => {
   M.step(0.25);
   assert.ok(M.relation(enemy).trust > was, 'time heals');
 });
+test('progress says 100% only when nothing is missing, and it can be reached', () => {
+  M.newGame();
+  A.endTutorial();
+  const s = M.S,
+    all = D.ALBUM_SETS.flatMap(x => x.k);
+  assert.ok(M.completion().total < 0.01, 'a new game starts at nothing');
+  Object.assign(s, { level: 6, premises: 4, upgrades: D.UPGRADES.map(u => u.id), album: [...all] });
+  s.achievements = D.ACHIEVEMENTS.map((_, k) => k);
+  assert.equal(M.completion().total, 1);
+  for (const [n, of] of Object.values(M.completion().parts)) assert.equal(n, of);
+  s.album.pop();
+  assert.ok(M.completion().total < 1);
+});
+
 test('fakes can be told by looking, with one try each', () => {
   const S = start(3);
   const own = x => {

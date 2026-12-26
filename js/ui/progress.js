@@ -160,6 +160,86 @@ V.achievements = {
     );
   },
 };
+// Rounded down, so it only says 100% when nothing is missing
+const donePct = x => pct(Math.floor(x * 1000 + 1e-9) / 1000, 1);
+// Everything there is to complete, and what is closest in each part
+const PARTS = {
+  album: [
+    tr('Album'),
+    s => {
+      const owned = new Set(s.album),
+        [near] = D.ALBUM_SETS.map((x, k) => ({ x, k, missing: x.k.filter(c => !owned.has(c)) }))
+          .filter(o => o.missing.length)
+          .sort((a, b) => a.missing.length - b.missing.length);
+      if (!near) return '';
+      const n = near.missing.length;
+      return `<p>${tr(n === 1 ? '{0} card to go in {1}' : '{0} cards to go in {1}', n, near.x.n + (near.x.ed ? tr(', first edition') : ''))}</p><div class="slotRow">${near.missing
+        .slice(0, 4)
+        .map(k => ({ c: Math.floor((k % 5000) / 10), v: k % 10, ed: 0 }))
+        .map(x => `<div>${emptySlot(x.c)}<small>${M.name(x)}</small></div>`)
+        .join('')}</div>${button('openSet', near.k, tr('Open the album'))}`;
+    },
+  ],
+  achievements: [
+    tr('Achievements'),
+    s => {
+      const left = D.ACHIEVEMENTS.map((x, k) => ({ ...x, k, p: x.progress(s) })).filter(
+          x => !s.achievements.includes(x.k),
+        ),
+        near = left
+          .filter(x => !x.secret)
+          .sort((a, b) => b.p[0] / b.p[1] - a.p[0] / a.p[1] || a.g - b.g)
+          .slice(0, 3);
+      if (!left.length) return '';
+      return `${near.length ? `<div>${near.map(x => `<div class="li"><span><b>${x.n}</b><br><small>${x.d}</small></span>${x.p[1] > 1 ? `<small>${tr('{0} of {1}', M.num(Math.floor(Math.min(...x.p))), M.num(x.p[1]))}</small>` : ''}</div>`).join('')}</div>` : `<p>${tr('Only secret ones are left.')}</p>`}${button('show', 'achievements', tr('See achievements'))}`;
+    },
+  ],
+  upgrades: [
+    tr('Upgrades'),
+    s => {
+      const left = D.UPGRADES.filter(m => !M.has(m.id)).sort((a, b) => a.lv - b.lv || a.c - b.c);
+      if (!left.length) return '';
+      return `<div>${left
+        .slice(0, 3)
+        .map(
+          m =>
+            `<div class="li"><span><b>${m.n}</b><br><small>${m.lv > s.level ? tr('Reach level {0}', m.lv) : m.d}</small></span><small>${E(m.c)}</small></div>`,
+        )
+        .join('')}</div>${button('show', 'upgradeShop', tr('See upgrades'))}`;
+    },
+  ],
+  business: [
+    tr('Levels and premises'),
+    s => {
+      const n = D.LEVELS[s.level],
+        l = D.PREMISES[s.premises + 1],
+        line = (t, x) => `<div class="li"><span>${t}</span><small>${E(x.c)}</small></div>`;
+      if (!n && !l) return '';
+      return `<div>${n ? line(tr('Next level: {0}', n.n), n) : ''}${l ? line(tr('Next premises: {0}', l.n), l) : ''}</div>${n ? button('show', 'upgradeShop', tr('See levels')) : button('show', 'shop', tr('See premises'))}`;
+    },
+  ],
+};
+V.progress = {
+  t: `<div class="title"><div><h1>${tr('Progress')}</h1><p>${tr('When the game grows, there will be more to complete. What you have done always counts.')}</p></div></div><div class="panel completion" id="w0"></div><div class="completionParts gap" id="w1"></div>`,
+  p() {
+    const s = S(),
+      { parts, total } = M.completion(),
+      l = Object.entries(PARTS).map(([k, [name, next]]) => ({ name, next: next(s), n: parts[k][0], of: parts[k][1] }));
+    put(
+      $('w0'),
+      `<div><div class="bigPercent">${donePct(total)}</div><p>${total >= 1 ? tr('You have it all. There is nothing left to complete.') : tr('of the game completed. The four parts count the same.')}</p></div><div class="quarters" aria-hidden="true">${l.map(x => `<div><i class="bar accent thick"><b style="width:${(x.n / x.of) * 100}%"></b></i><small>${x.name}</small></div>`).join('')}</div>`,
+    );
+    put(
+      $('w1'),
+      l
+        .map(
+          x =>
+            `<div class="panel"><div class="row spread"><h2>${x.name}</h2><b class="${x.n >= x.of ? 'good' : ''}">${donePct(x.n / x.of)}</b></div><small>${tr('{0} of {1}', M.num(x.n), M.num(x.of))}</small>${x.next || `<p class="good">${tr('Complete')}</p>`}</div>`,
+        )
+        .join(''),
+    );
+  },
+};
 V.upgradeShop = {
   t: `<div id="m1"></div><div id="m2" class="gap"></div>`,
   p() {

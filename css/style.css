@@ -436,13 +436,6 @@ a {
   gap: 16px 24px;
   flex-wrap: wrap;
 }
-.goalBox > div > span {
-  color: var(--soft);
-  font-size: 14px;
-  line-height: 20px;
-  display: block;
-  margin-top: 4px;
-}
 .chart {
   position: relative;
   margin-top: 16px;
@@ -4029,4 +4022,75 @@ kbd {
 }
 .li > small:last-child {
   flex: none;
+}
+
+/* Progress: the whole game in one number, and what is closest in each part */
+.completion {
+  display: grid;
+  gap: 20px;
+}
+.completion p {
+  color: var(--soft);
+  margin-top: 4px;
+}
+.bigPercent {
+  font-size: 48px;
+  line-height: 52px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.quarters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.quarters small {
+  display: block;
+  margin-top: 8px;
+}
+.completionParts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.completionParts > .panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.completionParts > .panel > div:not(.slotRow) {
+  width: 100%;
+}
+.completionParts > .panel > .row + small {
+  margin-top: -8px;
+}
+.completionParts > .panel > .b {
+  margin-top: auto;
+}
+.slotRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.slotRow > div {
+  width: 88px;
+}
+.slotRow small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.slotRow .card {
+  --w: 64px;
+}
+@media (max-width: 800px) {
+  .completionParts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quarters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 8px;
+  }
 }

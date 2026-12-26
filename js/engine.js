@@ -261,6 +261,17 @@
       S.payments.reduce((a, p) => a + value(p.it), 0),
   });
   const netWorth = () => Object.values(worthParts()).reduce((a, x) => a + x, 0);
+  // How much of the game is done. The four parts count the same, and new content only adds to them.
+  function completion() {
+    const parts = {
+      album: [S.album.length, D.TOTAL],
+      achievements: [S.achievements.length, D.ACHIEVEMENTS.length],
+      upgrades: [S.upgrades.length, UPGRADES.length],
+      business: [S.level - 1 + S.premises, D.LEVELS.length - 1 + PREMISES.length - 1],
+    };
+    const l = Object.values(parts);
+    return { parts, total: l.reduce((a, [n, of]) => a + n / of, 0) / l.length };
+  }
   const feedCapacity = () => 12 + level().feed,
     manualRotation = () => [...UPGRADES].reverse().find(m => m.rotate && has(m.id)),
     cooldownLength = () => manualRotation()?.rotate ?? 0;
@@ -2157,6 +2168,7 @@
     afterFee,
     worthParts,
     netWorth,
+    completion,
     feedCapacity,
     cooldownLength,
     phase,

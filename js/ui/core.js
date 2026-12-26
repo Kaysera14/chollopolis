@@ -276,6 +276,7 @@ const NAV = [
     [
       ['collection', tr('Collection')],
       ['achievements', tr('Achievements')],
+      ['progress', tr('Progress')],
     ],
   ],
 ];
